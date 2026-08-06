@@ -1,7 +1,8 @@
 import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
-import bcrypt from 'bcryptjs';
+
+// 1. ALL IMPORTS MUST BE AT THE VERY TOP
 import pool from '../config/db.js';
 import authRoutes from '../routes/authRoutes.js';
 import bloodRoutes from '../routes/bloodRoutes.js';
@@ -19,7 +20,7 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
-// Routes mounting
+// 2. MOUNT ROUTES AFTER ALL IMPORTS ARE DECLARED
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/blood', bloodRoutes);
@@ -33,5 +34,4 @@ app.get('/', (req, res) => {
   res.json({ message: 'Smart Blood Donation API is running on Vercel!' });
 });
 
-// Crucial for Vercel: Export the express app handler
 export default app;
