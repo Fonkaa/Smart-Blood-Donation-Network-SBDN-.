@@ -1,4 +1,3 @@
-// api/index.js
 import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
@@ -34,5 +33,5 @@ app.get('/', (req, res) => {
   res.json({ message: 'Smart Blood Donation API is running on Vercel!' });
 });
 
-// Export the Express API for Vercel serverless functions
+// Crucial for Vercel: Export the express app handler
 export default app;
