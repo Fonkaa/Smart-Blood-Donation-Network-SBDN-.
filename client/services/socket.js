@@ -1,10 +1,10 @@
 import { io } from 'socket.io-client';
 
-const SOCKET_URL = 'http://localhost:5000'; 
+// Use your Render backend URL in production, localhost for local dev
+const SOCKET_URL = import.meta.env.VITE_API_URL 
+  ? import.meta.env.VITE_API_URL.replace('/api', '') // Strips '/api' if included in the env variable
+  : 'http://localhost:5000';
 
 export const socket = io(SOCKET_URL, {
-  autoConnect: true,
-  transports: ['polling', 'websocket'], // 👉 Forces polling first, then upgrades to websocket smoothly
-  reconnectionAttempts: 5,
-  reconnectionDelay: 1000,
+  transports: ['websocket', 'polling']
 });
