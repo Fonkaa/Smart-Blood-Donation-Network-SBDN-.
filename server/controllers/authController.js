@@ -111,15 +111,21 @@ export const requestPasswordResetOTP = async (req, res) => {
       [otpCode, expiryTime, email]
     );
 
-    // Send via email
-    const sent = await sendOTPEmail(email, otpCode);
-    if (!sent) {
-      return res.status(500).json({ error: 'Failed to send OTP email. Please check SMTP configuration.' });
+    // Send via email with isolated exception handling
+    try {
+      const sent = await sendOTPEmail(email, otpCode);
+      if (!sent) {
+        console.error('Mailer returned false for email:', email);
+        return res.status(500).json({ error: 'Failed to send OTP email. Please check SMTP configuration.' });
+      }
+    } catch (mailErr) {
+      console.error('Fatal Mailer Exception:', mailErr);
+      return res.status(500).json({ error: `SMTP Exception: ${mailErr.message}` });
     }
 
     res.json({ message: 'OTP verification code successfully sent to your email!' });
   } catch (err) {
-    console.error('Request OTP error:', err);
+    console.error('Request OTP outer catch error:', err);
     res.status(500).json({ error: 'Failed to process password reset request.' });
   }
 };
