@@ -3,10 +3,11 @@
   "version": "1.0.0",
   "type": "module",
   "description": "Smart Blood Donation Network Backend",
-  "main": "server.js",
+  "main": "api/index.js",
   "scripts": {
-    "start": "node server.js",
-    "dev": "npx kill-port 5000 && nodemon server.js"
+    "start": "node api/index.js",
+    "dev": "npx kill-port 5000 && nodemon server.js",
+    "local": "node server.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
