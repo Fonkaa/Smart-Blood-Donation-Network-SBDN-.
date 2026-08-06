@@ -7,24 +7,23 @@ const API = axios.create({
   },
 });
 
-// Automatically attach token if available, but skip public routes
-API.interceptors.request.use((config) => {
-  if (
-    config.url.includes('/auth/login') || 
-    config.url.includes('/auth/register') || 
-    config.url.includes('/auth/forgot-password') || 
-    config.url.includes('/auth/verify-otp')
-  ) {
-    return config;
-  }
+// Automatically attach JWT token to headers if available, but skip public auth routes
+API.interceptors.request.use((req) => {
+  const publicRoutes = ['/auth/login', '/auth/register', '/auth/forgot-password', '/auth/verify-otp'];
+  
+  // Check if the current request URL matches any public route
+  const isPublic = publicRoutes.some(route => req.url?.includes(route));
 
-  const token = localStorage.getItem('token');
-  if (token) {
-    config.headers.Authorization = `Bearer `+token;
+  if (!isPublic) {
+    const token = localStorage.getItem('token');
+    if (token) {
+      req.headers.Authorization = `Bearer ${token}`;
+    }
   }
-  return config;
+  
+  return req;
 }, (error) => {
   return Promise.reject(error);
 });
 
-export default function myAPI() { return API; } // or export default API depending on your setup
+export default API;
