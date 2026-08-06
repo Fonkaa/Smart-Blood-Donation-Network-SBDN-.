@@ -1,6 +1,6 @@
 import express from 'express';
-import http from 'http'; // 👉 Import Node http module
-import { Server } from 'socket.io'; // 👉 Import Socket.io Server
+import http from 'http';
+import { Server } from 'socket.io';
 import cors from 'cors';
 import dotenv from 'dotenv';
 import bcrypt from 'bcryptjs';
@@ -14,15 +14,16 @@ import donorRoutes from './routes/donorRoutes.js';
 import notificationRoutes from './routes/notificationRoutes.js';
 import inventoryRoutes from './routes/inventoryRoutes.js';
 import transferRoutes from './routes/transferRoutes.js';
+
 dotenv.config();
 
 const app = express();
-const server = http.createServer(app); // 👉 Wrap express app in http server
+const server = http.createServer(app);
 
-// 👉 Attach Socket.io with CORS enabled for your frontend
+// Attach Socket.io with CORS enabled
 export const io = new Server(server, {
   cors: {
-    origin: '*', // or your frontend url e.g. 'http://localhost:5173'
+    origin: '*',
     methods: ['GET', 'POST', 'PUT', 'DELETE']
   }
 });
@@ -34,7 +35,6 @@ app.use(express.json());
 io.on('connection', (socket) => {
   console.log(`🔌 A client connected via WebSocket: ${socket.id}`);
 
-  // Allow users to join a private room matching their user ID or role
   socket.on('join_room', (userId) => {
     socket.join(`user_${userId}`);
     console.log(`👤 User joined private room: user_${userId}`);
@@ -43,6 +43,11 @@ io.on('connection', (socket) => {
   socket.on('disconnect', () => {
     console.log(`🔌 Client disconnected: ${socket.id}`);
   });
+});
+
+// 👉 Root Route Health Check (Fixes the "Not Found" message)
+app.get('/', (req, res) => {
+  res.json({ message: 'Smart Blood Donation API with WebSockets is live on Render!' });
 });
 
 // Routes mounting
@@ -54,7 +59,7 @@ app.use('/api/reports', reportRoutes);
 app.use('/api/donor', donorRoutes);
 app.use('/api/hospital', inventoryRoutes);
 app.use('/api/transfers', transferRoutes);
-// Seed admin and start server using `server.listen` instead of `app.listen`
+
 const seedAdminAccount = async () => {
   try {
     const adminEmail = process.env.ADMIN_EMAIL || 'admin@sbdn.com';
