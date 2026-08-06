@@ -1,0 +1,10 @@
+{
+  "name": "smart-blood-donation-network",
+  "version": "1.0.0",
+  "description": "Smart Blood Donation Network Monorepo",
+  "private": true,
+  "dependencies": {
+    "leaflet": "^1.9.4",
+    "react-leaflet": "^5.0.0"
+  }
+}
