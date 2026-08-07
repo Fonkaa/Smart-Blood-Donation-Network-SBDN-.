@@ -1,10 +1,47 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { io } from 'socket.io-client';
+import toast from 'react-hot-toast';
 import NotificationBell from './NotificationBell';
 
 export default function DashboardLayout({ role, user, children, activeTab, setActiveTab, navItems }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const navigate = useNavigate();
+
+  // 👉 REAL-TIME WEBSOCKET LISTENER FOR GEO-FENCED EMERGENCY ALERTS
+  useEffect(() => {
+    if (!user || !user.id) return;
+
+    // Connect to WebSocket server (automatically uses local or production URL)
+    const socketUrl = import.meta.env.DEV ? 'http://localhost:5000' : 'https://blood-donation-ztka.onrender.com';
+    const socket = io(socketUrl);
+
+    // Join private user room
+    socket.emit('join_room', user.id);
+
+    // Listen for incoming geo-fenced emergency alerts
+    socket.on('emergency_alert', (data) => {
+      toast.error(
+        <div className="space-y-1">
+          <p className="font-black text-sm">{data.title}</p>
+          <p className="text-xs font-medium">{data.message}</p>
+        </div>,
+        { 
+          duration: 12000,
+          position: 'top-right',
+          style: {
+            background: '#fef2f2',
+            border: '1px solid #fca5a5',
+            color: '#991b1b',
+          }
+        }
+      );
+    });
+
+    return () => {
+      socket.disconnect();
+    };
+  }, [user]);
 
   const handleLogout = () => {
     localStorage.clear();
@@ -14,7 +51,7 @@ export default function DashboardLayout({ role, user, children, activeTab, setAc
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 flex overflow-hidden font-sans">
       
-      {/* 1. DESKTOP FIXED SIDEBAR (Scrollbar hidden) */}
+      {/* 1. DESKTOP FIXED SIDEBAR */}
       <aside className="hidden lg:flex w-72 bg-white border-r border-slate-200/80 p-6 flex-col justify-between fixed inset-y-0 left-0 z-30 shadow-sm">
         <div className="space-y-8 overflow-y-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
           
@@ -34,7 +71,7 @@ export default function DashboardLayout({ role, user, children, activeTab, setAc
             <div className="bg-slate-50 border border-slate-100 p-3.5 rounded-2xl space-y-1 shadow-inner">
               <p className="text-xs font-extrabold text-slate-900 truncate">{user.hospital_name || user.name}</p>
               <p className="text-[11px] text-slate-500 font-mono truncate">{user.email}</p>
-              {user.blood_group && (
+              {user.blood_group && role !== 'hospital' && (
                 <div className="pt-1">
                   <span className="bg-red-50 text-red-700 font-extrabold text-[10px] px-2.5 py-0.5 rounded-full border border-red-100">
                     Blood Type: {user.blood_group}
@@ -86,7 +123,7 @@ export default function DashboardLayout({ role, user, children, activeTab, setAc
         />
       )}
 
-      {/* MOBILE SLIDE-OVER DRAWER (Scrollbar hidden) */}
+      {/* MOBILE SLIDE-OVER DRAWER */}
       <div className={`fixed inset-y-0 left-0 w-72 bg-white border-r border-slate-200 p-6 z-50 flex flex-col justify-between transform transition-transform duration-300 ease-in-out lg:hidden shadow-2xl ${mobileMenuOpen ? 'translate-x-0' : '-translate-x-full'}`}>
         <div className="space-y-6 overflow-y-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
           <div className="flex items-center justify-between pb-4 border-b border-slate-100">
@@ -142,7 +179,7 @@ export default function DashboardLayout({ role, user, children, activeTab, setAc
         </div>
       </div>
 
-      {/* 3. MAIN CONTENT VIEWPORT (Scrollbar hidden) */}
+      {/* 3. MAIN CONTENT VIEWPORT */}
       <main className="flex-1 lg:ml-72 flex flex-col min-h-screen overflow-y-auto bg-slate-50 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
         
         {/* Luxury Clean Top Bar */}
