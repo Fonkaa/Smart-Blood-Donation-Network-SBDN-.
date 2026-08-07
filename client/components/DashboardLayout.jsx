@@ -6,14 +6,35 @@ import NotificationBell from './NotificationBell';
 
 export default function DashboardLayout({ role, user, children, activeTab, setActiveTab, navItems }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [currentLang, setCurrentLang] = useState(() => localStorage.getItem('app_lang') || 'en');
   const navigate = useNavigate();
+// 🔍 DIAGNOSTIC TRANSLATION LOGGER
+  useEffect(() => {
+    const savedLang = localStorage.getItem('app_lang');
+    console.log("🔍 Diagnostic: savedLang =", savedLang);
+    if (!savedLang || savedLang === 'en') return;
 
+    const googleSelect = document.querySelector('.goog-te-combo');
+    console.log("🔍 Diagnostic: .goog-te-combo found?", !!googleSelect);
+
+    if (googleSelect) {
+      console.log("🔍 Diagnostic: current select value =", googleSelect.value);
+      googleSelect.value = savedLang;
+      googleSelect.dispatchEvent(new Event('change'));
+      console.log("🔍 Diagnostic: Triggered change event to", savedLang);
+    } else {
+      console.warn("⚠️ Diagnostic: Google Translate select element NOT found in DOM!");
+    }
+  }, [activeTab]);
   // 👉 REAL-TIME WEBSOCKET LISTENER FOR GEO-FENCED EMERGENCY ALERTS
   useEffect(() => {
     if (!user || !user.id) return;
 
     const socketUrl = import.meta.env.DEV ? 'http://localhost:5000' : 'https://blood-donation-ztka.onrender.com';
-    const socket = io(socketUrl);
+    const socket = io(socketUrl, {
+      reconnectionAttempts: 5,
+      timeout: 10000,
+    });
 
     socket.emit('join_room', user.id);
 
@@ -26,11 +47,7 @@ export default function DashboardLayout({ role, user, children, activeTab, setAc
         { 
           duration: 12000,
           position: 'top-right',
-          style: {
-            background: '#fef2f2',
-            border: '1px solid #fca5a5',
-            color: '#991b1b',
-          }
+          style: { background: '#fef2f2', border: '1px solid #fca5a5', color: '#991b1b' }
         }
       );
     });
@@ -40,31 +57,43 @@ export default function DashboardLayout({ role, user, children, activeTab, setAc
     };
   }, [user]);
 
-  // 👉 PERSISTENT LANGUAGE RE-APPLIER: Ensures language never resets to English on route/tab change
+  // 👉 BULLETPROOF GOOGLE TRANSLATE MOBILE PERSISTENCE ENGINE
   useEffect(() => {
     const savedLang = localStorage.getItem('app_lang');
-    if (savedLang && savedLang !== 'en') {
-      const applyGoogleTranslate = () => {
-        const googleSelect = document.querySelector('.goog-te-combo');
-        if (googleSelect) {
-          if (googleSelect.value !== savedLang) {
-            googleSelect.value = savedLang;
-            googleSelect.dispatchEvent(new Event('change'));
-          }
-          return true;
-        }
-        return false;
-      };
+    if (!savedLang || savedLang === 'en') return;
 
-      if (!applyGoogleTranslate()) {
-        const interval = setInterval(() => {
-          if (applyGoogleTranslate()) {
-            clearInterval(interval);
-          }
-        }, 50);
+    // Force Google Translate cookie & combo selection
+    const forceGoogleTranslate = () => {
+      document.cookie = `googtrans=/en/${savedLang}; path=/; domain=` + document.domain;
+      const googleSelect = document.querySelector('.goog-te-combo');
+      if (googleSelect) {
+        if (googleSelect.value !== savedLang) {
+          googleSelect.value = savedLang;
+          googleSelect.dispatchEvent(new Event('change'));
+        }
       }
-    }
-  }, [activeTab]); // Triggers on every tab/route switch across mobile and desktop
+    };
+
+    // Trigger on mount, tab changes, and UI updates
+    forceGoogleTranslate();
+    const t1 = setTimeout(forceGoogleTranslate, 200);
+    const t2 = setTimeout(forceGoogleTranslate, 800);
+
+    // 📱 MOBILE TOUCH FIX: Whenever a user taps a card or button on mobile, force re-translation
+    const handleTouchOrClick = () => {
+      setTimeout(forceGoogleTranslate, 50);
+    };
+
+    window.addEventListener('touchend', handleTouchOrClick, { passive: true });
+    window.addEventListener('click', handleTouchOrClick, { passive: true });
+
+    return () => {
+      clearTimeout(t1);
+      clearTimeout(t2);
+      window.removeEventListener('touchend', handleTouchOrClick);
+      window.removeEventListener('click', handleTouchOrClick);
+    };
+  }, [activeTab]);
 
   const handleLogout = () => {
     localStorage.clear();
@@ -73,9 +102,9 @@ export default function DashboardLayout({ role, user, children, activeTab, setAc
 
   const handleLanguageChange = (e) => {
     const selectedLang = e.target.value;
-    localStorage.setItem('app_lang', selectedLang); // Save choice persistently
+    localStorage.setItem('app_lang', selectedLang);
+    setCurrentLang(selectedLang);
     
-    // If switching to English, wipe translation cookies and reload for a clean slate
     if (selectedLang === 'en') {
       document.cookie = "googtrans=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;";
       document.cookie = "googtrans=; expires=Thu, 01 Jan 1970 00:00:00 UTC; domain=" + document.domain + "; path=/;";
@@ -83,7 +112,8 @@ export default function DashboardLayout({ role, user, children, activeTab, setAc
       return;
     }
 
-    // Command Google Translate engine inside the DOM
+    // Set cookie and trigger translate combo
+    document.cookie = `googtrans=/en/${selectedLang}; path=/; domain=` + document.domain;
     const applyGoogleTranslate = () => {
       const googleSelect = document.querySelector('.goog-te-combo');
       if (googleSelect) {
@@ -94,7 +124,6 @@ export default function DashboardLayout({ role, user, children, activeTab, setAc
       return false;
     };
 
-    // Attempt translation immediately, or retry briefly if the script is still mounting
     if (!applyGoogleTranslate()) {
       const interval = setInterval(() => {
         if (applyGoogleTranslate()) {
@@ -238,6 +267,7 @@ export default function DashboardLayout({ role, user, children, activeTab, setAc
           <div className="flex items-center gap-3 sm:gap-4 min-w-0 overflow-hidden">
             <button
               onClick={() => setMobileMenuOpen(true)}
+              aria-expanded={mobileMenuOpen}
               className="lg:hidden p-2.5 rounded-2xl bg-white text-slate-700 hover:bg-slate-100 border border-slate-200 cursor-pointer transition shadow-xs shrink-0"
               aria-label="Open Navigation Menu"
             >
@@ -259,7 +289,7 @@ export default function DashboardLayout({ role, user, children, activeTab, setAc
             {/* 👉 Integrated Google Translate Navbar Dropdown with Persistent Value */}
             <select
               onChange={handleLanguageChange}
-              value={localStorage.getItem('app_lang') || 'en'}
+              value={currentLang}
               className="px-2 sm:px-3 py-1.5 sm:py-2 bg-slate-100 border border-slate-200 rounded-xl text-[11px] sm:text-xs font-bold text-slate-700 cursor-pointer focus:outline-none"
             >
               <option value="en">English</option>

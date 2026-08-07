@@ -14,7 +14,31 @@ export default function AdminDashboard() {
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('overview'); // 'overview' | 'users' | 'leaderboard' | 'reports'
   const navigate = useNavigate();
-
+// 👉 Self-healing mobile translation lock
+// 👉 Self-healing mobile translation lock (tracks tabs AND async data loading)
+  useEffect(() => {
+    const savedLang = localStorage.getItem('app_lang');
+    if (savedLang && savedLang !== 'en') {
+      const forceTranslate = () => {
+        const googleSelect = document.querySelector('.goog-te-combo');
+        if (googleSelect) {
+          if (googleSelect.value !== savedLang) {
+            googleSelect.value = savedLang;
+            googleSelect.dispatchEvent(new Event('change'));
+          }
+        }
+      };
+      
+      forceTranslate();
+      const t1 = setTimeout(forceTranslate, 200);
+      const t2 = setTimeout(forceTranslate, 600); // Catches delayed API renders on mobile
+      
+      return () => {
+        clearTimeout(t1);
+        clearTimeout(t2);
+      };
+    }
+  }, [activeTab, users, leaderboard]); // 👈 Added users and leaderboard so it fires after API data arrives // Triggers every time a user switches tabs or views cards
   useEffect(() => {
     const storedUser = JSON.parse(localStorage.getItem('user'));
     if (!storedUser || storedUser.role !== 'admin') {

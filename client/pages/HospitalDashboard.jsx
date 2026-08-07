@@ -21,7 +21,24 @@ export default function HospitalDashboard() {
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('inventory'); // 'inventory' | 'broadcast' | 'tracker' | 'transfers'
   const navigate = useNavigate();
-
+// 👉 Self-healing mobile translation lock
+  useEffect(() => {
+    const savedLang = localStorage.getItem('app_lang');
+    if (savedLang && savedLang !== 'en') {
+      const forceTranslate = () => {
+        const googleSelect = document.querySelector('.goog-te-combo');
+        if (googleSelect) {
+          if (googleSelect.value !== savedLang) {
+            googleSelect.value = savedLang;
+            googleSelect.dispatchEvent(new Event('change'));
+          }
+        }
+      };
+      forceTranslate();
+      const timer = setTimeout(forceTranslate, 200);
+      return () => clearTimeout(timer);
+    }
+  }, [activeTab]); // Triggers every time a user switches tabs or views cards
   useEffect(() => {
     const storedUser = JSON.parse(localStorage.getItem('user'));
     if (!storedUser || storedUser.role !== 'hospital') {

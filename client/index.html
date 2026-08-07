@@ -9,8 +9,8 @@
   <body class="bg-slate-50">
     <div id="root"></div>
 
-    <!-- Hidden Google Translate Element Container -->
-    <div id="google_translate_element" style="position: absolute; left: -9999px; top: -9999px; opacity: 0; pointer-events: none;"></div>
+    <!-- 📱 Mobile-Friendly Google Translate Container -->
+    <div id="google_translate_element" style="display:none;"></div>
 
     <script type="text/javascript">
       function googleTranslateElementInit() {
@@ -22,6 +22,33 @@
       }
     </script>
     <script type="text/javascript" src="//translate.google.com/translate_a/element.js?cb=googleTranslateElementInit"></script>
+
+    <!-- 🚀 Bulletproof Mobile Translation Persistence Engine -->
+    <script type="text/javascript">
+      window.addEventListener('DOMContentLoaded', () => {
+        const checkAndApply = () => {
+          const savedLang = localStorage.getItem('app_lang');
+          if (!savedLang || savedLang === 'en') return;
+
+          // Set Google cookie explicitly for mobile browsers
+          document.cookie = `googtrans=/en/${savedLang}; path=/; domain=` + document.domain;
+          
+          const combo = document.querySelector('.goog-te-combo');
+          if (combo && combo.value !== savedLang) {
+            combo.value = savedLang;
+            combo.dispatchEvent(new Event('change'));
+          }
+        };
+
+        // Run on load and continuous mobile touch/click events
+        setTimeout(checkAndApply, 1000);
+        setTimeout(checkAndApply, 2500);
+
+        window.addEventListener('touchend', () => {
+          setTimeout(checkAndApply, 100);
+        }, { passive: true });
+      });
+    </script>
 
     <script type="module" src="/src/main.jsx"></script>
   </body>
