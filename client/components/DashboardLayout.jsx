@@ -40,6 +40,32 @@ export default function DashboardLayout({ role, user, children, activeTab, setAc
     };
   }, [user]);
 
+  // 👉 PERSISTENT LANGUAGE RE-APPLIER: Ensures language never resets to English on route/tab change
+  useEffect(() => {
+    const savedLang = localStorage.getItem('app_lang');
+    if (savedLang && savedLang !== 'en') {
+      const applyGoogleTranslate = () => {
+        const googleSelect = document.querySelector('.goog-te-combo');
+        if (googleSelect) {
+          if (googleSelect.value !== savedLang) {
+            googleSelect.value = savedLang;
+            googleSelect.dispatchEvent(new Event('change'));
+          }
+          return true;
+        }
+        return false;
+      };
+
+      if (!applyGoogleTranslate()) {
+        const interval = setInterval(() => {
+          if (applyGoogleTranslate()) {
+            clearInterval(interval);
+          }
+        }, 50);
+      }
+    }
+  }, [activeTab]); // Triggers on every tab/route switch across mobile and desktop
+
   const handleLogout = () => {
     localStorage.clear();
     navigate('/login');
@@ -47,6 +73,7 @@ export default function DashboardLayout({ role, user, children, activeTab, setAc
 
   const handleLanguageChange = (e) => {
     const selectedLang = e.target.value;
+    localStorage.setItem('app_lang', selectedLang); // Save choice persistently
     
     // If switching to English, wipe translation cookies and reload for a clean slate
     if (selectedLang === 'en') {
@@ -229,10 +256,10 @@ export default function DashboardLayout({ role, user, children, activeTab, setAc
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-            {/* 👉 Integrated Google Translate Navbar Dropdown */}
+            {/* 👉 Integrated Google Translate Navbar Dropdown with Persistent Value */}
             <select
               onChange={handleLanguageChange}
-              defaultValue="en"
+              value={localStorage.getItem('app_lang') || 'en'}
               className="px-2 sm:px-3 py-1.5 sm:py-2 bg-slate-100 border border-slate-200 rounded-xl text-[11px] sm:text-xs font-bold text-slate-700 cursor-pointer focus:outline-none"
             >
               <option value="en">English</option>
