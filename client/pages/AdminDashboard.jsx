@@ -91,7 +91,6 @@ export default function AdminDashboard() {
               table { width: 100%; border-collapse: collapse; margin-bottom: 20px; font-size: 13px; }
               th, td { border: 1px solid #cbd5e1; padding: 8px 12px; text-align: left; }
               th { background-color: #f1f5f9; color: #334155; }
-              .footer { margin-top: 40px; text-align: center; font-size: 11px; color: #94a3b8; }
             </style>
           </head>
           <body>
@@ -153,51 +152,51 @@ export default function AdminDashboard() {
       
       {activeTab === 'overview' && (
         <div className="space-y-6">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-            <div className="bg-white border border-slate-200/80 p-6 rounded-3xl shadow-sm space-y-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+            <div className="bg-white border border-slate-200/80 p-5 sm:p-6 rounded-3xl shadow-sm space-y-2">
               <div className="flex justify-between items-center text-slate-400">
                 <span className="text-xs font-bold uppercase tracking-wider">Total Donors</span>
                 <span className="text-xl">👥</span>
               </div>
-              <p className="text-3xl font-black text-slate-900">{stats.totalDonors}</p>
+              <p className="notranslate text-2xl sm:text-3xl font-black text-slate-900">{stats.totalDonors}</p>
               <p className="text-[11px] text-red-600 font-semibold">❤️ Active Standby Heroes</p>
             </div>
 
-            <div className="bg-white border border-slate-200/80 p-6 rounded-3xl shadow-sm space-y-2">
+            <div className="bg-white border border-slate-200/80 p-5 sm:p-6 rounded-3xl shadow-sm space-y-2">
               <div className="flex justify-between items-center text-slate-400">
                 <span className="text-xs font-bold uppercase tracking-wider">Hospitals</span>
                 <span className="text-xl">🏥</span>
               </div>
-              <p className="text-3xl font-black text-slate-900">{stats.totalHospitals}</p>
+              <p className="notranslate text-2xl sm:text-3xl font-black text-slate-900">{stats.totalHospitals}</p>
               <p className="text-[11px] text-emerald-600 font-semibold">⚡ Verified Network Nodes</p>
             </div>
 
-            <div className="bg-white border border-slate-200/80 p-6 rounded-3xl shadow-sm space-y-2">
+            <div className="bg-white border border-slate-200/80 p-5 sm:p-6 rounded-3xl shadow-sm space-y-2">
               <div className="flex justify-between items-center text-slate-400">
                 <span className="text-xs font-bold uppercase tracking-wider">Active Broadcasts</span>
                 <span className="text-xl">🚨</span>
               </div>
-              <p className="text-3xl font-black text-red-600">{stats.activeRequests}</p>
+              <p className="notranslate text-2xl sm:text-3xl font-black text-red-600">{stats.activeRequests}</p>
               <p className="text-[11px] text-red-600 font-semibold">🔥 Urgent Calls</p>
             </div>
 
-            <div className="bg-white border border-slate-200/80 p-6 rounded-3xl shadow-sm space-y-2">
+            <div className="bg-white border border-slate-200/80 p-5 sm:p-6 rounded-3xl shadow-sm space-y-2">
               <div className="flex justify-between items-center text-slate-400">
                 <span className="text-xs font-bold uppercase tracking-wider">Commitments</span>
                 <span className="text-xl">✅</span>
               </div>
-              <p className="text-3xl font-black text-emerald-600">{stats.totalDonationsCompleted}</p>
+              <p className="notranslate text-2xl sm:text-3xl font-black text-emerald-600">{stats.totalDonationsCompleted}</p>
               <p className="text-[11px] text-emerald-600 font-semibold">🌟 Successfully Fulfilled</p>
             </div>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <div className="bg-white border border-slate-200/80 p-6 rounded-3xl shadow-sm space-y-4">
+            <div className="bg-white border border-slate-200/80 p-5 sm:p-6 rounded-3xl shadow-sm space-y-4">
               <div>
-                <h3 className="font-extrabold text-slate-900 text-base">Weekly Emergency Request Velocity</h3>
+                <h3 className="font-extrabold text-slate-900 text-sm sm:text-base">Weekly Emergency Request Velocity</h3>
                 <p className="text-xs text-slate-500">Tracking incoming hospital emergency calls vs successful fulfillments.</p>
               </div>
-              <div className="h-72 w-full pt-4">
+              <div className="h-64 sm:h-72 w-full pt-4">
                 <ResponsiveContainer width="100%" height="100%">
                   <AreaChart data={chartData}>
                     <defs>
@@ -207,8 +206,8 @@ export default function AdminDashboard() {
                       </linearGradient>
                     </defs>
                     <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
-                    <XAxis dataKey="day" stroke="#64748b" />
-                    <YAxis stroke="#64748b" />
+                    <XAxis dataKey="day" stroke="#64748b" fontSize={12} />
+                    <YAxis stroke="#64748b" fontSize={12} />
                     <Tooltip contentStyle={{ backgroundColor: '#ffffff', borderColor: '#cbd5e1', borderRadius: '1rem', color: '#1e293b' }} />
                     <Area type="monotone" dataKey="requests" stroke="#dc2626" strokeWidth={3} fillOpacity={1} fill="url(#colorReq)" />
                   </AreaChart>
@@ -216,17 +215,17 @@ export default function AdminDashboard() {
               </div>
             </div>
 
-            <div className="bg-white border border-slate-200/80 p-6 rounded-3xl shadow-sm space-y-4">
+            <div className="bg-white border border-slate-200/80 p-5 sm:p-6 rounded-3xl shadow-sm space-y-4">
               <div>
-                <h3 className="font-extrabold text-slate-900 text-base">Blood Group Demand Distribution</h3>
+                <h3 className="font-extrabold text-slate-900 text-sm sm:text-base">Blood Group Demand Distribution</h3>
                 <p className="text-xs text-slate-500">Frequency of blood groups requested across network emergencies.</p>
               </div>
-              <div className="h-72 w-full pt-4">
+              <div className="h-64 sm:h-72 w-full pt-4">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={bloodGroupData}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
-                    <XAxis dataKey="group" stroke="#64748b" />
-                    <YAxis stroke="#64748b" />
+                    <XAxis dataKey="group" stroke="#64748b" fontSize={12} />
+                    <YAxis stroke="#64748b" fontSize={12} />
                     <Tooltip contentStyle={{ backgroundColor: '#ffffff', borderColor: '#cbd5e1', borderRadius: '1rem', color: '#1e293b' }} />
                     <Bar dataKey="count" fill="#dc2626" radius={[8, 8, 0, 0]} />
                   </BarChart>
@@ -238,14 +237,14 @@ export default function AdminDashboard() {
       )}
 
       {activeTab === 'users' && (
-        <div className="bg-white border border-slate-200/80 p-6 md:p-8 rounded-3xl shadow-sm space-y-4">
-          <h2 className="text-xl font-extrabold text-slate-900">User Directory & Hospital Verification</h2>
+        <div className="bg-white border border-slate-200/80 p-5 sm:p-8 rounded-3xl shadow-sm space-y-4">
+          <h2 className="text-lg sm:text-xl font-extrabold text-slate-900">User Directory & Hospital Verification</h2>
           
           {loading ? (
             <div className="py-8 text-center text-slate-400">Loading user accounts...</div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
+            <div className="overflow-x-auto w-full">
+              <table className="w-full text-left border-collapse min-w-[700px]">
                 <thead>
                   <tr className="border-b border-slate-200 text-xs font-bold text-slate-400 uppercase tracking-wider">
                     <th className="py-3 px-4">Name / Entity</th>
@@ -268,9 +267,9 @@ export default function AdminDashboard() {
                           {u.role}
                         </span>
                       </td>
-                      <td className="py-3.5 px-4 text-slate-600">{u.email}</td>
+                      <td className="py-3.5 px-4 text-slate-600 truncate max-w-[200px]">{u.email}</td>
                       <td className="py-3.5 px-4 text-slate-700">
-                        {u.role === 'donor' ? <span className="font-extrabold text-red-600">{u.blood_group}</span> : `License: ${u.license_number || 'N/A'}`}
+                        {u.role === 'donor' ? <span className="notranslate font-extrabold text-red-600">{u.blood_group}</span> : `License: ${u.license_number || 'N/A'}`}
                       </td>
                       <td className="py-3.5 px-4">
                         {u.role === 'hospital' ? (
@@ -283,7 +282,7 @@ export default function AdminDashboard() {
                           <span className="text-slate-400 text-xs">N/A</span>
                         )}
                       </td>
-                      <td className="py-3.5 px-4 text-right space-x-2">
+                      <td className="py-3.5 px-4 text-right space-x-2 whitespace-nowrap">
                         {u.role === 'hospital' && (
                           <button 
                             onClick={() => handleToggleVerification(u.id, u.is_verified)}
@@ -313,30 +312,30 @@ export default function AdminDashboard() {
       )}
 
       {activeTab === 'leaderboard' && (
-        <div className="bg-white border border-slate-200/80 p-6 md:p-8 rounded-3xl shadow-sm space-y-6">
-          <h2 className="text-xl font-extrabold text-slate-900">🏆 Donor Impact Leaderboard</h2>
+        <div className="bg-white border border-slate-200/80 p-5 sm:p-8 rounded-3xl shadow-sm space-y-6">
+          <h2 className="text-lg sm:text-xl font-extrabold text-slate-900">🏆 Donor Impact Leaderboard</h2>
           {leaderboard.length === 0 ? (
             <div className="py-12 text-center text-slate-400">No donor records available for leaderboard ranking.</div>
           ) : (
             <div className="space-y-3">
               {leaderboard.map((donor) => (
-                <div key={donor.id} className="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex justify-between items-center">
+                <div key={donor.id} className="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
                   <div className="flex items-center gap-4">
-                    <div className="w-10 h-10 rounded-xl bg-slate-200 text-slate-800 flex items-center justify-center font-black text-sm">
+                    <div className="notranslate w-10 h-10 rounded-xl bg-slate-200 text-slate-800 flex items-center justify-center font-black text-sm shrink-0">
                       #{donor.rank}
                     </div>
                     <div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <h4 className="font-extrabold text-slate-900 text-sm">{donor.name}</h4>
-                        <span className="bg-red-100 text-red-700 font-bold text-[10px] px-2 py-0.5 rounded-full">{donor.blood_group}</span>
+                        <span className="notranslate bg-red-100 text-red-700 font-bold text-[10px] px-2 py-0.5 rounded-full">{donor.blood_group}</span>
                         <span className="bg-purple-100 text-purple-700 font-extrabold text-[10px] px-2 py-0.5 rounded-full">{donor.statusTitle}</span>
                       </div>
                       <p className="text-xs text-slate-500 italic mt-0.5">"{donor.motivationalComment}"</p>
                     </div>
                   </div>
-                  <div className="text-right">
-                    <p className="text-sm font-black text-slate-900">{donor.reward_points} pts</p>
-                    <p className="text-[10px] uppercase font-semibold text-slate-400">{donor.total_donations} Donations</p>
+                  <div className="text-left sm:text-right w-full sm:w-auto flex sm:flex-col justify-between pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-200">
+                    <p className="notranslate text-sm font-black text-slate-900">{donor.reward_points} pts</p>
+                    <p className="notranslate text-[10px] uppercase font-semibold text-slate-400">{donor.total_donations} Donations</p>
                   </div>
                 </div>
               ))}
@@ -346,17 +345,17 @@ export default function AdminDashboard() {
       )}
 
       {activeTab === 'reports' && (
-        <div className="bg-white border border-slate-200/80 p-8 rounded-3xl shadow-sm text-center space-y-4">
+        <div className="bg-white border border-slate-200/80 p-6 sm:p-10 rounded-3xl shadow-sm text-center space-y-4 max-w-2xl mx-auto">
           <div className="w-16 h-16 bg-red-50 text-red-600 border border-red-200 rounded-2xl flex items-center justify-center text-3xl mx-auto">
             📥
           </div>
-          <h2 className="text-xl font-extrabold text-slate-900">Download Official System Audit & Analytics Report</h2>
-          <p className="text-xs text-slate-500 max-w-md mx-auto">
+          <h2 className="text-lg sm:text-xl font-extrabold text-slate-900">Download Official System Audit & Analytics Report</h2>
+          <p className="text-xs text-slate-500 max-w-md mx-auto leading-relaxed">
             Generate a complete structured breakdown of platform registration metrics, blood group demands, and top contributing donors.
           </p>
           <button 
             onClick={handlePrintPDFReport}
-            className="bg-red-600 text-white px-6 py-3 rounded-2xl text-xs font-bold hover:bg-red-700 transition shadow cursor-pointer inline-block"
+            className="w-full sm:w-auto bg-red-600 text-white px-6 py-3 rounded-2xl text-xs font-bold hover:bg-red-700 transition shadow cursor-pointer inline-block"
           >
             Download / Print PDF Audit Document
           </button>

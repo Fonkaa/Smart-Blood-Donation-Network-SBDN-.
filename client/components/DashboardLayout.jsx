@@ -12,14 +12,11 @@ export default function DashboardLayout({ role, user, children, activeTab, setAc
   useEffect(() => {
     if (!user || !user.id) return;
 
-    // Connect to WebSocket server (automatically uses local or production URL)
     const socketUrl = import.meta.env.DEV ? 'http://localhost:5000' : 'https://blood-donation-ztka.onrender.com';
     const socket = io(socketUrl);
 
-    // Join private user room
     socket.emit('join_room', user.id);
 
-    // Listen for incoming geo-fenced emergency alerts
     socket.on('emergency_alert', (data) => {
       toast.error(
         <div className="space-y-1">
@@ -48,6 +45,38 @@ export default function DashboardLayout({ role, user, children, activeTab, setAc
     navigate('/login');
   };
 
+  const handleLanguageChange = (e) => {
+    const selectedLang = e.target.value;
+    
+    // If switching to English, wipe translation cookies and reload for a clean slate
+    if (selectedLang === 'en') {
+      document.cookie = "googtrans=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;";
+      document.cookie = "googtrans=; expires=Thu, 01 Jan 1970 00:00:00 UTC; domain=" + document.domain + "; path=/;";
+      window.location.reload();
+      return;
+    }
+
+    // Command Google Translate engine inside the DOM
+    const applyGoogleTranslate = () => {
+      const googleSelect = document.querySelector('.goog-te-combo');
+      if (googleSelect) {
+        googleSelect.value = selectedLang;
+        googleSelect.dispatchEvent(new Event('change'));
+        return true;
+      }
+      return false;
+    };
+
+    // Attempt translation immediately, or retry briefly if the script is still mounting
+    if (!applyGoogleTranslate()) {
+      const interval = setInterval(() => {
+        if (applyGoogleTranslate()) {
+          clearInterval(interval);
+        }
+      }, 30);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 flex overflow-hidden font-sans">
       
@@ -55,7 +84,6 @@ export default function DashboardLayout({ role, user, children, activeTab, setAc
       <aside className="hidden lg:flex w-72 bg-white border-r border-slate-200/80 p-6 flex-col justify-between fixed inset-y-0 left-0 z-30 shadow-sm">
         <div className="space-y-8 overflow-y-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
           
-          {/* Brand Header */}
           <div className="flex items-center gap-3 px-2">
             <div className="w-10 h-10 bg-red-600 text-white rounded-2xl flex items-center justify-center text-xl font-black shadow-lg shadow-red-200">
               🩸
@@ -66,7 +94,6 @@ export default function DashboardLayout({ role, user, children, activeTab, setAc
             </div>
           </div>
 
-          {/* User Profile Mini Card */}
           {user && (
             <div className="bg-slate-50 border border-slate-100 p-3.5 rounded-2xl space-y-1 shadow-inner">
               <p className="text-xs font-extrabold text-slate-900 truncate">{user.hospital_name || user.name}</p>
@@ -74,14 +101,13 @@ export default function DashboardLayout({ role, user, children, activeTab, setAc
               {user.blood_group && role !== 'hospital' && (
                 <div className="pt-1">
                   <span className="bg-red-50 text-red-700 font-extrabold text-[10px] px-2.5 py-0.5 rounded-full border border-red-100">
-                    Blood Type: {user.blood_group}
+                    Blood Type: <span className="notranslate">{user.blood_group}</span>
                   </span>
                 </div>
               )}
             </div>
           )}
 
-          {/* Dynamic Navigation Links */}
           <nav className="space-y-2">
             {navItems.map((item) => {
               const isActive = activeTab === item.id;
@@ -103,7 +129,6 @@ export default function DashboardLayout({ role, user, children, activeTab, setAc
           </nav>
         </div>
 
-        {/* Bottom Logout Action */}
         <div className="pt-6 border-t border-slate-100 shrink-0">
           <button
             onClick={handleLogout}
@@ -182,27 +207,39 @@ export default function DashboardLayout({ role, user, children, activeTab, setAc
       {/* 3. MAIN CONTENT VIEWPORT */}
       <main className="flex-1 lg:ml-72 flex flex-col min-h-screen overflow-y-auto bg-slate-50 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
         
-        {/* Luxury Clean Top Bar */}
-        <header className="sticky top-0 h-20 bg-white/80 backdrop-blur-xl border-b border-slate-200/80 px-6 lg:px-10 flex justify-between items-center z-20 shrink-0 shadow-xs">
-          <div className="flex items-center gap-4">
+        <header className="sticky top-0 h-20 bg-white/80 backdrop-blur-xl border-b border-slate-200/80 px-4 sm:px-6 lg:px-10 flex justify-between items-center z-20 shrink-0 shadow-xs">
+          <div className="flex items-center gap-3 sm:gap-4 min-w-0 overflow-hidden">
             <button
               onClick={() => setMobileMenuOpen(true)}
-              className="lg:hidden p-2.5 rounded-2xl bg-white text-slate-700 hover:bg-slate-100 border border-slate-200 cursor-pointer transition shadow-xs"
+              className="lg:hidden p-2.5 rounded-2xl bg-white text-slate-700 hover:bg-slate-100 border border-slate-200 cursor-pointer transition shadow-xs shrink-0"
               aria-label="Open Navigation Menu"
             >
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6h16M4 12h16M4 18h16" />
               </svg>
             </button>
-            <div>
-              <h1 className="text-sm lg:text-base font-black text-slate-900 capitalize tracking-tight">
+            <div className="min-w-0">
+              <h1 className="text-xs sm:text-sm lg:text-base font-black text-slate-900 capitalize tracking-tight truncate">
                 {activeTab.replace('-', ' ')} Control Center
               </h1>
-              <p className="text-[11px] text-slate-500">Live operational sync with network infrastructure.</p>
+              <p className="text-[10px] sm:text-[11px] text-slate-500 truncate">
+                Live operational sync with network infrastructure.
+              </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            {/* 👉 Integrated Google Translate Navbar Dropdown */}
+            <select
+              onChange={handleLanguageChange}
+              defaultValue="en"
+              className="px-2 sm:px-3 py-1.5 sm:py-2 bg-slate-100 border border-slate-200 rounded-xl text-[11px] sm:text-xs font-bold text-slate-700 cursor-pointer focus:outline-none"
+            >
+              <option value="en">English</option>
+              <option value="am">አማርኛ</option>
+              <option value="om">Afaan Oromoo</option>
+            </select>
+
             <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-[11px] font-semibold text-emerald-700">
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
               <span>Online</span>
@@ -211,8 +248,7 @@ export default function DashboardLayout({ role, user, children, activeTab, setAc
           </div>
         </header>
 
-        {/* Scrollable Container */}
-        <div className="flex-1 p-6 lg:p-10 max-w-7xl mx-auto w-full space-y-6">
+        <div className="flex-1 p-4 sm:p-6 lg:p-10 max-w-7xl mx-auto w-full space-y-6">
           {children}
         </div>
       </main>

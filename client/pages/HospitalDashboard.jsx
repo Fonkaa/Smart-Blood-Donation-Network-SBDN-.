@@ -185,24 +185,24 @@ export default function HospitalDashboard() {
     <DashboardLayout role="hospital" user={user} activeTab={activeTab} setActiveTab={setActiveTab} navItems={navItems}>
       
       {activeTab === 'inventory' && (
-        <div className="bg-white border border-slate-200/80 p-6 md:p-8 rounded-3xl shadow-sm space-y-6">
-          <div className="flex justify-between items-center">
+        <div className="bg-white border border-slate-200/80 p-5 sm:p-8 rounded-3xl shadow-sm space-y-6">
+          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
             <div className="flex items-center gap-2">
               <span className="text-2xl">🩸</span>
               <div>
-                <h2 className="text-xl font-extrabold text-slate-900">Hospital Blood Bank Inventory & Stock</h2>
+                <h2 className="text-lg sm:text-xl font-extrabold text-slate-900">Hospital Blood Bank Inventory & Stock</h2>
                 <p className="text-xs text-slate-500">Manage available blood bags by group and component type.</p>
               </div>
             </div>
             <button 
               onClick={handlePrintInventoryReport}
-              className="bg-red-600 text-white px-4 py-2.5 rounded-2xl text-xs font-bold hover:bg-red-700 transition shadow cursor-pointer"
+              className="w-full sm:w-auto bg-red-600 text-white px-4 py-2.5 rounded-2xl text-xs font-bold hover:bg-red-700 transition shadow cursor-pointer text-center"
             >
               📥 Export Inventory Report
             </button>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             <form onSubmit={handleUpdateInventory} className="bg-slate-50 p-5 rounded-2xl border border-slate-200 space-y-4">
               <h3 className="font-bold text-slate-800 text-sm">Update Stock Units</h3>
               <div>
@@ -250,20 +250,20 @@ export default function HospitalDashboard() {
               </button>
             </form>
 
-            <div className="md:col-span-2 grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div className="lg:col-span-2 grid grid-cols-2 sm:grid-cols-4 gap-3">
               {['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'].map(group => {
                 const stockItem = inventory.find(i => i.blood_group === group);
                 const count = stockItem ? stockItem.units_available : 0;
                 return (
                   <div key={group} className={`p-4 rounded-2xl border flex flex-col justify-between ${count <= 2 ? 'bg-red-50 border-red-200' : 'bg-slate-50 border-slate-200'}`}>
                     <div className="flex justify-between items-center">
-                      <span className="font-black text-lg text-slate-900">{group}</span>
+                      <span className="notranslate font-black text-lg text-slate-900">{group}</span>
                       <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${count <= 2 ? 'bg-red-100 text-red-700' : 'bg-emerald-100 text-emerald-700'}`}>
                         {count <= 2 ? 'Low Stock' : 'Stable'}
                       </span>
                     </div>
                     <div className="mt-4">
-                      <p className="text-2xl font-black text-slate-900">{count}</p>
+                      <p className="notranslate text-2xl font-black text-slate-900">{count}</p>
                       <p className="text-[11px] text-slate-500 uppercase font-semibold">Units Available</p>
                     </div>
                   </div>
@@ -275,10 +275,10 @@ export default function HospitalDashboard() {
       )}
 
       {activeTab === 'broadcast' && (
-        <div className="bg-white border border-slate-200/80 p-6 md:p-8 rounded-3xl shadow-sm">
+        <div className="bg-white border border-slate-200/80 p-5 sm:p-8 rounded-3xl shadow-sm">
           <div className="flex items-center gap-2 mb-6">
             <span className="text-2xl">📢</span>
-            <h2 className="text-xl font-extrabold text-slate-900">Broadcast Emergency Blood Request</h2>
+            <h2 className="text-lg sm:text-xl font-extrabold text-slate-900">Broadcast Emergency Blood Request</h2>
           </div>
           
           <form onSubmit={handleCreateRequest} className="grid grid-cols-1 md:grid-cols-2 gap-5">
@@ -288,7 +288,7 @@ export default function HospitalDashboard() {
                 name="blood_group" 
                 value={formData.blood_group} 
                 onChange={handleChange} 
-                className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-800 focus:outline-none focus:border-red-500"
+                className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-800 focus:outline-none focus:border-red-500 text-sm"
               >
                 {['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'].map(bg => <option key={bg} value={bg}>{bg}</option>)}
               </select>
@@ -303,7 +303,7 @@ export default function HospitalDashboard() {
                 value={formData.units_needed} 
                 onChange={handleChange} 
                 required 
-                className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-800 focus:outline-none focus:border-red-500" 
+                className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-800 focus:outline-none focus:border-red-500 text-sm" 
               />
             </div>
 
@@ -313,7 +313,7 @@ export default function HospitalDashboard() {
                 name="urgency_level" 
                 value={formData.urgency_level} 
                 onChange={handleChange} 
-                className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-800 focus:outline-none focus:border-red-500"
+                className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-800 focus:outline-none focus:border-red-500 text-sm"
               >
                 <option value="Critical">🚨 Critical</option>
                 <option value="High">⚡ High</option>
@@ -330,7 +330,7 @@ export default function HospitalDashboard() {
                 onChange={handleChange} 
                 placeholder="e.g., Emergency Ward 3" 
                 required 
-                className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-800 focus:outline-none focus:border-red-500" 
+                className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-800 focus:outline-none focus:border-red-500 text-sm" 
               />
             </div>
 
@@ -347,10 +347,10 @@ export default function HospitalDashboard() {
       )}
 
       {activeTab === 'tracker' && (
-        <div className="bg-white border border-slate-200/80 p-6 md:p-8 rounded-3xl shadow-sm">
+        <div className="bg-white border border-slate-200/80 p-5 sm:p-8 rounded-3xl shadow-sm">
           <div className="flex justify-between items-center mb-6">
             <div>
-              <h2 className="text-xl font-extrabold text-slate-900">📋 Active Broadcasts & Donor Responses</h2>
+              <h2 className="text-lg sm:text-xl font-extrabold text-slate-900">📋 Active Broadcasts & Donor Responses</h2>
               <p className="text-xs text-slate-500">Live tracker showing heroes who have accepted your emergency calls.</p>
             </div>
           </div>
@@ -358,21 +358,21 @@ export default function HospitalDashboard() {
           {loading ? (
             <div className="py-12 text-center text-slate-400">Loading broadcasts...</div>
           ) : myRequests.length === 0 ? (
-            <div className="bg-slate-50 border border-dashed border-slate-200 rounded-2xl p-10 text-center text-slate-500">
+            <div className="bg-slate-50 border border-dashed border-slate-200 rounded-2xl p-10 text-center text-slate-500 text-xs">
               No emergency requests broadcasted yet. Use the broadcast tab to send an alert.
             </div>
           ) : (
             <div className="space-y-4">
               {myRequests.map((req) => (
-                <div key={req.id} className="border border-slate-200 bg-slate-50 p-5 rounded-2xl space-y-4">
-                  <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-2 border-b border-slate-200 pb-3">
+                <div key={req.id} className="border border-slate-200 bg-slate-50 p-4 sm:p-5 rounded-2xl space-y-4">
+                  <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 border-b border-slate-200 pb-3">
                     <div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <span className="bg-red-600 text-white text-xs font-black px-2.5 py-0.5 rounded-full uppercase">
                           {req.urgency_level}
                         </span>
                         <h3 className="font-extrabold text-slate-900 text-base">
-                          Target: <span className="text-red-600">{req.blood_group}</span> ({req.units_needed} Units)
+                          Target: <span className="notranslate text-red-600">{req.blood_group}</span> (<span className="notranslate">{req.units_needed}</span> Units)
                         </h3>
                       </div>
                       <p className="text-xs text-slate-500 mt-1">
@@ -383,7 +383,7 @@ export default function HospitalDashboard() {
 
                   <div>
                     <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">
-                      Responding Donors ({req.responses?.length || 0})
+                      Responding Donors (<span className="notranslate">{req.responses?.length || 0}</span>)
                     </h4>
                     
                     {!req.responses || req.responses.length === 0 ? (
@@ -391,12 +391,12 @@ export default function HospitalDashboard() {
                         Waiting for donors to respond... Donors in your area are being notified.
                       </p>
                     ) : (
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
                         {req.responses.map((donor, idx) => (
-                          <div key={idx} className="bg-white p-3.5 rounded-xl border border-slate-200 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 shadow-sm">
+                          <div key={idx} className="bg-white p-4 rounded-xl border border-slate-200 flex flex-col justify-between gap-3 shadow-sm">
                             <div>
                               <p className="font-extrabold text-slate-800 text-sm">{donor.name}</p>
-                              <p className="text-xs text-slate-500">Blood Group: <span className="font-bold text-red-600">{donor.blood_group}</span></p>
+                              <p className="text-xs text-slate-500">Blood Group: <span className="notranslate font-bold text-red-600">{donor.blood_group}</span></p>
                               {donor.appointment_status && (
                                 <p className="text-[10px] font-bold text-purple-600 mt-0.5">
                                   Appt Status: {donor.appointment_status}
@@ -404,60 +404,62 @@ export default function HospitalDashboard() {
                               )}
                             </div>
                             
-                            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                            <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
                               <a 
                                 href={`tel:${donor.phone}`} 
                                 className="bg-emerald-50 text-emerald-700 hover:bg-emerald-100 px-3 py-2 rounded-xl text-xs font-bold border border-emerald-200 transition flex items-center gap-1 cursor-pointer"
                               >
-                                📞 {donor.phone || 'Call'}
+                                📞 <span className="notranslate">{donor.phone || 'Call'}</span>
                               </a>
 
-                              <div className="flex items-center gap-1.5 w-full sm:w-auto mt-2 sm:mt-0">
+                              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-1.5 w-full sm:w-auto mt-2 sm:mt-0">
                                 <input 
                                   type="datetime-local" 
                                   id={`appt-input-${donor.id}`}
-                                  className="px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700"
+                                  className="px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 w-full sm:w-auto"
                                 />
-                                <button 
-                                  onClick={async () => {
-                                    const dateVal = document.getElementById(`appt-input-${donor.id}`).value;
-                                    if (!dateVal) {
-                                      toast.error('Please select a valid date and time.');
-                                      return;
-                                    }
-                                    try {
-                                      await API.post('/hospital/appointment', {
-                                        request_id: req.id,
-                                        donor_id: donor.id,
-                                        appointment_date: dateVal
-                                      });
-                                      toast.success('📅 Appointment successfully scheduled and sent to donor!');
-                                      fetchHospitalData();
-                                    } catch (err) {
-                                      toast.error('Failed to schedule appointment.');
-                                    }
-                                  }}
-                                  className="bg-purple-600 text-white hover:bg-purple-700 px-3.5 py-2 rounded-xl text-xs font-bold transition cursor-pointer shadow-sm"
-                                >
-                                  📅 Schedule
-                                </button>
+                                <div className="flex items-center gap-1.5">
+                                  <button 
+                                    onClick={async () => {
+                                      const dateVal = document.getElementById(`appt-input-${donor.id}`).value;
+                                      if (!dateVal) {
+                                        toast.error('Please select a valid date and time.');
+                                        return;
+                                      }
+                                      try {
+                                        await API.post('/hospital/appointment', {
+                                          request_id: req.id,
+                                          donor_id: donor.id,
+                                          appointment_date: dateVal
+                                        });
+                                        toast.success('📅 Appointment successfully scheduled and sent to donor!');
+                                        fetchHospitalData();
+                                      } catch (err) {
+                                        toast.error('Failed to schedule appointment.');
+                                      }
+                                    }}
+                                    className="flex-1 sm:flex-none bg-purple-600 text-white hover:bg-purple-700 px-3.5 py-2 rounded-xl text-xs font-bold transition cursor-pointer shadow-sm"
+                                  >
+                                    📅 Schedule
+                                  </button>
 
-                                <button 
-                                  onClick={() => {
-                                    if (!donor.appointment_id) {
-                                      toast.error("⚠️ Error: No appointment record linked yet. Click 'Schedule' first.");
-                                      return;
-                                    }
-                                    handleCompleteDonation(donor.appointment_id);
-                                  }}
-                                  className={`px-3.5 py-2 rounded-xl text-xs font-bold transition cursor-pointer shadow-sm ${
-                                    donor.appointment_id 
-                                      ? 'bg-emerald-600 hover:bg-emerald-700 text-white' 
-                                      : 'bg-slate-200 text-slate-400 cursor-not-allowed'
-                                  }`}
-                                >
-                                  ✓ Complete
-                                </button>
+                                  <button 
+                                    onClick={() => {
+                                      if (!donor.appointment_id) {
+                                        toast.error("⚠️ Error: No appointment record linked yet. Click 'Schedule' first.");
+                                        return;
+                                      }
+                                      handleCompleteDonation(donor.appointment_id);
+                                    }}
+                                    className={`flex-1 sm:flex-none px-3.5 py-2 rounded-xl text-xs font-bold transition cursor-pointer shadow-sm ${
+                                      donor.appointment_id 
+                                        ? 'bg-emerald-600 hover:bg-emerald-700 text-white' 
+                                        : 'bg-slate-200 text-slate-400 cursor-not-allowed'
+                                    }`}
+                                  >
+                                    ✓ Complete
+                                  </button>
+                                </div>
                               </div>
                             </div>
                           </div>
@@ -474,9 +476,9 @@ export default function HospitalDashboard() {
 
       {activeTab === 'transfers' && (
         <div className="space-y-6">
-          <div className="bg-white border border-slate-200/80 p-6 md:p-8 rounded-3xl shadow-sm space-y-6">
+          <div className="bg-white border border-slate-200/80 p-5 sm:p-8 rounded-3xl shadow-sm space-y-6">
             <div>
-              <h2 className="text-xl font-extrabold text-slate-900">🏥 Network Surplus Inventory (Inter-Hospital Exchange)</h2>
+              <h2 className="text-lg sm:text-xl font-extrabold text-slate-900">🏥 Network Surplus Inventory (Inter-Hospital Exchange)</h2>
               <p className="text-xs text-slate-500">Browse surplus blood units available across verified network hospitals and request transfers before broadcasting emergencies.</p>
             </div>
 
@@ -485,19 +487,19 @@ export default function HospitalDashboard() {
                 No surplus inventory currently available across other network hospitals.
               </div>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                 {networkInventory.map((item) => (
                   <div key={item.id} className="p-4 rounded-2xl border border-slate-200 bg-slate-50 flex flex-col justify-between gap-3">
                     <div>
                       <div className="flex justify-between items-center">
                         <span className="bg-red-100 text-red-700 font-extrabold text-xs px-2.5 py-1 rounded-full">
-                          {item.blood_group} ({item.component_type})
+                          <span className="notranslate">{item.blood_group}</span> (<span className="notranslate">{item.component_type}</span>)
                         </span>
-                        <span className="font-black text-emerald-600 text-sm">{item.units_available} Units</span>
+                        <span className="font-black text-emerald-600 text-sm"><span className="notranslate">{item.units_available}</span> Units</span>
                       </div>
                       <h4 className="font-bold text-slate-900 mt-2">{item.hospital_name}</h4>
                       <p className="text-xs text-slate-500">📍 {item.address || 'Network Location'}</p>
-                      <p className="text-xs text-slate-500">📞 {item.phone || 'Contact via network'}</p>
+                      <p className="text-xs text-slate-500">📞 <span className="notranslate">{item.phone || 'Contact via network'}</span></p>
                     </div>
                     <button
                       onClick={async () => {
@@ -525,8 +527,8 @@ export default function HospitalDashboard() {
             )}
           </div>
 
-          <div className="bg-white border border-slate-200/80 p-6 md:p-8 rounded-3xl shadow-sm space-y-4">
-            <h2 className="text-xl font-extrabold text-slate-900">📦 Transfer Requests Activity</h2>
+          <div className="bg-white border border-slate-200/80 p-5 sm:p-8 rounded-3xl shadow-sm space-y-4">
+            <h2 className="text-lg sm:text-xl font-extrabold text-slate-900">📦 Transfer Requests Activity</h2>
             <p className="text-xs text-slate-500">Incoming requests from other hospitals and outgoing requests you have made.</p>
 
             {transfers.length === 0 ? (
@@ -540,7 +542,7 @@ export default function HospitalDashboard() {
                   return (
                     <div key={t.id} className="p-4 rounded-2xl border border-slate-200 bg-slate-50 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
                       <div>
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                           <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full uppercase ${
                             t.status === 'Approved' ? 'bg-emerald-100 text-emerald-700' :
                             t.status === 'Rejected' ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-700'
@@ -548,7 +550,7 @@ export default function HospitalDashboard() {
                             {t.status}
                           </span>
                           <span className="font-bold text-slate-900 text-sm">
-                            {t.units_requested} Unit(s) of <span className="text-red-600">{t.blood_group}</span>
+                            <span className="notranslate">{t.units_requested}</span> Unit(s) of <span className="notranslate text-red-600">{t.blood_group}</span>
                           </span>
                         </div>
                         <p className="text-xs text-slate-600 mt-1">
@@ -558,7 +560,7 @@ export default function HospitalDashboard() {
                       </div>
 
                       {isProvider && t.status === 'Pending' && (
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2 w-full md:w-auto">
                           <button
                             onClick={async () => {
                               try {
@@ -570,7 +572,7 @@ export default function HospitalDashboard() {
                                 toast.error(err.response?.data?.error || 'Failed to approve transfer.');
                               }
                             }}
-                            className="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer"
+                            className="flex-1 md:flex-none bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer text-center"
                           >
                             Approve & Send
                           </button>
@@ -584,7 +586,7 @@ export default function HospitalDashboard() {
                                 toast.error('Failed to reject transfer.');
                               }
                             }}
-                            className="bg-slate-200 hover:bg-slate-300 text-slate-700 px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer"
+                            className="flex-1 md:flex-none bg-slate-200 hover:bg-slate-300 text-slate-700 px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer text-center"
                           >
                             Reject
                           </button>

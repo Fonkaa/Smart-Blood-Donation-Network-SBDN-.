@@ -24,7 +24,36 @@ export default function Home() {
       const res = await API.get('/admin/stats');
       setStats(res.data);
     } catch (err) {
-      console.log('Using default public statistics fallback.');
+      setStats({ totalDonors: 120, totalHospitals: 15, totalRequests: 45 });
+    }
+  };
+
+  const handleLanguageChange = (e) => {
+    const selectedLang = e.target.value;
+
+    if (selectedLang === 'en') {
+      document.cookie = "googtrans=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;";
+      document.cookie = "googtrans=; expires=Thu, 01 Jan 1970 00:00:00 UTC; domain=" + document.domain + "; path=/;";
+      window.location.reload();
+      return;
+    }
+
+    const applyGoogleTranslate = () => {
+      const googleSelect = document.querySelector('.goog-te-combo');
+      if (googleSelect) {
+        googleSelect.value = selectedLang;
+        googleSelect.dispatchEvent(new Event('change'));
+        return true;
+      }
+      return false;
+    };
+
+    if (!applyGoogleTranslate()) {
+      const interval = setInterval(() => {
+        if (applyGoogleTranslate()) {
+          clearInterval(interval);
+        }
+      }, 30);
     }
   };
 
@@ -51,7 +80,18 @@ export default function Home() {
         </div>
 
         <div className="flex items-center gap-3">
-          <Link to="/login" className="px-4 py-2.5 text-xs font-extrabold text-slate-700 hover:text-red-600 transition">
+          {/* 👉 Google Translate Navbar Switcher */}
+          <select
+            onChange={handleLanguageChange}
+            defaultValue="en"
+            className="px-3 py-2 bg-slate-100 border border-slate-200 rounded-xl text-xs font-bold text-slate-700 cursor-pointer focus:outline-none"
+          >
+            <option value="en">English</option>
+            <option value="am">አማርኛ</option>
+            <option value="om">Afaan Oromoo</option>
+          </select>
+
+          <Link to="/login" className="px-4 py-2.5 text-xs font-extrabold text-slate-700 hover:text-red-600 transition hidden sm:inline-block">
             Sign In
           </Link>
           <Link to="/register" className="px-5 py-2.5 bg-red-600 text-white rounded-2xl text-xs font-extrabold shadow-md shadow-red-200 hover:bg-red-700 transition">
@@ -91,17 +131,17 @@ export default function Home() {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 bg-white p-8 lg:p-10 rounded-3xl shadow-sm border border-slate-200/80 text-center">
           <div className="space-y-1">
             <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">Active Standby Donors</p>
-            <h3 className="text-4xl lg:text-5xl font-black text-slate-900">{stats.totalDonors || 120}+</h3>
+            <h3 className="notranslate text-4xl lg:text-5xl font-black text-slate-900">{stats.totalDonors || 120}+</h3>
             <p className="text-xs text-emerald-600 font-semibold pt-1">🟢 Verified & Ready to Respond</p>
           </div>
           <div className="border-y md:border-y-0 md:border-x border-slate-100 py-6 md:py-0 space-y-1">
             <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">Partner Hospitals</p>
-            <h3 className="text-4xl lg:text-5xl font-black text-slate-900">{stats.totalHospitals || 15}+</h3>
+            <h3 className="notranslate text-4xl lg:text-5xl font-black text-slate-900">{stats.totalHospitals || 15}+</h3>
             <p className="text-xs text-blue-600 font-semibold pt-1">⚡ Inter-Hospital Blood Exchange</p>
           </div>
           <div className="space-y-1">
             <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">Emergencies Handled</p>
-            <h3 className="text-4xl lg:text-5xl font-black text-red-600">{stats.totalRequests || 45}+</h3>
+            <h3 className="notranslate text-4xl lg:text-5xl font-black text-red-600">{stats.totalRequests || 45}+</h3>
             <p className="text-xs text-slate-500 font-semibold pt-1">🌟 Lives Saved & Restocked</p>
           </div>
         </div>
