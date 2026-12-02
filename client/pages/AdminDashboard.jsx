@@ -149,6 +149,58 @@ function buildBloodTypeSeries(users, backendBloodStats) {
   }));
 }
 
+function useFullPageLanguageSync(deps = []) {
+  useEffect(() => {
+    const applyLang = (overrideLang) => {
+      const savedLang = overrideLang || localStorage.getItem('app_lang');
+      if (!savedLang || savedLang === 'en') return;
+
+      const forceTranslate = () => {
+        const googleSelect = document.querySelector('.goog-te-combo');
+        if (googleSelect) {
+          if (googleSelect.value !== savedLang) {
+            googleSelect.value = savedLang;
+            googleSelect.dispatchEvent(new Event('change'));
+          }
+          return true;
+        }
+        return false;
+      };
+
+      forceTranslate();
+      const timers = [150, 400, 800, 1400].map((ms) => setTimeout(forceTranslate, ms));
+
+      const observer = new MutationObserver(() => {
+        forceTranslate();
+      });
+
+      if (document.body) {
+        observer.observe(document.body, { childList: true, subtree: true });
+      }
+
+      return () => {
+        timers.forEach(clearTimeout);
+        observer.disconnect();
+      };
+    };
+
+    const cleanup = applyLang();
+    const onCustomLang = (e) => applyLang(e?.detail?.lang);
+    const onStorage = (e) => {
+      if (e.key === 'app_lang') applyLang(e.newValue);
+    };
+
+    window.addEventListener('sbdn-language-change', onCustomLang);
+    window.addEventListener('storage', onStorage);
+
+    return () => {
+      if (cleanup) cleanup();
+      window.removeEventListener('sbdn-language-change', onCustomLang);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, deps);
+}
+
 export default function AdminDashboard() {
   const [user, setUser] = useState(null);
   const [stats, setStats] = useState({
@@ -164,34 +216,11 @@ export default function AdminDashboard() {
   const [backendBloodStats, setBackendBloodStats] = useState(null);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('overview');
-  const [roleFilter, setRoleFilter] = useState('all'); // 'all' | 'donor' | 'hospital' | 'admin'
-  const [dateRange, setDateRange] = useState('7'); // '7' | '14' | 'all'
+  const [roleFilter, setRoleFilter] = useState('all');
+  const [dateRange, setDateRange] = useState('7');
   const navigate = useNavigate();
 
-  // Self-healing mobile translation lock (tracks tabs AND async data loading)
-  useEffect(() => {
-    const savedLang = localStorage.getItem('app_lang');
-    if (savedLang && savedLang !== 'en') {
-      const forceTranslate = () => {
-        const googleSelect = document.querySelector('.goog-te-combo');
-        if (googleSelect) {
-          if (googleSelect.value !== savedLang) {
-            googleSelect.value = savedLang;
-            googleSelect.dispatchEvent(new Event('change'));
-          }
-        }
-      };
-
-      forceTranslate();
-      const t1 = setTimeout(forceTranslate, 200);
-      const t2 = setTimeout(forceTranslate, 600);
-
-      return () => {
-        clearTimeout(t1);
-        clearTimeout(t2);
-      };
-    }
-  }, [activeTab, users, leaderboard, requests]);
+  useFullPageLanguageSync([activeTab, roleFilter, users, leaderboard, requests]);
 
   useEffect(() => {
     const storedUser = JSON.parse(localStorage.getItem('user'));
@@ -238,7 +267,6 @@ export default function AdminDashboard() {
           ? leaderRes.value.data
           : [];
 
-      // Enrich user records with cooldown/donation fields from leaderboard if /admin/users omits them
       const leaderById = new Map();
       const leaderByEmail = new Map();
       fetchedLeaderboard.forEach((entry) => {
@@ -250,7 +278,14 @@ export default function AdminDashboard() {
         const match =
           leaderById.get(String(u.id)) ||
           (u.email ? leaderByEmail.get(String(u.email).toLowerCase()) : null);
-        return match ? { ...match, ...u, next_eligible_date: u.next_eligible_date || match.next_eligible_date, last_donation_date: u.last_donation_date || match.last_donation_date } : u;
+        return match
+          ? {
+              ...match,
+              ...u,
+              next_eligible_date: u.next_eligible_date || match.next_eligible_date,
+              last_donation_date: u.last_donation_date || match.last_donation_date,
+            }
+          : u;
       });
 
       setUsers(fetchedUsers);
@@ -524,26 +559,27 @@ export default function AdminDashboard() {
         .sbdn-dash {
           color: #1E2421;
           font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-          overflow-x: clip;
+          min-width: 0;
+          width: 100%;
         }
         .sbdn-serif { font-family: 'Fraunces', Georgia, serif; }
         .sbdn-card {
           background-color: #EDE5D5;
           border: 1px solid #DDD5C5;
           border-radius: 18px;
+          min-width: 0;
         }
         .sbdn-subcard {
           background-color: #F5EEE2;
           border: 1px solid #DDD5C5;
           border-radius: 14px;
+          min-width: 0;
         }
-        .goog-te-banner-frame.skiptranslate, body > .skiptranslate { display: none !important; }
-        body { top: 0px !important; }
       `}</style>
 
       <div className="sbdn-dash">
         {activeTab === 'overview' && (
-          <div className="space-y-6">
+          <div className="space-y-6 min-w-0">
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
               <div className="sbdn-card p-5 sm:p-6 space-y-2">
                 <p className="text-xs font-semibold uppercase tracking-wider" style={{ color: '#55605B' }}>
@@ -597,7 +633,7 @@ export default function AdminDashboard() {
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               <div className="sbdn-card p-5 sm:p-6 space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                  <div>
+                  <div className="min-w-0">
                     <h3 className="sbdn-serif font-semibold text-base sm:text-lg" style={{ color: '#1E2421' }}>
                       Emergency Requests by Date
                     </h3>
@@ -609,7 +645,7 @@ export default function AdminDashboard() {
                     aria-label="Date range filter"
                     value={dateRange}
                     onChange={(e) => setDateRange(e.target.value)}
-                    className="notranslate px-3 py-1.5 rounded-[10px] text-xs font-semibold cursor-pointer self-start sm:self-auto"
+                    className="notranslate px-3 py-1.5 rounded-[10px] text-xs font-semibold cursor-pointer self-start sm:self-auto shrink-0"
                     style={{ backgroundColor: '#F5EEE2', color: '#1E2421', border: '1px solid #DDD5C5' }}
                   >
                     <option value="7">Last 7 Days</option>
@@ -618,7 +654,7 @@ export default function AdminDashboard() {
                   </select>
                 </div>
 
-                <div className="h-64 sm:h-72 w-full pt-3">
+                <div className="h-64 sm:h-72 w-full min-w-0 pt-3">
                   {dailyRequestChartData.length === 0 ? (
                     <div className="h-full flex items-center justify-center text-xs" style={{ color: '#55605B' }}>
                       No emergency request records in the database yet (0).
@@ -659,7 +695,7 @@ export default function AdminDashboard() {
               </div>
 
               <div className="sbdn-card p-5 sm:p-6 space-y-4">
-                <div>
+                <div className="min-w-0">
                   <h3 className="sbdn-serif font-semibold text-base sm:text-lg" style={{ color: '#1E2421' }}>
                     Registered Blood Type Counts
                   </h3>
@@ -667,7 +703,7 @@ export default function AdminDashboard() {
                     Live count of registered donors per blood group from the database.
                   </p>
                 </div>
-                <div className="h-64 sm:h-72 w-full pt-3">
+                <div className="h-64 sm:h-72 w-full min-w-0 pt-3">
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={registeredBloodTypeData}>
                       <CartesianGrid strokeDasharray="3 3" stroke="#DDD5C5" />
@@ -693,7 +729,7 @@ export default function AdminDashboard() {
         {activeTab === 'users' && (
           <div className="sbdn-card p-5 sm:p-8 space-y-5">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-              <div>
+              <div className="min-w-0">
                 <h2 className="sbdn-serif text-lg sm:text-xl font-semibold" style={{ color: '#1E2421' }}>
                   User Directory &amp; Hospital Verification
                 </h2>
@@ -738,7 +774,7 @@ export default function AdminDashboard() {
                 No {roleFilter === 'all' ? '' : `${roleFilter} `}accounts found in the database.
               </div>
             ) : (
-              <div className="overflow-x-auto w-full">
+              <div className="sbdn-scroll-x">
                 <table className="w-full text-left border-collapse min-w-[700px]">
                   <thead>
                     <tr
@@ -863,14 +899,14 @@ export default function AdminDashboard() {
                     key={donor.id}
                     className="sbdn-subcard p-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3"
                   >
-                    <div className="flex items-center gap-4">
+                    <div className="flex items-center gap-4 min-w-0">
                       <div
                         className="notranslate sbdn-serif w-10 h-10 rounded-[12px] flex items-center justify-center font-semibold text-sm shrink-0"
                         style={{ backgroundColor: '#EDE5D5', color: '#1F5C4D', border: '1px solid #DDD5C5' }}
                       >
                         #{donor.rank}
                       </div>
-                      <div>
+                      <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
                           <h4 className="font-semibold text-sm" style={{ color: '#1E2421' }}>
                             {donor.name}
@@ -894,7 +930,7 @@ export default function AdminDashboard() {
                       </div>
                     </div>
                     <div
-                      className="text-left sm:text-right w-full sm:w-auto flex sm:flex-col justify-between pt-2 sm:pt-0"
+                      className="text-left sm:text-right w-full sm:w-auto flex sm:flex-col justify-between pt-2 sm:pt-0 shrink-0"
                       style={{ borderTop: '1px solid #DDD5C5' }}
                     >
                       <p className="notranslate text-sm font-semibold" style={{ color: '#1F5C4D' }}>

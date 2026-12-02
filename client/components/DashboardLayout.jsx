@@ -4,6 +4,7 @@ import { io } from 'socket.io-client';
 import toast from 'react-hot-toast';
 import NotificationBell from './NotificationBell';
 
+
 export default function DashboardLayout({ role, user, children, activeTab, setActiveTab, navItems }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [currentLang, setCurrentLang] = useState(() => localStorage.getItem('app_lang') || 'en');
@@ -44,7 +45,7 @@ export default function DashboardLayout({ role, user, children, activeTab, setAc
     };
   }, [user]);
 
-  // Google Translate mobile persistence engine
+  // Google Translate persistence engine across tabs, clicks, and dynamic content updates
   useEffect(() => {
     const savedLang = localStorage.getItem('app_lang');
     if (!savedLang || savedLang === 'en') return;
@@ -52,11 +53,9 @@ export default function DashboardLayout({ role, user, children, activeTab, setAc
     const forceGoogleTranslate = () => {
       document.cookie = `googtrans=/en/${savedLang}; path=/; domain=` + document.domain;
       const googleSelect = document.querySelector('.goog-te-combo');
-      if (googleSelect) {
-        if (googleSelect.value !== savedLang) {
-          googleSelect.value = savedLang;
-          googleSelect.dispatchEvent(new Event('change'));
-        }
+      if (googleSelect && googleSelect.value !== savedLang) {
+        googleSelect.value = savedLang;
+        googleSelect.dispatchEvent(new Event('change'));
       }
     };
 
@@ -68,16 +67,25 @@ export default function DashboardLayout({ role, user, children, activeTab, setAc
       setTimeout(forceGoogleTranslate, 50);
     };
 
+    const observer = new MutationObserver(() => {
+      forceGoogleTranslate();
+    });
+
+    if (document.body) {
+      observer.observe(document.body, { childList: true, subtree: true });
+    }
+
     window.addEventListener('touchend', handleTouchOrClick, { passive: true });
     window.addEventListener('click', handleTouchOrClick, { passive: true });
 
     return () => {
       clearTimeout(t1);
       clearTimeout(t2);
+      observer.disconnect();
       window.removeEventListener('touchend', handleTouchOrClick);
       window.removeEventListener('click', handleTouchOrClick);
     };
-  }, [activeTab]);
+  }, [activeTab, currentLang]);
 
   const handleLogout = () => {
     localStorage.clear();
@@ -118,12 +126,11 @@ export default function DashboardLayout({ role, user, children, activeTab, setAc
 
   return (
     <div
-      className="min-h-screen flex"
+      className="min-h-screen flex w-full max-w-full"
       style={{
         backgroundColor: '#F5EEE2',
         color: '#1E2421',
         fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
-        overflowX: 'clip',
       }}
     >
       <style>{`
@@ -163,7 +170,7 @@ export default function DashboardLayout({ role, user, children, activeTab, setAc
 
           {user && (
             <div
-              className="p-3.5 rounded-[14px] space-y-1"
+              className="p-3.5 rounded-[14px] space-y-1 min-w-0"
               style={{ backgroundColor: '#F5EEE2', border: '1px solid #DDD5C5' }}
             >
               <p className="text-xs font-semibold truncate" style={{ color: '#1E2421' }}>
@@ -307,11 +314,11 @@ export default function DashboardLayout({ role, user, children, activeTab, setAc
 
       {/* 3. MAIN CONTENT VIEWPORT */}
       <main
-        className="flex-1 lg:ml-72 flex flex-col min-h-screen"
-        style={{ backgroundColor: '#F5EEE2', overflowX: 'clip' }}
+        className="flex-1 min-w-0 lg:ml-72 flex flex-col min-h-screen"
+        style={{ backgroundColor: '#F5EEE2' }}
       >
         <header
-          className="sticky top-0 h-20 px-4 sm:px-6 lg:px-10 flex justify-between items-center z-20 shrink-0"
+          className="sticky top-0 h-20 px-4 sm:px-6 lg:px-10 flex justify-between items-center z-20 shrink-0 min-w-0"
           style={{
             backgroundColor: 'rgba(245, 238, 226, 0.96)',
             backdropFilter: 'blur(12px)',
@@ -365,7 +372,7 @@ export default function DashboardLayout({ role, user, children, activeTab, setAc
           </div>
         </header>
 
-        <div className="flex-1 p-4 sm:p-6 lg:p-10 max-w-7xl mx-auto w-full space-y-6">
+        <div className="flex-1 min-w-0 p-4 sm:p-6 lg:p-10 max-w-7xl mx-auto w-full space-y-6">
           {children}
         </div>
       </main>

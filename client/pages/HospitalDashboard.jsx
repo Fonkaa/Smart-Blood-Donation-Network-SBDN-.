@@ -94,24 +94,37 @@ export default function HospitalDashboard() {
   const [activeTab, setActiveTab] = useState('inventory');
   const navigate = useNavigate();
 
-  // Self-healing mobile translation lock
+  // Continuous translation sync across tabs and dynamic data updates
   useEffect(() => {
     const savedLang = localStorage.getItem('app_lang');
-    if (savedLang && savedLang !== 'en') {
-      const forceTranslate = () => {
-        const googleSelect = document.querySelector('.goog-te-combo');
-        if (googleSelect) {
-          if (googleSelect.value !== savedLang) {
-            googleSelect.value = savedLang;
-            googleSelect.dispatchEvent(new Event('change'));
-          }
-        }
-      };
+    if (!savedLang || savedLang === 'en') return;
+
+    const forceTranslate = () => {
+      const googleSelect = document.querySelector('.goog-te-combo');
+      if (googleSelect && googleSelect.value !== savedLang) {
+        googleSelect.value = savedLang;
+        googleSelect.dispatchEvent(new Event('change'));
+      }
+    };
+
+    forceTranslate();
+    const t1 = setTimeout(forceTranslate, 200);
+    const t2 = setTimeout(forceTranslate, 600);
+
+    const observer = new MutationObserver(() => {
       forceTranslate();
-      const timer = setTimeout(forceTranslate, 200);
-      return () => clearTimeout(timer);
+    });
+
+    if (document.body) {
+      observer.observe(document.body, { childList: true, subtree: true });
     }
-  }, [activeTab]);
+
+    return () => {
+      clearTimeout(t1);
+      clearTimeout(t2);
+      observer.disconnect();
+    };
+  }, [activeTab, myRequests, inventory, networkInventory, transfers]);
 
   useEffect(() => {
     const storedUser = JSON.parse(localStorage.getItem('user'));
@@ -614,21 +627,25 @@ export default function HospitalDashboard() {
         .sbdn-dash {
           color: #1E2421;
           font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-          overflow-x: clip;
+          min-width: 0;
+          width: 100%;
         }
         .sbdn-serif { font-family: 'Fraunces', Georgia, serif; }
         .sbdn-card {
           background-color: #EDE5D5;
           border: 1px solid #DDD5C5;
           border-radius: 18px;
+          min-width: 0;
         }
         .sbdn-subcard {
           background-color: #F5EEE2;
           border: 1px solid #DDD5C5;
           border-radius: 14px;
+          min-width: 0;
         }
         .sbdn-field {
           width: 100%;
+          min-width: 0;
           padding: 10px 14px;
           background-color: #F5EEE2;
           border: 1px solid #DDD5C5;
@@ -645,7 +662,7 @@ export default function HospitalDashboard() {
         {activeTab === 'inventory' && (
           <div className="sbdn-card p-5 sm:p-8 space-y-6">
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-              <div>
+              <div className="min-w-0">
                 <h2 className="sbdn-serif text-lg sm:text-xl font-semibold" style={{ color: '#1E2421' }}>
                   Hospital Blood Bank Inventory &amp; Stock
                 </h2>
@@ -656,7 +673,7 @@ export default function HospitalDashboard() {
               <button
                 type="button"
                 onClick={handlePrintPDFReport}
-                className="w-full sm:w-auto px-4 py-2.5 rounded-[12px] text-xs font-semibold transition cursor-pointer text-center"
+                className="w-full sm:w-auto px-4 py-2.5 rounded-[12px] text-xs font-semibold transition cursor-pointer text-center shrink-0"
                 style={{ backgroundColor: '#1F5C4D', color: '#F5EEE2' }}
               >
                 Export PDF Report
@@ -727,7 +744,7 @@ export default function HospitalDashboard() {
                 </button>
               </form>
 
-              <div className="lg:col-span-2 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+              <div className="lg:col-span-2 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 min-w-0">
                 {BLOOD_GROUPS.map((group) => {
                   const groupItems = inventory.filter((i) => i.blood_group === group);
                   const totalUnits = groupItems.reduce(
@@ -802,7 +819,7 @@ export default function HospitalDashboard() {
             </div>
 
             <form onSubmit={handleCreateRequest} className="grid grid-cols-1 md:grid-cols-2 gap-5">
-              <div>
+              <div className="min-w-0">
                 <label className="block text-xs font-semibold uppercase tracking-wider mb-1.5" style={{ color: '#55605B' }}>
                   Blood Group Needed
                 </label>
@@ -820,7 +837,7 @@ export default function HospitalDashboard() {
                 </select>
               </div>
 
-              <div>
+              <div className="min-w-0">
                 <label className="block text-xs font-semibold uppercase tracking-wider mb-1.5" style={{ color: '#55605B' }}>
                   Units Needed
                 </label>
@@ -835,7 +852,7 @@ export default function HospitalDashboard() {
                 />
               </div>
 
-              <div>
+              <div className="min-w-0">
                 <label className="block text-xs font-semibold uppercase tracking-wider mb-1.5" style={{ color: '#55605B' }}>
                   Urgency Level
                 </label>
@@ -851,7 +868,7 @@ export default function HospitalDashboard() {
                 </select>
               </div>
 
-              <div>
+              <div className="min-w-0">
                 <label className="block text-xs font-semibold uppercase tracking-wider mb-1.5" style={{ color: '#55605B' }}>
                   Location (100m Radius Target)
                 </label>
@@ -882,7 +899,7 @@ export default function HospitalDashboard() {
         {activeTab === 'tracker' && (
           <div className="sbdn-card p-5 sm:p-8">
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-6">
-              <div>
+              <div className="min-w-0">
                 <h2 className="sbdn-serif text-lg sm:text-xl font-semibold" style={{ color: '#1E2421' }}>
                   Active Broadcasts &amp; Donor Responses
                 </h2>
@@ -893,7 +910,7 @@ export default function HospitalDashboard() {
               <button
                 type="button"
                 onClick={handlePrintPDFReport}
-                className="px-4 py-2 rounded-[12px] text-xs font-semibold transition cursor-pointer"
+                className="px-4 py-2 rounded-[12px] text-xs font-semibold transition cursor-pointer shrink-0"
                 style={{ backgroundColor: '#1F5C4D', color: '#F5EEE2' }}
               >
                 Export PDF Report
@@ -920,7 +937,7 @@ export default function HospitalDashboard() {
                         className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 pb-3"
                         style={{ borderBottom: '1px solid #DDD5C5' }}
                       >
-                        <div>
+                        <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
                             <span
                               className="text-xs font-semibold px-2.5 py-0.5 rounded-full uppercase"
@@ -928,12 +945,12 @@ export default function HospitalDashboard() {
                             >
                               {req.urgency_level}
                             </span>
-                            <h3 className="font-semibold text-base" style={{ color: '#1E2421' }}>
+                            <h3 className="font-semibold text-base break-words" style={{ color: '#1E2421' }}>
                               Target: <span className="notranslate font-bold" style={{ color: '#1F5C4D' }}>{req.blood_group}</span> (
                               <span className="notranslate">{req.units_needed}</span> Units)
                             </h3>
                           </div>
-                          <p className="text-xs mt-1" style={{ color: '#55605B' }}>
+                          <p className="text-xs mt-1 break-words" style={{ color: '#55605B' }}>
                             Location: {req.location || 'Main Ward'} • Status:{' '}
                             <span className="font-semibold" style={{ color: '#1F5C4D' }}>
                               {displayStatus}
@@ -965,11 +982,11 @@ export default function HospitalDashboard() {
                               return (
                                 <div
                                   key={idx}
-                                  className="p-4 rounded-[12px] flex flex-col justify-between gap-3"
+                                  className="p-4 rounded-[12px] flex flex-col justify-between gap-3 min-w-0"
                                   style={{ backgroundColor: '#EDE5D5', border: '1px solid #DDD5C5' }}
                                 >
-                                  <div>
-                                    <p className="font-semibold text-sm" style={{ color: '#1E2421' }}>
+                                  <div className="min-w-0">
+                                    <p className="font-semibold text-sm break-words" style={{ color: '#1E2421' }}>
                                       {donor.name}
                                     </p>
                                     <p className="text-xs" style={{ color: '#55605B' }}>
@@ -1002,11 +1019,11 @@ export default function HospitalDashboard() {
                                         Donation is successful
                                       </span>
                                     ) : (
-                                      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-1.5 w-full sm:w-auto mt-2 sm:mt-0">
+                                      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-1.5 w-full sm:w-auto mt-2 sm:mt-0 min-w-0">
                                         <input
                                           type="datetime-local"
                                           id={`appt-input-${donor.id}`}
-                                          className="notranslate px-2.5 py-1.5 rounded-[10px] text-xs font-medium w-full sm:w-auto"
+                                          className="notranslate px-2.5 py-1.5 rounded-[10px] text-xs font-medium w-full sm:w-auto min-w-0"
                                           style={{ backgroundColor: '#F5EEE2', border: '1px solid #DDD5C5', color: '#1E2421' }}
                                         />
                                         <div className="flex items-center gap-1.5">
@@ -1073,10 +1090,10 @@ export default function HospitalDashboard() {
         )}
 
         {activeTab === 'transfers' && (
-          <div className="space-y-6">
+          <div className="space-y-6 min-w-0">
             <div className="sbdn-card p-5 sm:p-8 space-y-5">
               <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
-                <div>
+                <div className="min-w-0">
                   <h2 className="sbdn-serif text-lg sm:text-xl font-semibold" style={{ color: '#1E2421' }}>
                     Inter-Hospital Exchange &amp; Transferred Units Chart
                   </h2>
@@ -1084,7 +1101,7 @@ export default function HospitalDashboard() {
                     Compares units accepted &amp; transferred across hospitals against total requested units by blood group.
                   </p>
                 </div>
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-3 shrink-0">
                   <div
                     className="px-4 py-2 rounded-[12px] text-xs font-semibold"
                     style={{ backgroundColor: '#F5EEE2', border: '1px solid #DDD5C5', color: '#1F5C4D' }}
@@ -1103,7 +1120,7 @@ export default function HospitalDashboard() {
                 </div>
               </div>
 
-              <div className="sbdn-subcard p-4 h-64 sm:h-72 w-full">
+              <div className="sbdn-subcard p-4 h-64 sm:h-72 w-full min-w-0">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={transferSummaryByBloodGroup}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#DDD5C5" />
@@ -1153,7 +1170,7 @@ export default function HospitalDashboard() {
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                   {networkInventory.map((item) => (
                     <div key={item.id} className="sbdn-subcard p-4 flex flex-col justify-between gap-3">
-                      <div>
+                      <div className="min-w-0">
                         <div className="flex justify-between items-center gap-2">
                           <span
                             className="notranslate font-semibold text-xs px-2.5 py-1 rounded-full"
@@ -1161,14 +1178,14 @@ export default function HospitalDashboard() {
                           >
                             {item.blood_group} ({item.component_type})
                           </span>
-                          <span className="notranslate font-semibold text-sm" style={{ color: '#1F5C4D' }}>
+                          <span className="notranslate font-semibold text-sm shrink-0" style={{ color: '#1F5C4D' }}>
                             {item.units_available} Units
                           </span>
                         </div>
-                        <h4 className="font-semibold mt-2" style={{ color: '#1E2421' }}>
+                        <h4 className="font-semibold mt-2 break-words" style={{ color: '#1E2421' }}>
                           {item.hospital_name}
                         </h4>
-                        <p className="text-xs" style={{ color: '#55605B' }}>
+                        <p className="text-xs break-words" style={{ color: '#55605B' }}>
                           Address: {item.address || 'Network Location'}
                         </p>
                         <p className="notranslate text-xs" style={{ color: '#55605B' }}>
@@ -1231,7 +1248,7 @@ export default function HospitalDashboard() {
                         key={tr.id}
                         className="sbdn-subcard p-4 flex flex-col md:flex-row justify-between items-start md:items-center gap-4"
                       >
-                        <div>
+                        <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
                             <span
                               className="text-xs font-semibold px-2.5 py-0.5 rounded-full uppercase"
@@ -1256,7 +1273,7 @@ export default function HospitalDashboard() {
                               Unit(s)
                             </span>
                           </div>
-                          <p className="text-xs mt-1" style={{ color: '#55605B' }}>
+                          <p className="text-xs mt-1 break-words" style={{ color: '#55605B' }}>
                             {isProvider ? `Requested BY: ${tr.requester_name}` : `Requested FROM: ${tr.provider_name}`}
                           </p>
                           <p className="notranslate text-xs" style={{ color: '#55605B' }}>
@@ -1265,7 +1282,7 @@ export default function HospitalDashboard() {
                         </div>
 
                         {isProvider && tr.status === 'Pending' && (
-                          <div className="flex items-center gap-2 w-full md:w-auto">
+                          <div className="flex items-center gap-2 w-full md:w-auto shrink-0">
                             <button
                               type="button"
                               onClick={async () => {
