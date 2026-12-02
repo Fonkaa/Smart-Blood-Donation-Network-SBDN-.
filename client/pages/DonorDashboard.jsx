@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
@@ -10,6 +10,83 @@ import { socket } from '../services/socket';
 import { generateCertificate } from '../utils/generateCertificate';
 import EligibilityChatbot from '../components/EligibilityChatbot';
 
+const geocodeCache = new Map();
+
+async function queryNominatim(q) {
+  const url = `https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=1&countrycodes=et&q=${encodeURIComponent(q)}`;
+  const res = await fetch(url, {
+    headers: { Accept: 'application/json' },
+  });
+  if (!res.ok) return null;
+  const data = await res.json();
+  if (Array.isArray(data) && data.length > 0) {
+    return {
+      lat: parseFloat(data[0].lat),
+      lng: parseFloat(data[0].lon),
+      displayName: data[0].display_name || q,
+    };
+  }
+  return null;
+}
+
+async function geocodeKeyword(queryText, hospitalName = '') {
+  const raw = (queryText || '').trim();
+  const hosp = (hospitalName || '').trim();
+  const cacheKey = `${raw.toLowerCase()}|${hosp.toLowerCase()}`;
+
+  if (!raw && !hosp) return null;
+  if (geocodeCache.has(cacheKey)) {
+    return geocodeCache.get(cacheKey);
+  }
+
+  const normalized = raw.replace(/\s*,\s*/g, ', ');
+  const parts = normalized
+    .split(',')
+    .map((p) => p.trim())
+    .filter(Boolean);
+
+  const candidates = [];
+  if (normalized) {
+    candidates.push(`${normalized}, Ethiopia`);
+    if (parts.length > 1) {
+      candidates.push(`${[...parts].reverse().join(', ')}, Ethiopia`);
+    }
+  }
+  if (hosp && parts[0]) {
+    candidates.push(`${hosp}, ${parts[0]}, Ethiopia`);
+  }
+  for (const part of parts) {
+    candidates.push(`${part}, Ethiopia`);
+  }
+  if (hosp) {
+    candidates.push(`${hosp}, Ethiopia`);
+  }
+
+  const uniqueCandidates = [...new Set(candidates)];
+
+  for (const candidate of uniqueCandidates) {
+    const hit = await queryNominatim(candidate);
+    if (hit && !Number.isNaN(hit.lat) && !Number.isNaN(hit.lng)) {
+      geocodeCache.set(cacheKey, hit);
+      return hit;
+    }
+  }
+
+  return null;
+}
+
+function isRequestClosedOrCompleted(req) {
+  const st = String(req?.status || '').toLowerCase();
+  const apptSt = String(req?.appointment_status || '').toLowerCase();
+  return (
+    Boolean(req?.is_fulfilled) ||
+    st === 'fulfilled' ||
+    st === 'completed' ||
+    st === 'closed' ||
+    apptSt === 'completed'
+  );
+}
+
 export default function DonorDashboard() {
   const { t } = useTranslation();
   const [user, setUser] = useState(null);
@@ -19,14 +96,17 @@ export default function DonorDashboard() {
   const [leaderboard, setLeaderboard] = useState([]);
   const [loading, setLoading] = useState(true);
   const [isAvailable, setIsAvailable] = useState(true);
-  const [activeTab, setActiveTab] = useState('live'); // 'live' | 'history' | 'appointments' | 'leaderboard' | 'profile'
+  const [activeTab, setActiveTab] = useState('live');
+  const [resolvedLocations, setResolvedLocations] = useState({});
+  const [geocodingStatus, setGeocodingStatus] = useState({});
   const [rewardData, setRewardData] = useState({
     points: 0,
     donations: 0,
-    badge: 'Newcomer'
+    badge: 'Newcomer',
   });
   const navigate = useNavigate();
-// 👉 Self-healing mobile translation lock
+
+  // Self-healing mobile translation lock
   useEffect(() => {
     const savedLang = localStorage.getItem('app_lang');
     if (savedLang && savedLang !== 'en') {
@@ -43,7 +123,8 @@ export default function DonorDashboard() {
       const timer = setTimeout(forceTranslate, 200);
       return () => clearTimeout(timer);
     }
-  }, [activeTab]); // Triggers every time a user switches tabs or views cards
+  }, [activeTab]);
+
   useEffect(() => {
     const storedUser = JSON.parse(localStorage.getItem('user'));
     if (!storedUser || storedUser.role !== 'donor') {
@@ -52,22 +133,139 @@ export default function DonorDashboard() {
     }
     setUser(storedUser);
     setIsAvailable(storedUser.is_available ?? true);
-    
+
     fetchDonorStats();
     fetchEmergencyRequests();
     fetchAppointments();
     fetchLeaderboard();
 
-    socket.on('new_emergency_broadcast', () => { fetchEmergencyRequests(); });
-    socket.on('donor_responded', () => { fetchDonorStats(); fetchLeaderboard(); });
-    socket.on('leaderboard_updated', () => { fetchLeaderboard(); });
+    const handleFulfilledEvent = (payload) => {
+      if (payload?.requestId) {
+        setRequests((prev) =>
+          prev.filter((r) => String(r.id) !== String(payload.requestId))
+        );
+      }
+      fetchEmergencyRequests();
+      fetchAppointments();
+    };
+
+    const handleDonationCompletedEvent = (payload) => {
+      if (payload?.requestId) {
+        setRequests((prev) =>
+          prev.filter((r) => String(r.id) !== String(payload.requestId))
+        );
+      }
+
+      const isThisDonor =
+        (payload?.donorId && String(payload.donorId) === String(storedUser.id)) ||
+        (payload?.donor?.id && String(payload.donor.id) === String(storedUser.id));
+
+      if (isThisDonor) {
+        if (payload?.donor) {
+          setRewardData({
+            points: payload.donor.reward_points ?? 0,
+            donations: payload.donor.total_donations ?? 0,
+            badge: payload.donor.current_badge || 'Active Contributor',
+          });
+        } else if (payload?.pointsAwarded) {
+          setRewardData((prev) => ({
+            ...prev,
+            points: (Number(prev.points) || 0) + Number(payload.pointsAwarded),
+            donations: (Number(prev.donations) || 0) + 1,
+          }));
+        }
+        fetchDonorStats();
+      }
+
+      fetchEmergencyRequests();
+      fetchLeaderboard();
+      fetchAppointments();
+    };
+
+    socket.on('new_emergency_broadcast', () => {
+      fetchEmergencyRequests();
+    });
+    socket.on('donor_responded', () => {
+      fetchLeaderboard();
+    });
+    socket.on('leaderboard_updated', () => {
+      fetchLeaderboard();
+      fetchDonorStats();
+    });
+    socket.on('request_fulfilled', handleFulfilledEvent);
+    socket.on('donation_completed', handleDonationCompletedEvent);
 
     return () => {
       socket.off('new_emergency_broadcast');
       socket.off('donor_responded');
       socket.off('leaderboard_updated');
+      socket.off('request_fulfilled', handleFulfilledEvent);
+      socket.off('donation_completed', handleDonationCompletedEvent);
     };
   }, [navigate]);
+
+  useEffect(() => {
+    if (user?.id) {
+      fetchDonorStats();
+      fetchLeaderboard();
+    }
+  }, [activeTab, user?.id]);
+
+  const locateAppointmentKeyword = useCallback(async (apptKey, keyword, hospitalName, fallbackLat, fallbackLng) => {
+    if ((!keyword || !keyword.trim()) && (!hospitalName || !hospitalName.trim())) return;
+
+    setGeocodingStatus((prev) => ({ ...prev, [apptKey]: 'searching' }));
+    try {
+      const found = await geocodeKeyword(keyword, hospitalName);
+      if (found && !Number.isNaN(found.lat) && !Number.isNaN(found.lng)) {
+        setResolvedLocations((prev) => ({
+          ...prev,
+          [apptKey]: found,
+        }));
+        setGeocodingStatus((prev) => ({ ...prev, [apptKey]: 'found' }));
+      } else if (fallbackLat && fallbackLng) {
+        setResolvedLocations((prev) => ({
+          ...prev,
+          [apptKey]: {
+            lat: parseFloat(fallbackLat),
+            lng: parseFloat(fallbackLng),
+            displayName: keyword || hospitalName,
+          },
+        }));
+        setGeocodingStatus((prev) => ({ ...prev, [apptKey]: 'fallback' }));
+      } else {
+        setGeocodingStatus((prev) => ({ ...prev, [apptKey]: 'not_found' }));
+      }
+    } catch {
+      if (fallbackLat && fallbackLng) {
+        setResolvedLocations((prev) => ({
+          ...prev,
+          [apptKey]: {
+            lat: parseFloat(fallbackLat),
+            lng: parseFloat(fallbackLng),
+            displayName: keyword || hospitalName,
+          },
+        }));
+        setGeocodingStatus((prev) => ({ ...prev, [apptKey]: 'fallback' }));
+      } else {
+        setGeocodingStatus((prev) => ({ ...prev, [apptKey]: 'error' }));
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    if (activeTab !== 'appointments' || !Array.isArray(appointments) || appointments.length === 0) {
+      return;
+    }
+
+    appointments.forEach((appt, index) => {
+      const apptKey = appt.id ?? `appt-${index}`;
+      const keyword = appt.hospital_address || appt.location || appt.hospital_name || '';
+      if (!resolvedLocations[apptKey] && (keyword || appt.hospital_name)) {
+        locateAppointmentKeyword(apptKey, keyword, appt.hospital_name, appt.latitude, appt.longitude);
+      }
+    });
+  }, [activeTab, appointments, resolvedLocations, locateAppointmentKeyword]);
 
   const fetchDonorStats = async () => {
     try {
@@ -77,9 +275,9 @@ export default function DonorDashboard() {
         setRewardData({
           points: p.reward_points || 0,
           donations: p.total_donations || 0,
-          badge: p.current_badge || 'Newcomer'
+          badge: p.current_badge || 'Newcomer',
         });
-        setUser(prev => ({ ...prev, ...p }));
+        setUser((prev) => ({ ...prev, ...p }));
         setIsAvailable(p.is_available ?? true);
       }
       if (res.data.donationHistory) {
@@ -93,7 +291,9 @@ export default function DonorDashboard() {
   const fetchEmergencyRequests = async () => {
     try {
       const res = await API.get('/blood/requests');
-      setRequests(res.data);
+      const list = Array.isArray(res.data) ? res.data : [];
+      const activeOnly = list.filter((req) => !isRequestClosedOrCompleted(req));
+      setRequests(activeOnly);
     } catch (err) {
       console.error('Failed to fetch emergency requests', err);
     } finally {
@@ -104,7 +304,7 @@ export default function DonorDashboard() {
   const fetchAppointments = async () => {
     try {
       const res = await API.get('/hospital/appointments');
-      setAppointments(res.data);
+      setAppointments(Array.isArray(res.data) ? res.data : []);
     } catch (err) {
       console.error('Failed to load appointments', err);
     }
@@ -113,7 +313,7 @@ export default function DonorDashboard() {
   const fetchLeaderboard = async () => {
     try {
       const res = await API.get('/donor/leaderboard');
-      setLeaderboard(res.data);
+      setLeaderboard(Array.isArray(res.data) ? res.data : []);
     } catch (err) {
       console.error('Failed to load leaderboard', err);
     }
@@ -121,7 +321,9 @@ export default function DonorDashboard() {
 
   const toggleAvailability = async () => {
     if (user?.next_eligible_date && new Date() < new Date(user.next_eligible_date)) {
-      toast.error(`⏳ You are in your 56-day health recovery cooldown period until ${new Date(user.next_eligible_date).toLocaleDateString()}.`);
+      toast.error(
+        `You are in your 56-day health recovery cooldown period until ${new Date(user.next_eligible_date).toLocaleDateString()}.`
+      );
       return;
     }
 
@@ -129,12 +331,12 @@ export default function DonorDashboard() {
       const newStatus = !isAvailable;
       await API.put('/auth/availability', { is_available: newStatus });
       setIsAvailable(newStatus);
-      
+
       const updatedUser = { ...user, is_available: newStatus };
       setUser(updatedUser);
       localStorage.setItem('user', JSON.stringify(updatedUser));
-      
-      toast.success(`Status updated to: ${newStatus ? 'Available to Donate 🟢' : 'Resting / Unavailable ⏸️'}`);
+
+      toast.success(`Status updated to: ${newStatus ? 'Available to Donate' : 'Resting / Unavailable'}`);
     } catch (err) {
       toast.error('Failed to update availability status.');
     }
@@ -142,7 +344,7 @@ export default function DonorDashboard() {
 
   const respondToEmergency = async (req) => {
     if (user?.next_eligible_date && new Date() < new Date(user.next_eligible_date)) {
-      toast.error(`⏳ Cooldown active. Eligible again on ${new Date(user.next_eligible_date).toLocaleDateString()}.`);
+      toast.error(`Cooldown active. Eligible again on ${new Date(user.next_eligible_date).toLocaleDateString()}.`);
       return;
     }
 
@@ -150,7 +352,7 @@ export default function DonorDashboard() {
     try {
       await API.post(`/blood/respond/${req.id}`);
       toast.dismiss(loadingToast);
-      toast.success('🎉 Hospital notified! Thank you for stepping up. (+50 Reward Points)');
+      toast.success('Commitment recorded! +50 reward points will be awarded once the hospital completes your donation.');
       fetchDonorStats();
       fetchEmergencyRequests();
       fetchLeaderboard();
@@ -174,332 +376,572 @@ export default function DonorDashboard() {
 
   return (
     <DashboardLayout role="donor" user={user} activeTab={activeTab} setActiveTab={setActiveTab} navItems={navItems}>
-      
-      {isOnCooldown && (
-        <div className="bg-amber-50 border border-amber-200 p-4 px-6 rounded-2xl flex items-center gap-3 text-amber-800 shadow-sm mb-4">
-          <span className="text-2xl shrink-0">⏳</span>
-          <div>
-            <h4 className="font-extrabold text-sm">{t('cooldownActive') || 'Health Recovery Cooldown Active'}</h4>
-            <p className="text-xs text-amber-700">
-              {t('cooldownDesc') || 'You are recovering from your recent donation. Your account is resting and will become eligible to donate again on'} <span className="font-bold">{new Date(user.next_eligible_date).toLocaleDateString()}</span>.
-            </p>
-          </div>
-        </div>
-      )}
+      <style>{`
+        @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap');
+        .sbdn-dash {
+          color: #1E2421;
+          font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+          overflow-x: clip;
+        }
+        .sbdn-serif { font-family: 'Fraunces', Georgia, serif; }
+        .sbdn-card {
+          background-color: #EDE5D5;
+          border: 1px solid #DDD5C5;
+          border-radius: 18px;
+        }
+        .sbdn-subcard {
+          background-color: #F5EEE2;
+          border: 1px solid #DDD5C5;
+          border-radius: 14px;
+        }
+        .goog-te-banner-frame.skiptranslate, body > .skiptranslate { display: none !important; }
+        body { top: 0px !important; }
+      `}</style>
 
-      <div className="bg-white border border-slate-200/80 p-4 px-6 rounded-3xl shadow-sm flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-          <h3 className="font-extrabold text-slate-900 text-sm">{t('standbyStatus') || 'Standby Availability Status'}</h3>
-          <p className="text-xs text-slate-500">{t('standbyDesc') || 'Toggle whether you are currently ready to receive emergency broadcast alerts.'}</p>
-        </div>
-        <button 
-          onClick={toggleAvailability} 
-          className={`w-full sm:w-auto px-4 py-2 rounded-xl text-xs font-bold transition shadow-sm cursor-pointer ${
-            isAvailable 
-              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100' 
-              : 'bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100'
-          }`}
-        >
-          {isAvailable ? (t('statusAvailable') || '🟢 Status: Available') : (t('statusResting') || '⏸️ Status: Resting')}
-        </button>
-      </div>
-
-      {activeTab === 'live' && (
-        <div className="space-y-6">
-          <div className="bg-gradient-to-r from-red-600 to-rose-700 p-6 md:p-8 rounded-3xl text-white shadow-lg flex flex-col lg:flex-row justify-between items-start lg:items-center gap-6">
-            <div className="space-y-2">
-              <span className="inline-block bg-white/20 text-white text-xs font-bold px-3 py-1 rounded-full uppercase tracking-wider">
-                ⭐ {t('rewardsProgram') || 'Donor Rewards & Milestone Program'}
-              </span>
-              <h2 className="text-xl sm:text-2xl font-black">{t('currentStanding') || 'Current Standing'}: {rewardData.badge}</h2>
-              <p className="text-red-100 text-xs sm:text-sm max-w-lg leading-relaxed">
-                {t('rewardsDesc') || 'Every time you respond to an emergency request and commit to donate, you earn reward points and unlock elite lifesaver badges!'}
+      <div className="sbdn-dash space-y-6">
+        {isOnCooldown && (
+          <div
+            className="sbdn-card p-4 px-6 flex items-center gap-3"
+            style={{ borderColor: '#1F5C4D' }}
+          >
+            <span className="text-xl shrink-0" aria-hidden="true">⏳</span>
+            <div>
+              <h4 className="font-semibold text-sm" style={{ color: '#1F5C4D' }}>
+                {t('cooldownActive') || 'Health Recovery Cooldown Active'}
+              </h4>
+              <p className="text-xs" style={{ color: '#55605B' }}>
+                {t('cooldownDesc') || 'You are recovering from your recent donation. Your account is resting and will become eligible to donate again on'}{' '}
+                <strong className="notranslate" style={{ color: '#1E2421' }}>
+                  {new Date(user.next_eligible_date).toLocaleDateString()}
+                </strong>
+                .
               </p>
             </div>
-            
-            <div className="bg-white/10 backdrop-blur-md border border-white/20 p-4 sm:p-5 rounded-2xl flex gap-6 text-center shrink-0 w-full lg:w-auto justify-around">
-              <div>
-                <p className="text-xs text-red-200 font-bold uppercase">{t('rewardPoints') || 'Reward Points'}</p>
-                <p className="notranslate text-2xl sm:text-3xl font-black mt-1 text-white">{rewardData.points}</p>
+          </div>
+        )}
+
+        <div className="sbdn-card p-4 px-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+          <div>
+            <h3 className="font-semibold text-base" style={{ color: '#1E2421' }}>
+              {t('standbyStatus') || 'Standby Availability Status'}
+            </h3>
+            <p className="text-xs" style={{ color: '#55605B' }}>
+              {t('standbyDesc') || 'Toggle whether you are currently ready to receive emergency broadcast alerts.'}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={toggleAvailability}
+            className="w-full sm:w-auto px-4 py-2.5 rounded-[12px] text-xs font-semibold transition cursor-pointer"
+            style={
+              isAvailable
+                ? { backgroundColor: '#1F5C4D', color: '#F5EEE2' }
+                : { backgroundColor: '#F5EEE2', color: '#1E2421', border: '1px solid #DDD5C5' }
+            }
+          >
+            {isAvailable ? t('statusAvailable') || 'Status: Available' : t('statusResting') || 'Status: Resting'}
+          </button>
+        </div>
+
+        {activeTab === 'live' && (
+          <div className="space-y-6">
+            <div
+              className="p-6 md:p-8 flex flex-col lg:flex-row justify-between items-start lg:items-center gap-6"
+              style={{
+                backgroundColor: '#1F5C4D',
+                color: '#F5EEE2',
+                borderRadius: '18px',
+              }}
+            >
+              <div className="space-y-2">
+                <span
+                  className="inline-block text-xs font-semibold px-3 py-1 rounded-full uppercase tracking-wider"
+                  style={{ backgroundColor: 'rgba(245, 238, 226, 0.16)', color: '#F5EEE2' }}
+                >
+                  {t('rewardsProgram') || 'Donor Rewards & Milestone Program'}
+                </span>
+                <h2 className="sbdn-serif text-xl sm:text-2xl font-semibold">
+                  {t('currentStanding') || 'Current Standing'}: {rewardData.badge}
+                </h2>
+                <p className="text-xs sm:text-sm max-w-lg leading-relaxed" style={{ color: 'rgba(245, 238, 226, 0.88)' }}>
+                  {t('rewardsDesc') ||
+                    'You earn +50 reward points and unlock lifesaver badges once the hospital completes your donation and issues your certificate.'}
+                </p>
               </div>
-              <div className="border-l border-white/20 pl-6">
-                <p className="text-xs text-red-200 font-bold uppercase">{t('totalDonations') || 'Total Donations'}</p>
-                <p className="notranslate text-2xl sm:text-3xl font-black mt-1">{rewardData.donations}</p>
+
+              <div
+                className="p-4 sm:p-5 rounded-[14px] flex gap-6 text-center shrink-0 w-full lg:w-auto justify-around"
+                style={{ backgroundColor: 'rgba(245, 238, 226, 0.12)', border: '1px solid rgba(245, 238, 226, 0.25)' }}
+              >
+                <div>
+                  <p className="text-xs font-semibold uppercase" style={{ color: 'rgba(245, 238, 226, 0.78)' }}>
+                    {t('rewardPoints') || 'Reward Points'}
+                  </p>
+                  <p className="notranslate sbdn-serif text-2xl sm:text-3xl font-semibold mt-1">{rewardData.points}</p>
+                </div>
+                <div className="pl-6" style={{ borderLeft: '1px solid rgba(245, 238, 226, 0.25)' }}>
+                  <p className="text-xs font-semibold uppercase" style={{ color: 'rgba(245, 238, 226, 0.78)' }}>
+                    {t('totalDonations') || 'Total Donations'}
+                  </p>
+                  <p className="notranslate sbdn-serif text-2xl sm:text-3xl font-semibold mt-1">{rewardData.donations}</p>
+                </div>
               </div>
+            </div>
+
+            <div className="sbdn-card p-5 sm:p-8">
+              <div className="flex justify-between items-center mb-6">
+                <div>
+                  <h2 className="sbdn-serif text-lg sm:text-xl font-semibold" style={{ color: '#1E2421' }}>
+                    {t('activeBroadcasts') || 'Active Hospital Emergency Broadcasts'}
+                  </h2>
+                  <p className="text-xs" style={{ color: '#55605B' }}>
+                    {t('broadcastSyncDesc') || 'Real-time alerts syncing directly with the network database.'}
+                  </p>
+                </div>
+                <span
+                  className="w-3 h-3 rounded-full shrink-0"
+                  style={{ backgroundColor: '#1F5C4D' }}
+                />
+              </div>
+
+              {loading ? (
+                <div className="py-12 text-center text-sm" style={{ color: '#55605B' }}>
+                  {t('loadingBroadcasts') || 'Loading live emergency broadcasts...'}
+                </div>
+              ) : requests.length === 0 ? (
+                <div className="sbdn-subcard border-dashed p-8 sm:p-10 text-center">
+                  <p className="font-semibold text-base sm:text-lg" style={{ color: '#1E2421' }}>
+                    {t('noActiveRequests') || 'No active emergency requests right now.'}
+                  </p>
+                  <p className="text-xs mt-1" style={{ color: '#55605B' }}>
+                    {t('activeSubDesc') || 'Your availability is active. You will be instantly notified when a hospital broadcasts.'}
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {requests.map((req) => {
+                    const distanceKm = calculateDistance(user.latitude, user.longitude, req.latitude, req.longitude);
+                    return (
+                      <div
+                        key={req.id}
+                        className="sbdn-subcard p-4 sm:p-5 flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4"
+                      >
+                        <div className="space-y-1.5 w-full">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span
+                              className="text-xs font-semibold px-3 py-1 rounded-full uppercase tracking-wider"
+                              style={{ backgroundColor: '#1F5C4D', color: '#F5EEE2' }}
+                            >
+                              {req.urgency_level || 'Urgent'}
+                            </span>
+                            <h3 className="font-semibold text-base" style={{ color: '#1E2421' }}>
+                              {req.hospital_name || 'Network Hospital'}
+                            </h3>
+                          </div>
+                          <p className="text-sm" style={{ color: '#1E2421' }}>
+                            {t('bloodGroupRequired') || 'Blood Group Required'}:{' '}
+                            <span className="notranslate font-semibold" style={{ color: '#1F5C4D' }}>
+                              {req.blood_group}
+                            </span>
+                            <span className="mx-2">•</span>
+                            {t('unitsNeeded') || 'Units Needed'}:{' '}
+                            <span className="notranslate font-semibold">{req.units_needed} Unit(s)</span>
+                          </p>
+                          <p className="text-xs" style={{ color: '#55605B' }}>
+                            {t('locationWard') || 'Location / Ward'}:{' '}
+                            <strong style={{ color: '#1E2421' }}>{req.location || 'Emergency Ward'}</strong>
+                          </p>
+                          {distanceKm && (
+                            <p className="text-xs font-semibold mt-1" style={{ color: '#1F5C4D' }}>
+                              Approx. <span className="notranslate">{distanceKm}</span> km away
+                            </p>
+                          )}
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => respondToEmergency(req)}
+                          disabled={!isAvailable || isOnCooldown}
+                          className="w-full lg:w-auto px-6 py-3 rounded-[12px] font-semibold text-sm transition cursor-pointer shrink-0"
+                          style={
+                            isAvailable && !isOnCooldown
+                              ? { backgroundColor: '#1F5C4D', color: '#F5EEE2' }
+                              : { backgroundColor: '#DDD5C5', color: '#55605B', cursor: 'not-allowed' }
+                          }
+                        >
+                          {isOnCooldown
+                            ? t('cooldownActiveBtn') || 'Cooldown Active'
+                            : isAvailable
+                            ? t('iCanDonate') || 'I Can Donate'
+                            : t('switchAvailable') || 'Switch Status to Available'}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           </div>
+        )}
 
-          <div className="bg-white border border-slate-200/80 p-5 sm:p-8 rounded-3xl shadow-sm">
-            <div className="flex justify-between items-center mb-6">
-              <div>
-                <h2 className="text-lg sm:text-xl font-extrabold text-slate-900">{t('activeBroadcasts') || 'Active Hospital Emergency Broadcasts'}</h2>
-                <p className="text-xs text-slate-500">{t('broadcastSyncDesc') || 'Real-time alerts syncing directly with the network database.'}</p>
+        {activeTab === 'history' && (
+          <div className="sbdn-card p-5 sm:p-8 space-y-4">
+            <h2 className="sbdn-serif text-lg sm:text-xl font-semibold" style={{ color: '#1E2421' }}>
+              {t('commitmentLogTitle') || 'Your Emergency Commitment Log'}
+            </h2>
+            <p className="text-xs" style={{ color: '#55605B' }}>
+              {t('commitmentLogDesc') || 'History of hospital emergencies you have responded to.'}
+            </p>
+
+            {myResponses.length === 0 ? (
+              <div className="sbdn-subcard border-dashed p-8 text-center text-sm" style={{ color: '#55605B' }}>
+                {t('noCommitmentsYet') || "You haven't responded to any broadcasts yet."}
               </div>
-              <span className="relative flex h-3 w-3 shrink-0">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-3 w-3 bg-red-500"></span>
-              </span>
+            ) : (
+              <div className="space-y-3">
+                {myResponses.map((item, index) => (
+                  <div
+                    key={index}
+                    className="sbdn-subcard p-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3"
+                  >
+                    <div>
+                      <h4 className="font-semibold" style={{ color: '#1E2421' }}>
+                        {item.location || 'Hospital Emergency Ward'}
+                      </h4>
+                      <p className="text-xs" style={{ color: '#55605B' }}>
+                        Blood Group: <span className="notranslate font-semibold">{item.blood_group}</span> | Urgency:{' '}
+                        {item.urgency_level}
+                      </p>
+                      <p className="notranslate text-[11px] mt-0.5" style={{ color: '#55605B' }}>
+                        Committed On: {new Date(item.created_at).toLocaleDateString()}
+                      </p>
+                    </div>
+                    <span
+                      className="font-semibold text-xs px-3 py-1 rounded-full shrink-0"
+                      style={{ backgroundColor: '#1F5C4D', color: '#F5EEE2' }}
+                    >
+                      Confirmed Commitment
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {activeTab === 'appointments' && (
+          <div className="sbdn-card p-5 sm:p-8 space-y-4">
+            <div>
+              <h2 className="sbdn-serif text-lg sm:text-xl font-semibold" style={{ color: '#1E2421' }}>
+                {t('scheduledAppointments') || 'Your Scheduled Donation Appointments'}
+              </h2>
+              <p className="text-xs" style={{ color: '#55605B' }}>
+                {t('appointmentsDesc') || 'Review appointments and download certificates once completed by the hospital.'}
+              </p>
             </div>
-            
-            {loading ? (
-              <div className="py-12 text-center text-slate-400">{t('loadingBroadcasts') || 'Loading live emergency broadcasts...'}</div>
-            ) : requests.length === 0 ? (
-              <div className="bg-slate-50 border border-dashed border-slate-200 rounded-2xl p-8 sm:p-10 text-center">
-                <p className="text-slate-700 font-bold text-base sm:text-lg">{t('noActiveRequests') || 'No active emergency requests right now.'}</p>
-                <p className="text-xs text-slate-400 mt-1">{t('activeSubDesc') || 'Your availability is active. You will be instantly notified when a hospital broadcasts.'}</p>
+
+            {appointments.length === 0 ? (
+              <div className="sbdn-subcard border-dashed p-8 text-center text-sm" style={{ color: '#55605B' }}>
+                {t('noAppointmentsYet') || 'No active donation appointments scheduled yet.'}
               </div>
             ) : (
               <div className="space-y-4">
-                {requests.map((req) => {
-                  const distanceKm = calculateDistance(user.latitude, user.longitude, req.latitude, req.longitude);
+                {appointments.map((appt, index) => {
+                  const isCompleted = appt.status === 'Completed';
+                  const apptKey = appt.id ?? `appt-${index}`;
+                  const locationKeyword = appt.hospital_address || appt.location || appt.hospital_name || '';
+                  const resolved = resolvedLocations[apptKey];
+                  const lookupState = geocodingStatus[apptKey];
+
+                  const mapLat = resolved?.lat ?? appt.latitude;
+                  const mapLng = resolved?.lng ?? appt.longitude;
+
                   return (
-                    <div key={req.id} className="border border-red-100 bg-slate-50 p-4 sm:p-5 rounded-2xl flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 transition hover:shadow-md">
-                      <div className="space-y-1.5 w-full">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="bg-red-600 text-white text-xs font-extrabold px-3 py-1 rounded-full uppercase tracking-wider">
-                            {req.urgency_level || 'Urgent'}
+                    <div key={apptKey} className="sbdn-subcard p-4 sm:p-5 flex flex-col gap-4">
+                      <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
+                        <div className="space-y-1">
+                          <span
+                            className="inline-block text-xs font-semibold px-3 py-0.5 rounded-full"
+                            style={{ backgroundColor: '#EDE5D5', color: '#1F5C4D', border: '1px solid #DDD5C5' }}
+                          >
+                            Status: {appt.status || 'Scheduled'}
                           </span>
-                          <h3 className="font-extrabold text-slate-900 text-base">{req.hospital_name || 'Network Hospital'}</h3>
-                        </div>
-                        <p className="text-sm text-slate-700">
-                          {t('bloodGroupRequired') || 'Blood Group Required'}: <span className="notranslate font-black text-red-600 text-base">{req.blood_group}</span> 
-                          <span className="mx-2">•</span> 
-                          {t('unitsNeeded') || 'Units Needed'}: <span className="notranslate font-semibold text-slate-900">{req.units_needed} Unit(s)</span>
-                        </p>
-                        <p className="text-xs text-slate-500 flex items-center gap-1">
-                          <span>📍 {t('locationWard') || 'Location / Ward'}:</span> <span className="font-medium text-slate-700">{req.location || 'Emergency Ward'}</span>
-                        </p>
-                        {distanceKm && (
-                          <p className="text-xs text-blue-600 font-bold mt-1">
-                            📍 Approx. <span className="notranslate">{distanceKm}</span> km away
+                          <h4 className="font-semibold text-base mt-1" style={{ color: '#1E2421' }}>
+                            {appt.hospital_name}
+                          </h4>
+                          <p className="text-xs" style={{ color: '#55605B' }}>
+                            Address: {appt.hospital_address || appt.location || 'Main Hospital Ward'}
                           </p>
-                        )}
+                          <p className="text-xs" style={{ color: '#55605B' }}>
+                            Contact: <span className="notranslate">{appt.hospital_phone || 'Available via portal'}</span>
+                          </p>
+                          <p className="text-xs font-semibold mt-2" style={{ color: '#1F5C4D' }}>
+                            Scheduled Time:{' '}
+                            <span className="notranslate">
+                              {new Date(appt.appointment_date).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}
+                            </span>
+                          </p>
+                        </div>
+
+                        <div className="flex flex-col sm:flex-row items-center gap-2 w-full lg:w-auto">
+                          {appt.status !== 'Confirmed' && !isCompleted && (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                try {
+                                  await API.put(`/hospital/appointment/${appt.id}`, { status: 'Confirmed' });
+                                  toast.success('Appointment confirmed successfully!');
+                                  fetchAppointments();
+                                } catch (err) {
+                                  toast.error('Failed to confirm appointment.');
+                                }
+                              }}
+                              className="w-full sm:w-auto px-4 py-2.5 rounded-[12px] text-xs font-semibold transition cursor-pointer"
+                              style={{ backgroundColor: '#1F5C4D', color: '#F5EEE2' }}
+                            >
+                              Accept Appointment
+                            </button>
+                          )}
+
+                          {isCompleted ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                generateCertificate(
+                                  {
+                                    ...user,
+                                    total_donations: rewardData.donations,
+                                    reward_points: rewardData.points,
+                                    current_badge: rewardData.badge,
+                                  },
+                                  appt.hospital_name
+                                );
+                                fetchDonorStats();
+                                fetchLeaderboard();
+                                toast.success('Official Certificate downloaded successfully!');
+                              }}
+                              className="w-full sm:w-auto px-4 py-2.5 rounded-[12px] text-xs font-semibold transition cursor-pointer"
+                              style={{ backgroundColor: '#1F5C4D', color: '#F5EEE2' }}
+                            >
+                              {t('downloadCertificate') || 'Download Certificate'}
+                            </button>
+                          ) : (
+                            <div
+                              className="w-full sm:w-auto px-4 py-2.5 rounded-[12px] text-xs font-semibold text-center"
+                              style={{ backgroundColor: '#EDE5D5', color: '#55605B', border: '1px solid #DDD5C5' }}
+                            >
+                              {t('waitForCompletion') || 'Wait for completion'}
+                            </div>
+                          )}
+
+                          {appt.status !== 'Cancelled' && !isCompleted && (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                try {
+                                  await API.put(`/hospital/appointment/${appt.id}`, { status: 'Cancelled' });
+                                  toast.error('Appointment cancelled.');
+                                  fetchAppointments();
+                                } catch (err) {
+                                  toast.error('Failed to cancel appointment.');
+                                }
+                              }}
+                              className="w-full sm:w-auto px-4 py-2.5 rounded-[12px] text-xs font-semibold transition cursor-pointer"
+                              style={{ backgroundColor: '#EDE5D5', color: '#1E2421', border: '1px solid #DDD5C5' }}
+                            >
+                              Decline
+                            </button>
+                          )}
+                        </div>
                       </div>
-                      
-                      <button 
-                        onClick={() => respondToEmergency(req)}
-                        disabled={!isAvailable || isOnCooldown}
-                        className={`w-full lg:w-auto px-6 py-3 rounded-xl font-bold text-sm shadow transition cursor-pointer shrink-0 ${
-                          isAvailable && !isOnCooldown
-                            ? 'bg-red-600 text-white hover:bg-red-700 shadow-red-200' 
-                            : 'bg-slate-200 text-slate-400 cursor-not-allowed'
-                        }`}
-                      >
-                        {isOnCooldown ? (t('cooldownActiveBtn') || '⏳ Cooldown Active') : isAvailable ? (t('iCanDonate') || '❤️ I Can Donate') : (t('switchAvailable') || '⏸️ Switch Status to Available')}
-                      </button>
+
+                      <div className="mt-2 pt-3 space-y-2" style={{ borderTop: '1px solid #DDD5C5' }}>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div>
+                            <p className="text-xs font-semibold" style={{ color: '#1E2421' }}>
+                              Hospital Navigation Map
+                              {locationKeyword ? (
+                                <>
+                                  {' '}
+                                  — searched keyword:{' '}
+                                  <span style={{ color: '#1F5C4D' }}>&ldquo;{locationKeyword}&rdquo;</span>
+                                </>
+                              ) : null}
+                            </p>
+                            {lookupState === 'searching' && (
+                              <p className="text-xs" style={{ color: '#55605B' }}>
+                                Searching map coordinates for &ldquo;{locationKeyword}&rdquo;...
+                              </p>
+                            )}
+                            {resolved?.displayName && lookupState === 'found' && (
+                              <p className="text-xs truncate max-w-2xl" style={{ color: '#55605B' }}>
+                                Located: {resolved.displayName}
+                              </p>
+                            )}
+                            {lookupState === 'not_found' && (
+                              <p className="text-xs" style={{ color: '#55605B' }}>
+                                Exact match not found for &ldquo;{locationKeyword}&rdquo;; showing default/saved coordinates.
+                              </p>
+                            )}
+                          </div>
+
+                          {(locationKeyword || appt.hospital_name) && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                geocodeCache.delete(
+                                  `${locationKeyword.trim().toLowerCase()}|${(appt.hospital_name || '').trim().toLowerCase()}`
+                                );
+                                locateAppointmentKeyword(
+                                  apptKey,
+                                  locationKeyword,
+                                  appt.hospital_name,
+                                  appt.latitude,
+                                  appt.longitude
+                                );
+                              }}
+                              className="px-3 py-1.5 rounded-[10px] text-xs font-semibold transition cursor-pointer"
+                              style={{ backgroundColor: '#EDE5D5', color: '#1F5C4D', border: '1px solid #DDD5C5' }}
+                            >
+                              {lookupState === 'searching' ? 'Searching...' : 'Re-search Location'}
+                            </button>
+                          )}
+                        </div>
+
+                        <MapView
+                          latitude={mapLat}
+                          longitude={mapLng}
+                          popupText={resolved?.displayName || appt.hospital_name}
+                        />
+                      </div>
                     </div>
                   );
                 })}
               </div>
             )}
           </div>
-        </div>
-      )}
+        )}
 
-      {activeTab === 'history' && (
-        <div className="bg-white border border-slate-200/80 p-5 sm:p-8 rounded-3xl shadow-sm space-y-4">
-          <h2 className="text-lg sm:text-xl font-extrabold text-slate-900">{t('commitmentLogTitle') || 'Your Emergency Commitment Log'}</h2>
-          <p className="text-xs text-slate-500">{t('commitmentLogDesc') || 'History of hospital emergencies you have responded to.'}</p>
-
-          {myResponses.length === 0 ? (
-            <div className="bg-slate-50 border border-dashed border-slate-200 rounded-2xl p-8 text-center text-slate-500">
-              {t('noCommitmentsYet') || "You haven't responded to any broadcasts yet."}
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {myResponses.map((item, index) => (
-                <div key={index} className="p-4 rounded-2xl border border-slate-200 bg-slate-50 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
-                  <div>
-                    <h4 className="font-bold text-slate-900">{item.location || 'Hospital Emergency Ward'}</h4>
-                    <p className="text-xs text-slate-500">Blood Group: <span className="notranslate">{item.blood_group}</span> | Urgency: {item.urgency_level}</p>
-                    <p className="text-[11px] text-slate-400 mt-0.5">Committed On: {new Date(item.created_at).toLocaleDateString()}</p>
-                  </div>
-                  <span className="bg-emerald-100 text-emerald-700 font-bold text-xs px-3 py-1 rounded-full shrink-0">
-                    Confirmed Commitment
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-
-      {activeTab === 'appointments' && (
-        <div className="bg-white border border-slate-200/80 p-5 sm:p-8 rounded-3xl shadow-sm space-y-4">
-          <div className="flex justify-between items-center">
-            <div>
-              <h2 className="text-lg sm:text-xl font-extrabold text-slate-900">{t('scheduledAppointments') || 'Your Scheduled Donation Appointments'}</h2>
-              <p className="text-xs text-slate-500">{t('appointmentsDesc') || 'Review appointments and download certificates once completed by the hospital.'}</p>
-            </div>
-          </div>
-
-          {appointments.length === 0 ? (
-            <div className="bg-slate-50 border border-dashed border-slate-200 rounded-2xl p-8 text-center text-slate-500">
-              {t('noAppointmentsYet') || 'No active donation appointments scheduled yet.'}
-            </div>
-          ) : (
-            <div className="space-y-4">
-              {appointments.map((appt, index) => {
-                const isCompleted = appt.status === 'Completed';
-
-                return (
-                  <div key={index} className="p-4 sm:p-5 rounded-3xl border border-purple-200 bg-purple-50/40 flex flex-col gap-4">
-                    <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
-                      <div className="space-y-1">
-                        <span className={`inline-block text-xs font-bold px-3 py-0.5 rounded-full ${
-                          isCompleted ? 'bg-emerald-100 text-emerald-700' :
-                          appt.status === 'Confirmed' ? 'bg-blue-100 text-blue-700' :
-                          appt.status === 'Cancelled' ? 'bg-red-100 text-red-700' : 'bg-purple-100 text-purple-700'
-                        }`}>
-                          Status: {appt.status || 'Scheduled'}
-                        </span>
-                        <h4 className="font-extrabold text-slate-900 text-base mt-1">{appt.hospital_name}</h4>
-                        <p className="text-xs text-slate-600">📍 Address: {appt.hospital_address || 'Main Hospital Ward'}</p>
-                        <p className="text-xs text-slate-600">📞 Contact: {appt.hospital_phone || 'Available via portal'}</p>
-                        <p className="text-xs font-bold text-red-600 mt-2">
-                          🕒 Scheduled Time: {new Date(appt.appointment_date).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}
+        {activeTab === 'leaderboard' && (
+          <div className="sbdn-card p-5 sm:p-8 space-y-6">
+            <h2 className="sbdn-serif text-lg sm:text-xl font-semibold" style={{ color: '#1E2421' }}>
+              {t('leaderboardTitle') || 'Donor Impact Leaderboard'}
+            </h2>
+            {leaderboard.length === 0 ? (
+              <div className="py-12 text-center text-sm" style={{ color: '#55605B' }}>
+                {t('loadingRankings') || 'Loading donor rankings...'}
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {leaderboard.map((donor) => (
+                  <div
+                    key={donor.id}
+                    className="sbdn-subcard p-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3"
+                  >
+                    <div className="flex items-center gap-4">
+                      <div
+                        className="notranslate sbdn-serif w-10 h-10 rounded-[12px] flex items-center justify-center font-semibold text-sm shrink-0"
+                        style={{ backgroundColor: '#EDE5D5', color: '#1F5C4D', border: '1px solid #DDD5C5' }}
+                      >
+                        #{donor.rank}
+                      </div>
+                      <div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h4 className="font-semibold text-sm" style={{ color: '#1E2421' }}>
+                            {donor.name}
+                          </h4>
+                          <span
+                            className="notranslate font-semibold text-xs px-2.5 py-0.5 rounded-full"
+                            style={{ backgroundColor: '#1F5C4D', color: '#F5EEE2' }}
+                          >
+                            {donor.blood_group}
+                          </span>
+                          <span
+                            className="font-semibold text-xs px-2.5 py-0.5 rounded-full"
+                            style={{ backgroundColor: '#EDE5D5', color: '#1E2421', border: '1px solid #DDD5C5' }}
+                          >
+                            {donor.statusTitle}
+                          </span>
+                        </div>
+                        <p className="text-xs italic mt-0.5" style={{ color: '#55605B' }}>
+                          &ldquo;{donor.motivationalComment}&rdquo;
                         </p>
                       </div>
-
-                      <div className="flex flex-col sm:flex-row items-center gap-2 w-full lg:w-auto">
-                        {appt.status !== 'Confirmed' && !isCompleted && (
-                          <button
-                            onClick={async () => {
-                              try {
-                                await API.put(`/hospital/appointment/${appt.id}`, { status: 'Confirmed' });
-                                toast.success('✅ Appointment confirmed successfully!');
-                                fetchAppointments();
-                              } catch (err) {
-                                toast.error('Failed to confirm appointment.');
-                              }
-                            }}
-                            className="w-full sm:w-auto bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer shadow-sm"
-                          >
-                            ✓ Accept Appointment
-                          </button>
-                        )}
-
-                        {isCompleted ? (
-                          <button
-                            onClick={() => {
-                              generateCertificate({
-                                ...user,
-                                total_donations: rewardData.donations,
-                                reward_points: rewardData.points,
-                                current_badge: rewardData.badge
-                              }, appt.hospital_name);
-                              toast.success('📄 Official Certificate downloaded successfully!');
-                            }}
-                            className="w-full sm:w-auto bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer shadow-sm flex items-center justify-center gap-1.5"
-                          >
-                            <span>📄</span> {t('downloadCertificate') || 'Download Certificate'}
-                          </button>
-                        ) : (
-                          <div className="w-full sm:w-auto bg-amber-50 border border-amber-200 text-amber-800 px-4 py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 shadow-xs">
-                            <span>⏳</span> {t('waitForCompletion') || 'Wait for completion'}
-                          </div>
-                        )}
-
-                        {appt.status !== 'Cancelled' && !isCompleted && (
-                          <button
-                            onClick={async () => {
-                              try {
-                                await API.put(`/hospital/appointment/${appt.id}`, { status: 'Cancelled' });
-                                toast.error('❌ Appointment cancelled.');
-                                fetchAppointments();
-                              } catch (err) {
-                                toast.error('Failed to cancel appointment.');
-                              }
-                            }}
-                            className="w-full sm:w-auto bg-slate-200 hover:bg-slate-300 text-slate-700 px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer"
-                          >
-                            ✕ Decline
-                          </button>
-                        )}
-                      </div>
                     </div>
-
-                    <div className="mt-2 pt-3 border-t border-purple-200">
-                      <p className="text-xs font-bold text-slate-700 mb-2">📍 Hospital Navigation Map:</p>
-                      <MapView latitude={appt.latitude} longitude={appt.longitude} popupText={appt.hospital_name} />
+                    <div
+                      className="text-left sm:text-right w-full sm:w-auto flex sm:flex-col justify-between pt-2 sm:pt-0"
+                      style={{ borderTop: '1px solid #DDD5C5' }}
+                    >
+                      <p className="notranslate text-sm font-semibold" style={{ color: '#1F5C4D' }}>
+                        {donor.reward_points} pts
+                      </p>
+                      <p className="notranslate text-xs font-medium" style={{ color: '#55605B' }}>
+                        {donor.total_donations} Donations
+                      </p>
                     </div>
                   </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      )}
+                ))}
+              </div>
+            )}
+          </div>
+        )}
 
-      {activeTab === 'leaderboard' && (
-        <div className="bg-white border border-slate-200/80 p-5 sm:p-8 rounded-3xl shadow-sm space-y-6">
-          <h2 className="text-lg sm:text-xl font-extrabold text-slate-900">🏆 {t('leaderboardTitle') || 'Donor Impact Leaderboard'}</h2>
-          {leaderboard.length === 0 ? (
-            <div className="py-12 text-center text-slate-400">{t('loadingRankings') || 'Loading donor rankings...'}</div>
-          ) : (
-            <div className="space-y-3">
-              {leaderboard.map((donor) => (
-                <div key={donor.id} className="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
-                  <div className="flex items-center gap-4">
-                    <div className="notranslate w-10 h-10 rounded-xl bg-slate-200 text-slate-800 flex items-center justify-center font-black text-sm shrink-0">
-                      #{donor.rank}
-                    </div>
-                    <div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h4 className="font-extrabold text-slate-900 text-sm">{donor.name}</h4>
-                        <span className="notranslate bg-red-100 text-red-700 font-bold text-[10px] px-2 py-0.5 rounded-full">{donor.blood_group}</span>
-                        <span className="bg-purple-100 text-purple-700 font-extrabold text-[10px] px-2 py-0.5 rounded-full">{donor.statusTitle}</span>
-                      </div>
-                      <p className="text-xs text-slate-500 italic mt-0.5">"{donor.motivationalComment}"</p>
-                    </div>
-                  </div>
-                  <div className="text-left sm:text-right w-full sm:w-auto flex sm:flex-col justify-between pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-200">
-                    <p className="notranslate text-sm font-black text-slate-900">{donor.reward_points} pts</p>
-                    <p className="notranslate text-[10px] uppercase font-semibold text-slate-400">{donor.total_donations} Donations</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-
-      {activeTab === 'profile' && (
-        <div className="space-y-6">
-          <div className="bg-white border border-slate-200/80 p-5 sm:p-8 rounded-3xl shadow-sm space-y-6">
-            <h2 className="text-lg sm:text-xl font-extrabold text-slate-900">{t('healthProfileTitle') || 'Donor Health Profile & Eligibility'}</h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200">
-                <p className="text-xs text-slate-400 font-bold uppercase">{t('fullName') || 'Full Name'}</p>
-                <p className="text-base font-extrabold text-slate-900 mt-1 truncate">{user.name}</p>
-              </div>
-              <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200">
-                <p className="text-xs text-slate-400 font-bold uppercase">{t('emailAddress') || 'Email Address'}</p>
-                <p className="text-base font-extrabold text-slate-900 mt-1 truncate">{user.email}</p>
-              </div>
-              <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200">
-                <p className="text-xs text-slate-400 font-bold uppercase">{t('registeredBloodGroup') || 'Registered Blood Group'}</p>
-                <p className="notranslate text-base font-extrabold text-red-600 mt-1">{user.blood_group || 'Not Specified'}</p>
-              </div>
-              <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200">
-                <p className="text-xs text-slate-400 font-bold uppercase">{t('currentStandbyStatus') || 'Current Standby Status'}</p>
-                <p className="text-base font-extrabold text-emerald-600 mt-1">{isAvailable ? 'Active & Available' : 'Resting / Unavailable'}</p>
-              </div>
-              {user.next_eligible_date && (
-                <div className="sm:col-span-2 p-4 bg-amber-50 rounded-2xl border border-amber-200">
-                  <p className="text-xs text-amber-600 font-bold uppercase">{t('nextEligibleDate') || 'Next Eligible Donation Date'}</p>
-                  <p className="text-base font-extrabold text-amber-900 mt-1">
-                    {new Date(user.next_eligible_date).toLocaleDateString([], { dateStyle: 'full' })}
+        {activeTab === 'profile' && (
+          <div className="space-y-6">
+            <div className="sbdn-card p-5 sm:p-8 space-y-6">
+              <h2 className="sbdn-serif text-lg sm:text-xl font-semibold" style={{ color: '#1E2421' }}>
+                {t('healthProfileTitle') || 'Donor Health Profile & Eligibility'}
+              </h2>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="sbdn-subcard p-4">
+                  <p className="text-xs font-semibold uppercase" style={{ color: '#55605B' }}>
+                    {t('fullName') || 'Full Name'}
+                  </p>
+                  <p className="text-base font-semibold mt-1 truncate" style={{ color: '#1E2421' }}>
+                    {user.name}
                   </p>
                 </div>
-              )}
+                <div className="sbdn-subcard p-4">
+                  <p className="text-xs font-semibold uppercase" style={{ color: '#55605B' }}>
+                    {t('emailAddress') || 'Email Address'}
+                  </p>
+                  <p className="text-base font-semibold mt-1 truncate" style={{ color: '#1E2421' }}>
+                    {user.email}
+                  </p>
+                </div>
+                <div className="sbdn-subcard p-4">
+                  <p className="text-xs font-semibold uppercase" style={{ color: '#55605B' }}>
+                    {t('registeredBloodGroup') || 'Registered Blood Group'}
+                  </p>
+                  <p className="notranslate text-base font-semibold mt-1" style={{ color: '#1F5C4D' }}>
+                    {user.blood_group || 'Not Specified'}
+                  </p>
+                </div>
+                <div className="sbdn-subcard p-4">
+                  <p className="text-xs font-semibold uppercase" style={{ color: '#55605B' }}>
+                    {t('currentStandbyStatus') || 'Current Standby Status'}
+                  </p>
+                  <p className="text-base font-semibold mt-1" style={{ color: '#1F5C4D' }}>
+                    {isAvailable ? 'Active & Available' : 'Resting / Unavailable'}
+                  </p>
+                </div>
+                {user.next_eligible_date && (
+                  <div className="sm:col-span-2 sbdn-subcard p-4" style={{ borderColor: '#1F5C4D' }}>
+                    <p className="text-xs font-semibold uppercase" style={{ color: '#1F5C4D' }}>
+                      {t('nextEligibleDate') || 'Next Eligible Donation Date'}
+                    </p>
+                    <p className="notranslate text-base font-semibold mt-1" style={{ color: '#1E2421' }}>
+                      {new Date(user.next_eligible_date).toLocaleDateString([], { dateStyle: 'full' })}
+                    </p>
+                  </div>
+                )}
+              </div>
             </div>
+
+            <EligibilityChatbot />
           </div>
-
-          <EligibilityChatbot />
-        </div>
-      )}
-
+        )}
+      </div>
     </DashboardLayout>
   );
 }

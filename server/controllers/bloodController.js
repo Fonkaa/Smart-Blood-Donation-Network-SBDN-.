@@ -1,43 +1,60 @@
 import pool from '../config/db.js';
 import { sendEmergencyAlertEmail } from '../utils/emailService.js';
 import { io } from '../server.js';
+import { sendSMS } from '../services/smsService.js';
+
+const PROXIMITY_RADIUS_KM = 0.1; // 100 meters
+const REWARD_POINTS_PER_DONATION = 50;
+const COOLDOWN_DAYS = 56;
 
 // Helper function to calculate distance using Haversine Formula (Returns distance in kilometers)
 const calculateDistance = (lat1, lon1, lat2, lon2) => {
   const R = 6371; // Earth radius in km
   const dLat = (lat2 - lat1) * (Math.PI / 180);
   const dLon = (lon2 - lon1) * (Math.PI / 180);
-  const a = 
+  const a =
     Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-    Math.cos(lat1 * (Math.PI / 180)) * Math.cos(lat2 * (Math.PI / 180)) * 
-    Math.sin(dLon / 2) * Math.sin(dLon / 2);
+    Math.cos(lat1 * (Math.PI / 180)) *
+      Math.cos(lat2 * (Math.PI / 180)) *
+      Math.sin(dLon / 2) *
+      Math.sin(dLon / 2);
   const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-  return R * c; // Distance in km
+  return R * c;
 };
 
-// GET ACTIVE EMERGENCY REQUESTS (Filtered strictly by donor's exact blood type)
+// GET ACTIVE EMERGENCY REQUESTS (Filtered strictly by donor's exact blood type, excludes Fulfilled/Completed & pre-registration broadcasts)
 export const getActiveRequests = async (req, res) => {
   try {
     const donorId = req.user.id;
 
-    // 1. Fetch the donor's blood group
-    const donorRes = await pool.query('SELECT blood_group FROM users WHERE id = $1', [donorId]);
-    const donorBloodGroup = donorRes.rows[0]?.blood_group;
+    const donorRes = await pool.query(
+      'SELECT blood_group, created_at FROM users WHERE id = $1',
+      [donorId]
+    );
+    const donor = donorRes.rows[0];
+    const donorBloodGroup = donor?.blood_group;
+    const donorCreatedAt = donor?.created_at || null;
 
     if (!donorBloodGroup) {
-      return res.json([]); // If donor has no blood group set, show no requests
+      return res.json([]);
     }
 
-    // 2. Fetch only active requests that match the donor's exact blood group
     const query = `
-      SELECT br.*, u.hospital_name, u.latitude, u.longitude 
+      SELECT br.*, u.hospital_name, u.latitude, u.longitude
       FROM blood_requests br
       JOIN users u ON br.hospital_id = u.id
-      WHERE br.status = 'Active'
-      AND UPPER(TRIM(br.blood_group)) = UPPER(TRIM($1))
+      WHERE UPPER(TRIM(br.status)) = 'ACTIVE'
+        AND UPPER(TRIM(br.blood_group)) = UPPER(TRIM($1))
+        AND ($2::timestamptz IS NULL OR br.created_at >= $2::timestamptz)
+        AND NOT EXISTS (
+          SELECT 1
+          FROM donation_appointments da
+          WHERE da.request_id = br.id
+            AND UPPER(TRIM(da.status)) = 'COMPLETED'
+        )
       ORDER BY br.created_at DESC;
     `;
-    const result = await pool.query(query, [donorBloodGroup]);
+    const result = await pool.query(query, [donorBloodGroup, donorCreatedAt]);
     res.json(result.rows);
   } catch (err) {
     console.error('Error fetching emergency requests:', err);
@@ -45,54 +62,64 @@ export const getActiveRequests = async (req, res) => {
   }
 };
 
-// CREATE EMERGENCY REQUEST (With 10km Proximity Geo-Fencing, Phone Inclusion & Broadcast)
+// CREATE EMERGENCY REQUEST (With 100m Proximity Geo-Fencing, Phone Inclusion & Broadcast)
 export const createRequest = async (req, res) => {
   try {
     const hospitalId = req.user.id;
     const { blood_group, units_needed, urgency_level, location, latitude, longitude } = req.body;
 
-    // 1. Check if hospital is verified
-    const hospitalCheck = await pool.query('SELECT is_verified, hospital_name, name, latitude, longitude FROM users WHERE id = $1', [hospitalId]);
+    const hospitalCheck = await pool.query(
+      'SELECT is_verified, hospital_name, name, latitude, longitude FROM users WHERE id = $1',
+      [hospitalId]
+    );
     const hospitalRecord = hospitalCheck.rows[0];
 
     if (hospitalRecord && hospitalRecord.is_verified === false) {
-      return res.status(403).json({ error: '⚠️ Your hospital license is pending verification by an administrator. You cannot broadcast emergencies yet.' });
+      return res.status(403).json({
+        error: 'Your hospital license is pending verification by an administrator. You cannot broadcast emergencies yet.',
+      });
     }
 
     const hospitalName = hospitalRecord?.hospital_name || hospitalRecord?.name || 'Network Hospital';
-    
-    // Use hospital's registered coordinates if not provided in request body
-    const reqLat = latitude || hospitalRecord?.latitude || 9.0300;
-    const reqLon = longitude || hospitalRecord?.longitude || 38.7400;
+    const reqLat = parseFloat(latitude ?? hospitalRecord?.latitude ?? 9.03);
+    const reqLon = parseFloat(longitude ?? hospitalRecord?.longitude ?? 38.74);
 
-    // 2. Insert emergency request into database
     const query = `
       INSERT INTO blood_requests (hospital_id, blood_group, units_needed, urgency_level, location, status, latitude, longitude)
       VALUES ($1, $2, $3, $4, $5, 'Active', $6, $7)
       RETURNING *;
     `;
-    const result = await pool.query(query, [hospitalId, blood_group, units_needed, urgency_level, location, reqLat, reqLon]);
+    const result = await pool.query(query, [
+      hospitalId,
+      blood_group,
+      units_needed,
+      urgency_level,
+      location,
+      reqLat,
+      reqLon,
+    ]);
     const newRequest = result.rows[0];
 
-    // 3. Find exact matching available donors (including phone numbers)
     const matchingDonors = await pool.query(
-      `SELECT id, name, email, phone, blood_group, latitude, longitude 
-       FROM users 
-       WHERE role = 'donor' 
-       AND is_available = TRUE 
-       AND UPPER(TRIM(blood_group)) = UPPER(TRIM($1))`,
+      `SELECT id, name, email, phone, blood_group, latitude, longitude
+       FROM users
+       WHERE role = 'donor'
+         AND is_available = TRUE
+         AND UPPER(TRIM(blood_group)) = UPPER(TRIM($1))`,
       [blood_group]
     );
 
-    // 4. Filter donors within a 10 km radius using Haversine formula
-    const RADIUS_LIMIT_KM = 10;
-    const nearbyDonors = matchingDonors.rows.filter(donor => {
-      if (!donor.latitude || !donor.longitude) return false;
-      const distance = calculateDistance(reqLat, reqLon, donor.latitude, donor.longitude);
-      return distance <= RADIUS_LIMIT_KM;
+    const nearbyDonors = matchingDonors.rows.filter((donor) => {
+      if (donor.latitude === null || donor.longitude === null || donor.latitude === undefined || donor.longitude === undefined) {
+        return false;
+      }
+      const dLat = parseFloat(donor.latitude);
+      const dLon = parseFloat(donor.longitude);
+      if (Number.isNaN(dLat) || Number.isNaN(dLon)) return false;
+      const distance = calculateDistance(reqLat, reqLon, dLat, dLon);
+      return distance <= PROXIMITY_RADIUS_KM;
     });
 
-    // 5. Dispatch notifications & WebSockets ONLY to nearby exact-match donors
     for (const donor of nearbyDonors) {
       try {
         sendEmergencyAlertEmail(donor.email, donor.name, hospitalName, blood_group, units_needed, location);
@@ -100,15 +127,19 @@ export const createRequest = async (req, res) => {
         console.error(`Failed to send email to ${donor.email}:`, emailErr);
       }
 
-      const alertTitle = `🚨 URGENT: ${blood_group} Needed Nearby!`;
-      const alertMsg = `${hospitalName} needs ${units_needed} unit(s) at ${location}. You are within 10km! Tap to respond.`;
+      if (donor.phone) {
+        const smsAlertText = `SBDN EMERGENCY! ${hospitalName} urgently needs ${units_needed} unit(s) of ${blood_group} at ${location} (within 100m). Please log in to respond.`;
+        await sendSMS(donor.phone, smsAlertText);
+      }
+
+      const alertTitle = `URGENT: ${blood_group} Needed Within 100m`;
+      const alertMsg = `${hospitalName} needs ${units_needed} unit(s) at ${location}. You are within 100m. Tap to respond.`;
 
       await pool.query(
         `INSERT INTO notifications (user_id, title, message) VALUES ($1, $2, $3)`,
         [donor.id, alertTitle, alertMsg]
       );
 
-      // Real-time WebSocket room emission to specific nearby donor
       io.to(`user_${donor.id}`).emit('emergency_alert', {
         request: newRequest,
         title: alertTitle,
@@ -116,30 +147,24 @@ export const createRequest = async (req, res) => {
       });
     }
 
-    // 6. Notify System Administrators (INCLUDING NEARBY DONORS' NAMES & PHONE NUMBERS)
-    const donorListDetails = nearbyDonors.length > 0 
-      ? nearbyDonors.map(d => `${d.name} (${d.blood_group}) - 📞 ${d.phone || 'No phone'}`).join(', ')
-      : 'No nearby donors found within 10km.';
-
     const adminUsers = await pool.query("SELECT id FROM users WHERE role = 'admin'");
     for (const admin of adminUsers.rows) {
       await pool.query(
         `INSERT INTO notifications (user_id, title, message) VALUES ($1, $2, $3)`,
         [
           admin.id,
-          `🚨 Emergency Broadcast (${blood_group})`,
-          `${hospitalName} requested ${units_needed} unit(s). Notified ${nearbyDonors.length} donor(s) within 10km. Nearby Donors: ${donorListDetails}`
+          `Emergency Broadcast (${blood_group})`,
+          `${hospitalName} requested ${units_needed} unit(s). Notified ${nearbyDonors.length} donor(s) within 100m via App, Email, and SMS.`,
         ]
       );
     }
 
-    // Global emit for live map/ticker updates
     io.emit('new_emergency_broadcast', newRequest);
 
-    res.status(201).json({ 
-      message: `Emergency request broadcasted successfully! Notified ${nearbyDonors.length} nearby exact-match donor(s) within 10km.`, 
+    res.status(201).json({
+      message: `Emergency request broadcasted! Notified ${nearbyDonors.length} matching donor(s) within 100m.`,
       request: newRequest,
-      notifiedCount: nearbyDonors.length
+      notifiedCount: nearbyDonors.length,
     });
   } catch (err) {
     console.error('Error creating blood request:', err);
@@ -151,15 +176,15 @@ export const createRequest = async (req, res) => {
 export const getHospitalRequests = async (req, res) => {
   try {
     const hospitalId = req.user.id;
-    
+
     const query = `
-      SELECT br.*, 
+      SELECT br.*,
              COALESCE(
                json_agg(
                  json_build_object(
-                   'id', u.id, 
-                   'name', u.name, 
-                   'blood_group', u.blood_group, 
+                   'id', u.id,
+                   'name', u.name,
+                   'blood_group', u.blood_group,
                    'phone', u.phone,
                    'appointment_id', da.id,
                    'appointment_status', da.status,
@@ -183,62 +208,133 @@ export const getHospitalRequests = async (req, res) => {
   }
 };
 
-// RESPOND TO EMERGENCY REQUEST (For Donors + Hospital Notification + Reward System)
+// RESPOND TO EMERGENCY REQUEST (Records commitment only; +50 points are awarded on completion/certificate)
 export const respondToEmergency = async (req, res) => {
   try {
     const donorId = req.user.id;
     const { requestId } = req.params;
 
-    // 1. Insert response record
+    const reqCheck = await pool.query('SELECT id, hospital_id, blood_group, status FROM blood_requests WHERE id = $1', [
+      requestId,
+    ]);
+    const bloodRequest = reqCheck.rows[0];
+
+    if (!bloodRequest || String(bloodRequest.status).toLowerCase() !== 'active') {
+      return res.status(400).json({ error: 'This emergency request is no longer active or has already been fulfilled.' });
+    }
+
     await pool.query(
       'INSERT INTO emergency_responses (request_id, donor_id) VALUES ($1, $2) ON CONFLICT DO NOTHING',
       [requestId, donorId]
     );
 
-    // 2. Fetch donor info & hospital id to notify the hospital (Including Phone)
     const donorRes = await pool.query('SELECT name, blood_group, phone FROM users WHERE id = $1', [donorId]);
     const donor = donorRes.rows[0];
 
-    const reqRes = await pool.query('SELECT hospital_id, blood_group FROM blood_requests WHERE id = $1', [requestId]);
-    const bloodRequest = reqRes.rows[0];
+    await pool.query(
+      `INSERT INTO notifications (user_id, title, message) VALUES ($1, $2, $3)`,
+      [
+        bloodRequest.hospital_id,
+        'Donor Accepted Request',
+        `Donor ${donor?.name || 'A hero'} (${donor?.blood_group || ''}) [Phone: ${donor?.phone || 'N/A'}] has committed to your ${bloodRequest.blood_group} request.`,
+      ]
+    );
 
-    if (bloodRequest) {
-      await pool.query(
-        `INSERT INTO notifications (user_id, title, message) VALUES ($1, $2, $3)`,
-        [
-          bloodRequest.hospital_id, 
-          `❤️ Donor Accepted Request!`, 
-          `Donor ${donor?.name || 'A hero'} (${donor?.blood_group || ''}) [Phone: ${donor?.phone || 'N/A'}] has committed to your ${bloodRequest.blood_group} request.`
-        ]
-      );
-    }
+    io.emit('donor_responded', { requestId, donorId, bloodGroup: bloodRequest.blood_group });
 
-    // 3. Award points and update milestone badges
-    const updateQuery = `
-      UPDATE users 
-      SET reward_points = COALESCE(reward_points, 0) + 50,
-          total_donations = COALESCE(total_donations, 0) + 1,
-          current_badge = CASE 
-            WHEN COALESCE(total_donations, 0) + 1 >= 10 THEN 'Lifesaver Elite'
-            WHEN COALESCE(total_donations, 0) + 1 >= 5 THEN 'Hero Donor'
-            WHEN COALESCE(total_donations, 0) + 1 >= 1 THEN 'Active Contributor'
-            ELSE 'Newcomer'
-          END
-      WHERE id = $1
-      RETURNING reward_points, total_donations, current_badge;
-    `;
-    const updatedUser = await pool.query(updateQuery, [donorId]);
-
-    // Emit real-time response update
-    io.emit('donor_responded', { requestId, donorId, bloodGroup: bloodRequest?.blood_group });
-
-    res.json({ 
-      message: 'Successfully responded to emergency!', 
-      rewards: updatedUser.rows[0] 
+    res.json({
+      message: 'Commitment recorded! +50 reward points will be awarded once the hospital marks the donation complete.',
     });
   } catch (err) {
     console.error('Response error:', err);
     res.status(500).json({ error: 'Failed to process response.' });
+  }
+};
+
+// COMPLETE DONATION & AWARD +50 POINTS STRICTLY TO THE DONATING USER (Marks appointment Completed, marks request Fulfilled, hides from other donors of same blood group)
+export const completeDonation = async (req, res) => {
+  try {
+    const { appointmentId } = req.params;
+
+    const apptRes = await pool.query(
+      `SELECT id, request_id, donor_id, status
+       FROM donation_appointments
+       WHERE id = $1`,
+      [appointmentId]
+    );
+    const appt = apptRes.rows[0];
+
+    if (!appt) {
+      return res.status(404).json({ error: 'Appointment not found.' });
+    }
+
+    const wasAlreadyCompleted = String(appt.status).toLowerCase() === 'completed';
+
+    await pool.query(
+      `UPDATE donation_appointments
+       SET status = 'Completed'
+       WHERE id = $1`,
+      [appointmentId]
+    );
+
+    let fulfilledBloodGroup = null;
+    if (appt.request_id) {
+      const reqUpdated = await pool.query(
+        `UPDATE blood_requests
+         SET status = 'Fulfilled'
+         WHERE id = $1
+         RETURNING id, blood_group, status`,
+        [appt.request_id]
+      );
+      fulfilledBloodGroup = reqUpdated.rows[0]?.blood_group || null;
+    }
+
+    let updatedDonor = null;
+    if (!wasAlreadyCompleted && appt.donor_id) {
+      const donorUpdate = await pool.query(
+        `UPDATE users
+         SET reward_points = COALESCE(reward_points, 0) + $2,
+             total_donations = COALESCE(total_donations, 0) + 1,
+             is_available = FALSE,
+             next_eligible_date = NOW() + ($3 || ' days')::interval,
+             current_badge = CASE
+               WHEN COALESCE(total_donations, 0) + 1 >= 10 THEN 'Lifesaver Elite'
+               WHEN COALESCE(total_donations, 0) + 1 >= 5 THEN 'Hero Donor'
+               WHEN COALESCE(total_donations, 0) + 1 >= 1 THEN 'Active Contributor'
+               ELSE 'Newcomer'
+             END
+         WHERE id = $1
+         RETURNING id, reward_points, total_donations, current_badge, is_available, next_eligible_date`,
+        [appt.donor_id, REWARD_POINTS_PER_DONATION, COOLDOWN_DAYS]
+      );
+      updatedDonor = donorUpdate.rows[0] || null;
+    }
+
+    io.emit('request_fulfilled', {
+      requestId: appt.request_id,
+      bloodGroup: fulfilledBloodGroup,
+      status: 'Fulfilled',
+      hideFromOtherDonors: true,
+    });
+    io.emit('donation_completed', {
+      requestId: appt.request_id,
+      donorId: appt.donor_id,
+      bloodGroup: fulfilledBloodGroup,
+      pointsAwarded: wasAlreadyCompleted ? 0 : REWARD_POINTS_PER_DONATION,
+      donor: updatedDonor,
+    });
+    io.emit('leaderboard_updated');
+
+    res.json({
+      message: 'Donation is successful',
+      donorId: appt.donor_id,
+      donor: updatedDonor,
+      requestId: appt.request_id,
+      bloodGroup: fulfilledBloodGroup,
+    });
+  } catch (err) {
+    console.error('Error completing donation:', err);
+    res.status(500).json({ error: 'Failed to complete donation.' });
   }
 };
 
@@ -249,7 +345,7 @@ export const searchDonors = async (req, res) => {
 
     let query = `
       SELECT id, name, email, phone, blood_group, is_available, latitude, longitude, address, total_donations, current_badge
-      FROM users 
+      FROM users
       WHERE role = 'donor'
     `;
     const values = [];

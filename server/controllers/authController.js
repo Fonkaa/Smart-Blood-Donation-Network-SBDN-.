@@ -2,6 +2,7 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import pool from '../config/db.js';
 import { sendOTPEmail } from '../config/mailer.js';
+import { sendSMS } from '../services/smsService.js';
 
 // REGISTER USER OR HOSPITAL + NOTIFY ADMINS
 export const register = async (req, res) => {
@@ -53,20 +54,46 @@ export const register = async (req, res) => {
   }
 };
 
-// LOGIN USER OR HOSPITAL
+// LOGIN USER OR HOSPITAL (Supports Email or 10-digit Phone starting with 07/09)
+// LOGIN USER OR HOSPITAL (Supports Email or Phone with/without +251 country code)
 export const login = async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const { email, phone, identifier, password } = req.body;
+    
+    const loginKey = (identifier || email || phone || '').trim();
 
-    const result = await pool.query('SELECT * FROM users WHERE email = $1', [email]);
+    if (!loginKey || !password) {
+      return res.status(400).json({ error: 'Please provide email/phone and password.' });
+    }
+
+    let searchPhoneLocal = loginKey;
+    let searchPhoneInternational = loginKey;
+
+    // Handle Ethiopian phone number formats (07/09 vs +2517/+2519)
+    const isPhone = /^\d+$/.test(loginKey);
+    if (isPhone) {
+      const ethPhoneRegex = /^(07|09)\d{8}$/;
+      if (!ethPhoneRegex.test(loginKey)) {
+        return res.status(400).json({ error: 'Phone number must be 10 digits and start with 07 or 09.' });
+      }
+      searchPhoneLocal = loginKey; // e.g., 0901072272
+      searchPhoneInternational = `+251${loginKey.substring(1)}`; // e.g., +251901072272
+    }
+
+    // Query user by email, local phone, or international phone format ($1, $2, $3)
+    const result = await pool.query(
+      'SELECT * FROM users WHERE email = $1 OR phone = $2 OR phone = $3', 
+      [loginKey, searchPhoneLocal, searchPhoneInternational]
+    );
+
     if (result.rows.length === 0) {
-      return res.status(400).json({ error: 'Invalid email or password.' });
+      return res.status(400).json({ error: 'Invalid email/phone or account not found.' });
     }
 
     const user = result.rows[0];
     const isMatch = await bcrypt.compare(password, user.password_hash);
     if (!isMatch) {
-      return res.status(400).json({ error: 'Invalid email or password.' });
+      return res.status(400).json({ error: 'Invalid email/phone or password.' });
     }
 
     const token = jwt.sign(
@@ -82,7 +109,9 @@ export const login = async (req, res) => {
         name: user.name,
         role: user.role,
         blood_group: user.blood_group,
-        hospital_name: user.hospital_name
+        hospital_name: user.hospital_name,
+        email: user.email,
+        phone: user.phone
       }
     });
   } catch (err) {
@@ -91,53 +120,36 @@ export const login = async (req, res) => {
   }
 };
 
-// 1. REQUEST PASSWORD RESET OTP
-export const requestPasswordResetOTP = async (req, res) => {
-  try {
-    const { email } = req.body;
 
-    const userCheck = await pool.query('SELECT id, name FROM users WHERE email = $1', [email]);
-    if (userCheck.rows.length === 0) {
-      return res.status(404).json({ error: 'No user account found with this email address.' });
-    }
-
-    // Generate 6-digit random OTP
-    const otpCode = Math.floor(100000 + Math.random() * 900000).toString();
-    const expiryTime = new Date(Date.now() + 10 * 60 * 1000); // Valid for 10 minutes
-
-    // Store OTP in database
-    await pool.query(
-      'UPDATE users SET reset_otp = $1, otp_expiry = $2 WHERE email = $3',
-      [otpCode, expiryTime, email]
-    );
-
-    // Send via email with isolated exception handling
-    try {
-      const sent = await sendOTPEmail(email, otpCode);
-      if (!sent) {
-        console.error('Mailer returned false for email:', email);
-        return res.status(500).json({ error: 'Failed to send OTP email. Please check SMTP configuration.' });
-      }
-    } catch (mailErr) {
-      console.error('Fatal Mailer Exception:', mailErr);
-      return res.status(500).json({ error: `SMTP Exception: ${mailErr.message}` });
-    }
-
-    res.json({ message: 'OTP verification code successfully sent to your email!' });
-  } catch (err) {
-    console.error('Request OTP outer catch error:', err);
-    res.status(500).json({ error: 'Failed to process password reset request.' });
-  }
-};
 
 // 2. VERIFY OTP & SET NEW PASSWORD
+// 2. VERIFY OTP & SET NEW PASSWORD (Supports Email or Phone identifiers)
 export const verifyOTPAndResetPassword = async (req, res) => {
   try {
-    const { email, otp, newPassword } = req.body;
+    const { email, phone, identifier, otp, newPassword } = req.body;
+    const searchKey = (identifier || email || phone || '').trim();
 
-    const userCheck = await pool.query('SELECT id, reset_otp, otp_expiry FROM users WHERE email = $1', [email]);
+    if (!searchKey || !otp || !newPassword) {
+      return res.status(400).json({ error: 'Please provide identifier, OTP code, and new password.' });
+    }
+
+    let searchPhoneLocal = searchKey;
+    let searchPhoneInternational = searchKey;
+
+    const isPhone = /^\d+$/.test(searchKey);
+    if (isPhone) {
+      searchPhoneLocal = searchKey;
+      searchPhoneInternational = `+251${searchKey.substring(1)}`;
+    }
+
+    // Query user matching email, local phone, or international phone format ($1, $2, $3)
+    const userCheck = await pool.query(
+      'SELECT id, reset_otp, otp_expiry FROM users WHERE email = $1 OR phone = $2 OR phone = $3', 
+      [searchKey, searchPhoneLocal, searchPhoneInternational]
+    );
+
     if (userCheck.rows.length === 0) {
-      return res.status(404).json({ error: 'User not found.' });
+      return res.status(404).json({ error: 'ተጠቃሚ አልተገኘም። (User not found)' });
     }
 
     const user = userCheck.rows[0];
@@ -153,10 +165,10 @@ export const verifyOTPAndResetPassword = async (req, res) => {
     const salt = await bcrypt.genSalt(10);
     const hashedPassword = await bcrypt.hash(newPassword, salt);
 
-    // Update password and clear OTP tokens
+    // Update password and clear OTP tokens using user ID
     await pool.query(
-      'UPDATE users SET password_hash = $1, reset_otp = NULL, otp_expiry = NULL WHERE email = $2',
-      [hashedPassword, email]
+      'UPDATE users SET password_hash = $1, reset_otp = NULL, otp_expiry = NULL WHERE id = $2',
+      [hashedPassword, user.id]
     );
 
     res.json({ message: 'Password successfully reset! You can now log in with your new credentials.' });
@@ -188,5 +200,57 @@ export const updateAvailability = async (req, res) => {
   } catch (err) {
     console.error('Update availability error:', err);
     res.status(500).json({ error: 'Failed to update availability.' });
+  }
+};
+// 1. REQUEST PASSWORD RESET OTP (Supports Email or Phone)
+export const requestPasswordResetOTP = async (req, res) => {
+  try {
+    const { email, phone, identifier } = req.body;
+    const searchKey = (identifier || email || phone || '').trim();
+
+    if (!searchKey) {
+      return res.status(400).json({ error: 'Please provide your registered email or phone number.' });
+    }
+
+    let searchPhoneLocal = searchKey;
+    let searchPhoneInternational = searchKey;
+
+    const isPhone = /^\d+$/.test(searchKey);
+    if (isPhone) {
+      const ethPhoneRegex = /^(07|09)\d{8}$/;
+      if (!ethPhoneRegex.test(searchKey)) {
+        return res.status(400).json({ error: 'Phone number must be 10 digits and start with 07 or 09.' });
+      }
+      searchPhoneLocal = searchKey;
+      searchPhoneInternational = `+251${searchKey.substring(1)}`;
+    }
+
+    const userCheck = await pool.query(
+      'SELECT id, name, email, phone FROM users WHERE email = $1 OR phone = $2 OR phone = $3', 
+      [searchKey, searchPhoneLocal, searchPhoneInternational]
+    );
+
+    if (userCheck.rows.length === 0) {
+      return res.status(404).json({ error: 'No user account found with this email or phone number.' });
+    }
+
+    const user = userCheck.rows[0];
+    const otpCode = Math.floor(100000 + Math.random() * 900000).toString();
+    const expiryTime = new Date(Date.now() + 10 * 60 * 1000);
+
+    await pool.query(
+      'UPDATE users SET reset_otp = $1, otp_expiry = $2 WHERE id = $3',
+      [otpCode, expiryTime, user.id]
+    );
+
+    const emailPromise = user.email ? sendOTPEmail(user.email, otpCode).catch(() => {}) : Promise.resolve();
+    const smsPromise = user.phone ? sendSMS(user.phone, `[SBDN Security] Your password reset code is: ${otpCode}. Valid for 10 minutes.`).catch(() => {}) : Promise.resolve();
+
+    await Promise.allSettled([emailPromise, smsPromise]);
+
+    res.json({ message: 'OTP verification code successfully sent to your registered email and phone!' });
+  } catch (err) {
+    console.error('Request OTP error:', err);
+    res.status(500).json({ error: 'Failed to process password reset request.' });
   }
 };

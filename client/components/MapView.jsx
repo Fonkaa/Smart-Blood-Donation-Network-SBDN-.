@@ -4,53 +4,74 @@ import L from 'leaflet';
 import icon from 'leaflet/dist/images/marker-icon.png';
 import iconShadow from 'leaflet/dist/images/marker-shadow.png';
 
-let DefaultIcon = L.icon({
+const DefaultIcon = L.icon({
   iconUrl: icon,
   shadowUrl: iconShadow,
   iconSize: [25, 41],
-  iconAnchor: [12, 41]
+  iconAnchor: [12, 41],
 });
 
 L.Marker.prototype.options.icon = DefaultIcon;
 
-export default function MapView({ latitude, longitude, popupText, zoom = 13 }) {
+export default function MapView({ latitude, longitude, popupText, zoom = 14 }) {
   const mapContainerRef = useRef(null);
   const mapInstanceRef = useRef(null);
+  const markerRef = useRef(null);
 
-  const lat = latitude && !isNaN(parseFloat(latitude)) ? parseFloat(latitude) : 9.0300;
-  const lng = longitude && !isNaN(parseFloat(longitude)) ? parseFloat(longitude) : 38.7400;
+  const lat = latitude !== undefined && latitude !== null && !isNaN(parseFloat(latitude))
+    ? parseFloat(latitude)
+    : 9.03;
+  const lng = longitude !== undefined && longitude !== null && !isNaN(parseFloat(longitude))
+    ? parseFloat(longitude)
+    : 38.74;
 
   useEffect(() => {
-    if (mapContainerRef.current && !mapInstanceRef.current) {
+    if (!mapContainerRef.current) return;
+
+    if (!mapInstanceRef.current) {
       const map = L.map(mapContainerRef.current).setView([lat, lng], zoom);
 
       L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
       }).addTo(map);
 
+      const marker = L.marker([lat, lng]).addTo(map);
       if (popupText) {
-        L.marker([lat, lng]).addTo(map).bindPopup(popupText).openPopup();
-      } else {
-        L.marker([lat, lng]).addTo(map);
+        marker.bindPopup(popupText).openPopup();
       }
 
       mapInstanceRef.current = map;
-    } else if (mapInstanceRef.current) {
+      markerRef.current = marker;
+    } else {
       mapInstanceRef.current.setView([lat, lng], zoom);
+      if (markerRef.current) {
+        markerRef.current.setLatLng([lat, lng]);
+        if (popupText) {
+          markerRef.current.bindPopup(popupText).openPopup();
+        }
+      }
     }
+  }, [lat, lng, zoom, popupText]);
 
+  useEffect(() => {
     return () => {
       if (mapInstanceRef.current) {
         mapInstanceRef.current.remove();
         mapInstanceRef.current = null;
+        markerRef.current = null;
       }
     };
-  }, [lat, lng, zoom, popupText]);
+  }, []);
 
   return (
-    <div 
-      ref={mapContainerRef} 
-      className="w-full h-64 md:h-80 rounded-2xl overflow-hidden shadow-xs border border-slate-200 bg-white z-0" 
+    <div
+      ref={mapContainerRef}
+      className="w-full h-64 md:h-80 overflow-hidden z-0"
+      style={{
+        backgroundColor: '#EDE5D5',
+        border: '1px solid #DDD5C5',
+        borderRadius: '14px',
+      }}
     />
   );
 }

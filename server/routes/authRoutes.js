@@ -18,4 +18,5 @@ router.put('/availability', authMiddleware, updateAvailability);
 router.post('/forgot-password', requestPasswordResetOTP);
 router.post('/verify-otp', verifyOTPAndResetPassword);
 
+
 export default router;

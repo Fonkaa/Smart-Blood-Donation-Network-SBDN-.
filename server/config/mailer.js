@@ -4,10 +4,10 @@ import dotenv from 'dotenv';
 dotenv.config();
 
 const transporter = nodemailer.createTransport({
-  host: process.env.EMAIL_HOST || 'smtp.gmail.com',
-  port: 465, // 👉 Switched from 587 to 465 to bypass port blocks
-  secure: true, // 👉 Must be true for port 465
-  family: 4, 
+  host: 'smtp.gmail.com',
+  port: 465,
+  secure: true, // Port 465 requires secure: true
+  family: 4,     // Forces IPv4
   auth: {
     user: process.env.EMAIL_USER,
     pass: process.env.EMAIL_PASS,
@@ -39,7 +39,40 @@ export const sendOTPEmail = async (email, otpCode) => {
     await transporter.sendMail(mailOptions);
     return true;
   } catch (error) {
-    console.error('Nodemailer Error Details:', error);
+    console.error('Nodemailer OTP Error Details:', error);
     return false;
+  }
+};
+
+export const sendEmergencyAlertEmail = async (donorEmail, donorName, hospitalName, bloodGroup, unitsNeeded, location) => {
+  try {
+    if (!process.env.EMAIL_USER) {
+      console.log(`[Email Mock] Emergency alert simulated for ${donorEmail}`);
+      return;
+    }
+
+    await transporter.sendMail({
+      from: `"Smart Blood Donation Network" <${process.env.EMAIL_USER}>`,
+      to: donorEmail,
+      subject: `🚨 URGENT: Blood Needed (${bloodGroup}) at ${hospitalName}`,
+      html: `
+        <div style="font-family: Arial, sans-serif; padding: 20px; color: #1e293b;">
+          <h2 style="color: #dc2626;">Emergency Blood Request Broadcast</h2>
+          <p>Hello <b>${donorName}</b>,</p>
+          <p>A network hospital has flagged an urgent need for your blood group type.</p>
+          <div style="background: #fef2f2; border-left: 4px solid #dc2626; padding: 15px; margin: 20px 0;">
+            <p style="margin: 5px 0;"><b>Hospital:</b> ${hospitalName}</p>
+            <p style="margin: 5px 0;"><b>Blood Group Required:</b> <span style="color: #dc2626; font-size: 16px; font-weight: bold;">${bloodGroup}</span></p>
+            <p style="margin: 5px 0;"><b>Units Needed:</b> ${unitsNeeded} Unit(s)</p>
+            <p style="margin: 5px 0;"><b>Location / Ward:</b> ${location}</p>
+          </div>
+          <p>Please log in to your SBDN Donor Dashboard immediately to confirm your availability and save a life!</p>
+          <p style="font-size: 12px; color: #64748b; margin-top: 30px;">Smart Blood Donation Network (SBDN) Automated Dispatcher</p>
+        </div>
+      `,
+    });
+    console.log(`📧 Emergency email notification sent successfully to ${donorEmail}`);
+  } catch (err) {
+    console.error('Failed to send emergency email alert:', err);
   }
 };

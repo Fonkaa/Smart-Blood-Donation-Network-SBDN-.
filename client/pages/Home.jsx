@@ -4,6 +4,8 @@ import API from '../services/api';
 
 export default function Home() {
   const [stats, setStats] = useState({ totalDonors: 120, totalHospitals: 15, totalRequests: 45 });
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [selectedLang, setSelectedLang] = useState('en');
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -16,8 +18,35 @@ export default function Home() {
       else if (user.role === 'admin') navigate('/admin-dashboard');
     }
 
+    // Sync select state if googtrans cookie is already active
+    const match = document.cookie.match(/googtrans=\/en\/([a-z]{2})/);
+    if (match && match[1]) {
+      setSelectedLang(match[1]);
+    }
+
     fetchPublicStats();
   }, [navigate]);
+
+  useEffect(() => {
+    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReducedMotion) return;
+
+    const targets = document.querySelectorAll('.sbdn-fade-up');
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('is-visible');
+            observer.unobserve(entry.target);
+          }
+        });
+      },
+      { threshold: 0.1 }
+    );
+
+    targets.forEach((el) => observer.observe(el));
+    return () => observer.disconnect();
+  }, []);
 
   const fetchPublicStats = async () => {
     try {
@@ -29,11 +58,12 @@ export default function Home() {
   };
 
   const handleLanguageChange = (e) => {
-    const selectedLang = e.target.value;
+    const lang = e.target.value;
+    setSelectedLang(lang);
 
-    if (selectedLang === 'en') {
-      document.cookie = "googtrans=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;";
-      document.cookie = "googtrans=; expires=Thu, 01 Jan 1970 00:00:00 UTC; domain=" + document.domain + "; path=/;";
+    if (lang === 'en') {
+      document.cookie = 'googtrans=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;';
+      document.cookie = 'googtrans=; expires=Thu, 01 Jan 1970 00:00:00 UTC; domain=' + document.domain + '; path=/;';
       window.location.reload();
       return;
     }
@@ -41,7 +71,7 @@ export default function Home() {
     const applyGoogleTranslate = () => {
       const googleSelect = document.querySelector('.goog-te-combo');
       if (googleSelect) {
-        googleSelect.value = selectedLang;
+        googleSelect.value = lang;
         googleSelect.dispatchEvent(new Event('change'));
         return true;
       }
@@ -58,284 +88,976 @@ export default function Home() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 font-sans selection:bg-red-600 selection:text-white flex flex-col justify-between">
-      
-      {/* 1. LUXURY FIXED NAVBAR */}
-      <nav className="sticky top-0 z-50 bg-white/90 backdrop-blur-xl border-b border-slate-200/80 px-6 lg:px-16 py-4 flex justify-between items-center shadow-xs">
-        <div className="flex items-center gap-3">
-          <div className="w-11 h-11 bg-red-600 text-white rounded-2xl flex items-center justify-center text-xl font-black shadow-md shadow-red-200">
-            🩸
-          </div>
-          <div>
-            <span className="font-black text-lg text-slate-900 tracking-tight">SBDN Enterprise</span>
-            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Ethiopian National Health Grid</p>
+    <div className="sbdn-page min-h-screen flex flex-col justify-between">
+      <style>{`
+        @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap');
+
+        :root {
+          --sbdn-bg: #F5EEE2;
+          --sbdn-bg-alt: #EDE5D5;
+          --sbdn-primary: #1F5C4D;
+          --sbdn-primary-hover: #17463A;
+          --sbdn-text: #1E2421;
+          --sbdn-muted: #55605B;
+          --sbdn-border: #DDD5C5;
+          --sbdn-track: #B9C7BC;
+          --sbdn-radius-btn: 12px;
+          --sbdn-radius-card: 18px;
+          --sbdn-radius-tile: 14px;
+          --sbdn-font-serif: 'Fraunces', Georgia, serif;
+          --sbdn-font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+          --sbdn-gutter: clamp(20px, 10vw, 152px);
+          --sbdn-max-w: 1520px;
+        }
+
+        html {
+          scroll-behavior: smooth;
+        }
+
+        /* Keep Google Translate top banner from pushing layout down */
+        .goog-te-banner-frame.skiptranslate,
+        body > .skiptranslate {
+          display: none !important;
+        }
+        body {
+          top: 0px !important;
+        }
+
+        .sbdn-page {
+          background-color: var(--sbdn-bg);
+          color: var(--sbdn-text);
+          font-family: var(--sbdn-font-sans);
+          font-size: 18px;
+          line-height: 1.6;
+          width: 100%;
+          max-width: 100%;
+          overflow-x: clip;
+        }
+
+        .sbdn-serif {
+          font-family: var(--sbdn-font-serif);
+        }
+
+        .sbdn-wrap {
+          max-width: var(--sbdn-max-w);
+          margin-left: auto;
+          margin-right: auto;
+          padding-left: var(--sbdn-gutter);
+          padding-right: var(--sbdn-gutter);
+          width: 100%;
+        }
+
+        .sbdn-section-pad {
+          padding-top: 64px;
+          padding-bottom: 64px;
+        }
+
+        @media (min-width: 1024px) {
+          .sbdn-section-pad {
+            padding-top: 104px;
+            padding-bottom: 104px;
+          }
+        }
+
+        .sbdn-h1 {
+          font-family: var(--sbdn-font-serif);
+          font-size: clamp(2.2rem, 4.4vw, 4.25rem);
+          line-height: 1.1;
+          font-weight: 600;
+          letter-spacing: -0.02em;
+          color: var(--sbdn-text);
+        }
+
+        .sbdn-h2 {
+          font-family: var(--sbdn-font-serif);
+          font-size: clamp(1.85rem, 3.2vw, 3rem);
+          line-height: 1.16;
+          font-weight: 600;
+          letter-spacing: -0.015em;
+          color: var(--sbdn-text);
+        }
+
+        .sbdn-h3 {
+          font-family: var(--sbdn-font-serif);
+          font-size: clamp(1.25rem, 1.8vw, 1.55rem);
+          line-height: 1.28;
+          font-weight: 600;
+          color: var(--sbdn-text);
+        }
+
+        .sbdn-eyebrow {
+          display: inline-flex;
+          align-items: center;
+          gap: 8px;
+          font-family: var(--sbdn-font-sans);
+          font-size: 16px;
+          font-weight: 500;
+          color: var(--sbdn-primary);
+        }
+
+        .sbdn-prose {
+          color: var(--sbdn-muted);
+          font-size: 18px;
+          line-height: 1.6;
+          max-width: 65ch;
+        }
+
+        .sbdn-btn-green {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 10px;
+          height: 56px;
+          padding: 0 28px;
+          background-color: var(--sbdn-primary);
+          color: var(--sbdn-bg);
+          border: 1px solid var(--sbdn-primary);
+          border-radius: var(--sbdn-radius-btn);
+          font-weight: 600;
+          font-size: 16px;
+          transition: background-color 150ms ease, border-color 150ms ease;
+          cursor: pointer;
+          white-space: nowrap;
+        }
+
+        .sbdn-btn-green:hover {
+          background-color: var(--sbdn-primary-hover);
+          border-color: var(--sbdn-primary-hover);
+        }
+
+        .sbdn-btn-cream-outline {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 10px;
+          height: 56px;
+          padding: 0 28px;
+          background-color: var(--sbdn-bg);
+          color: var(--sbdn-text);
+          border: 1px solid var(--sbdn-border);
+          border-radius: var(--sbdn-radius-btn);
+          font-weight: 600;
+          font-size: 16px;
+          transition: background-color 150ms ease, border-color 150ms ease;
+          cursor: pointer;
+          white-space: nowrap;
+        }
+
+        .sbdn-btn-cream-outline:hover {
+          background-color: var(--sbdn-bg-alt);
+          border-color: var(--sbdn-primary);
+        }
+
+        .sbdn-tile {
+          width: 44px;
+          height: 44px;
+          border-radius: var(--sbdn-radius-tile);
+          background-color: var(--sbdn-bg-alt);
+          border: 1px solid var(--sbdn-border);
+          color: var(--sbdn-primary);
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          flex-shrink: 0;
+        }
+
+        .sbdn-photo {
+          border-radius: var(--sbdn-radius-card);
+          border: 1px solid var(--sbdn-border);
+          object-fit: cover;
+          width: 100%;
+          display: block;
+        }
+
+        .sbdn-focus:focus-visible {
+          outline: 2px solid var(--sbdn-primary);
+          outline-offset: 3px;
+        }
+
+        .sbdn-fade-up {
+          opacity: 0;
+          transform: translateY(16px);
+          transition: opacity 550ms ease, transform 550ms ease;
+        }
+
+        .sbdn-fade-up.is-visible {
+          opacity: 1;
+          transform: translateY(0);
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+          .sbdn-fade-up {
+            opacity: 1;
+            transform: none;
+            transition: none;
+          }
+        }
+      `}</style>
+
+      {/* 1. STICKY HEADER */}
+      <header
+        className="sticky top-0 z-50"
+        style={{
+          backgroundColor: 'rgba(245, 238, 226, 0.96)',
+          backdropFilter: 'blur(12px)',
+          borderBottom: '1px solid var(--sbdn-border)',
+        }}
+      >
+        <div className="sbdn-wrap py-4 flex items-center justify-between gap-3">
+          <Link to="/" className="flex items-center gap-3.5 min-w-0">
+            <div
+              className="flex items-center justify-center shrink-0"
+              style={{
+                width: '56px',
+                height: '56px',
+                borderRadius: '14px',
+                backgroundColor: 'var(--sbdn-primary)',
+                color: '#FFFFFF',
+              }}
+            >
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" />
+              </svg>
+            </div>
+            <div className="min-w-0">
+              <span className="sbdn-serif block font-bold text-xl leading-tight truncate" style={{ color: 'var(--sbdn-text)' }}>
+                SBDN Enterprise
+              </span>
+              <span className="block text-xs font-medium tracking-wide truncate" style={{ color: 'var(--sbdn-muted)' }}>
+                Ethiopian National Health Grid
+              </span>
+            </div>
+          </Link>
+
+          <nav aria-label="Main Navigation" className="hidden lg:flex items-center gap-8 text-base font-medium">
+            <a href="#importance" className="sbdn-focus transition-opacity hover:opacity-75" style={{ color: 'var(--sbdn-text)' }}>
+              Why donate
+            </a>
+            <a href="#history" className="sbdn-focus transition-opacity hover:opacity-75" style={{ color: 'var(--sbdn-text)' }}>
+              Ethiopian legacy
+            </a>
+            <a href="#donor-welfare" className="sbdn-focus transition-opacity hover:opacity-75" style={{ color: 'var(--sbdn-text)' }}>
+              Donor welfare
+            </a>
+            <a href="#how-it-works" className="sbdn-focus transition-opacity hover:opacity-75" style={{ color: 'var(--sbdn-text)' }}>
+              Operations
+            </a>
+          </nav>
+
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            {/* Desktop Language Switcher */}
+            <div className="relative hidden md:inline-flex items-center">
+              <select
+                aria-label="Select language"
+                value={selectedLang}
+                onChange={handleLanguageChange}
+                className="notranslate sbdn-focus appearance-none cursor-pointer text-sm font-medium pl-4 pr-9 py-2.5 rounded-full"
+                style={{
+                  backgroundColor: 'var(--sbdn-bg-alt)',
+                  color: 'var(--sbdn-text)',
+                  border: '1px solid var(--sbdn-border)',
+                }}
+              >
+                <option value="en">English</option>
+                <option value="am">አማርኛ</option>
+                <option value="om">Afaan Oromoo</option>
+              </select>
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.75"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="pointer-events-none absolute right-3"
+                style={{ color: 'var(--sbdn-primary)' }}
+                aria-hidden="true"
+              >
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </div>
+
+            <Link
+              to="/login"
+              className="sbdn-focus hidden md:inline-block text-base font-medium px-3 py-2 transition-opacity hover:opacity-75"
+              style={{ color: 'var(--sbdn-text)' }}
+            >
+              Sign in
+            </Link>
+
+            <Link
+              to="/register"
+              className="sbdn-btn-green sbdn-focus !h-12 sm:!h-14 !px-4 sm:!px-6 !text-sm sm:!text-base"
+            >
+              Become a donor
+            </Link>
+
+            <button
+              type="button"
+              aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
+              aria-expanded={mobileMenuOpen}
+              onClick={() => setMobileMenuOpen((prev) => !prev)}
+              className="sbdn-focus lg:hidden w-12 h-12 flex items-center justify-center rounded-xl cursor-pointer shrink-0"
+              style={{
+                backgroundColor: 'var(--sbdn-bg-alt)',
+                border: '1px solid var(--sbdn-border)',
+                color: 'var(--sbdn-text)',
+              }}
+            >
+              {mobileMenuOpen ? (
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M18 6 6 18M6 6l12 12" />
+                </svg>
+              ) : (
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <line x1="4" x2="20" y1="12" y2="12" />
+                  <line x1="4" x2="20" y1="6" y2="6" />
+                  <line x1="4" x2="20" y1="18" y2="18" />
+                </svg>
+              )}
+            </button>
           </div>
         </div>
 
-        <div className="hidden md:flex items-center gap-8 text-xs font-extrabold text-slate-600">
-          <a href="#about" className="hover:text-red-600 transition">About System</a>
-          <a href="#importance" className="hover:text-red-600 transition">Why Donate</a>
-          <a href="#history" className="hover:text-red-600 transition">Ethiopian Legacy</a>
-          <a href="#how-it-works" className="hover:text-red-600 transition">Operations</a>
-        </div>
-
-        <div className="flex items-center gap-3">
-          {/* 👉 Google Translate Navbar Switcher */}
-          <select
-            onChange={handleLanguageChange}
-            defaultValue="en"
-            className="px-3 py-2 bg-slate-100 border border-slate-200 rounded-xl text-xs font-bold text-slate-700 cursor-pointer focus:outline-none"
+        {/* Mobile Drawer */}
+        {mobileMenuOpen && (
+          <div
+            className="lg:hidden px-6 py-6 space-y-5"
+            style={{
+              backgroundColor: 'var(--sbdn-bg)',
+              borderTop: '1px solid var(--sbdn-border)',
+            }}
           >
-            <option value="en">English</option>
-            <option value="am">አማርኛ</option>
-            <option value="om">Afaan Oromoo</option>
-          </select>
+            <nav aria-label="Mobile Navigation" className="flex flex-col space-y-3 text-base font-medium">
+              <a href="#importance" onClick={() => setMobileMenuOpen(false)} className="py-1" style={{ color: 'var(--sbdn-text)' }}>
+                Why donate
+              </a>
+              <a href="#history" onClick={() => setMobileMenuOpen(false)} className="py-1" style={{ color: 'var(--sbdn-text)' }}>
+                Ethiopian legacy
+              </a>
+              <a href="#donor-welfare" onClick={() => setMobileMenuOpen(false)} className="py-1" style={{ color: 'var(--sbdn-text)' }}>
+                Donor welfare
+              </a>
+              <a href="#how-it-works" onClick={() => setMobileMenuOpen(false)} className="py-1" style={{ color: 'var(--sbdn-text)' }}>
+                Operations
+              </a>
+            </nav>
 
-          <Link to="/login" className="px-4 py-2.5 text-xs font-extrabold text-slate-700 hover:text-red-600 transition hidden sm:inline-block">
-            Sign In
-          </Link>
-          <Link to="/register" className="px-5 py-2.5 bg-red-600 text-white rounded-2xl text-xs font-extrabold shadow-md shadow-red-200 hover:bg-red-700 transition">
-            Become a Donor Hero
-          </Link>
-        </div>
-      </nav>
+            <div className="pt-4 flex items-center justify-between gap-4" style={{ borderTop: '1px solid var(--sbdn-border)' }}>
+              <div className="relative inline-flex items-center">
+                <select
+                  aria-label="Select language"
+                  value={selectedLang}
+                  onChange={handleLanguageChange}
+                  className="notranslate sbdn-focus appearance-none cursor-pointer text-sm font-medium pl-4 pr-9 py-2.5 rounded-full"
+                  style={{
+                    backgroundColor: 'var(--sbdn-bg-alt)',
+                    color: 'var(--sbdn-text)',
+                    border: '1px solid var(--sbdn-border)',
+                  }}
+                >
+                  <option value="en">English</option>
+                  <option value="am">አማርኛ</option>
+                  <option value="om">Afaan Oromoo</option>
+                </select>
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.75"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="pointer-events-none absolute right-3"
+                  style={{ color: 'var(--sbdn-primary)' }}
+                  aria-hidden="true"
+                >
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </div>
 
-      {/* 2. HERO SECTION */}
-      <header className="max-w-6xl mx-auto px-6 py-20 lg:py-28 text-center space-y-8">
-        <div className="inline-flex items-center gap-2 bg-red-50 border border-red-200 px-4 py-2 rounded-full text-red-700 font-extrabold text-xs uppercase tracking-wider shadow-xs">
-          <span>⚡ Official National Blood & Emergency Coordination Grid</span>
-        </div>
-        
-        <h1 className="text-4xl sm:text-6xl lg:text-7xl font-black text-slate-900 tracking-tight leading-[1.1]">
-          Saving Lives Across Ethiopia Through <span className="text-red-600">Real-Time</span> Blood Mobilization.
-        </h1>
-        
-        <p className="text-base sm:text-lg text-slate-600 max-w-3xl mx-auto leading-relaxed font-medium">
-          Powered by the Smart Blood Donation Network (SBDN), our platform connects regional hospitals with verified standby donors instantly—eliminating critical delays during surgical procedures, trauma care, and maternal emergencies.
-        </p>
-
-        <div className="flex flex-col sm:flex-row justify-center gap-4 pt-4">
-          <Link to="/register" className="bg-red-600 text-white px-8 py-4 rounded-2xl font-black shadow-xl shadow-red-200 hover:bg-red-700 transition text-sm sm:text-base flex items-center justify-center gap-2">
-            <span>Register as a Donor Hero</span>
-            <span>❤️</span>
-          </Link>
-          <Link to="/login" className="bg-white text-slate-800 border border-slate-200 px-8 py-4 rounded-2xl font-black hover:bg-slate-100 transition text-sm sm:text-base flex items-center justify-center gap-2 shadow-xs">
-            <span>Hospital Portal Access</span>
-            <span>🏥</span>
-          </Link>
-        </div>
+              <Link
+                to="/login"
+                onClick={() => setMobileMenuOpen(false)}
+                className="text-base font-semibold"
+                style={{ color: 'var(--sbdn-primary)' }}
+              >
+                Sign in →
+              </Link>
+            </div>
+          </div>
+        )}
       </header>
 
-      {/* 3. LIVE METRICS BAR */}
-      <section className="max-w-6xl mx-auto px-6 pb-16 w-full">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 bg-white p-8 lg:p-10 rounded-3xl shadow-sm border border-slate-200/80 text-center">
-          <div className="space-y-1">
-            <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">Active Standby Donors</p>
-            <h3 className="notranslate text-4xl lg:text-5xl font-black text-slate-900">{stats.totalDonors || 120}+</h3>
-            <p className="text-xs text-emerald-600 font-semibold pt-1">🟢 Verified & Ready to Respond</p>
-          </div>
-          <div className="border-y md:border-y-0 md:border-x border-slate-100 py-6 md:py-0 space-y-1">
-            <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">Partner Hospitals</p>
-            <h3 className="notranslate text-4xl lg:text-5xl font-black text-slate-900">{stats.totalHospitals || 15}+</h3>
-            <p className="text-xs text-blue-600 font-semibold pt-1">⚡ Inter-Hospital Blood Exchange</p>
-          </div>
-          <div className="space-y-1">
-            <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">Emergencies Handled</p>
-            <h3 className="notranslate text-4xl lg:text-5xl font-black text-red-600">{stats.totalRequests || 45}+</h3>
-            <p className="text-xs text-slate-500 font-semibold pt-1">🌟 Lives Saved & Restocked</p>
-          </div>
-        </div>
-      </section>
+      <main>
+        {/* 2. HERO SECTION */}
+        <section id="about" className="sbdn-section-pad">
+          <div className="sbdn-wrap grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-center">
+            <div className="lg:col-span-7 space-y-6 sbdn-fade-up">
+              <div className="sbdn-eyebrow">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
+                  <path d="M3.22 12H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27" />
+                </svg>
+                <span>National blood and emergency coordination grid</span>
+              </div>
 
-      {/* 4. EXTENSIVE SCROLLABLE INFORMATION & GALLERY SECTIONS */}
-      <section id="importance" className="max-w-6xl mx-auto px-6 py-16 space-y-28 w-full">
-        
-        {/* Gallery Block 1: The Vital Importance of Blood Donation */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
-          <div className="space-y-6">
-            <span className="bg-red-50 text-red-600 font-extrabold text-xs px-3.5 py-1.5 rounded-full uppercase tracking-wider border border-red-200">
-              🩸 National Health Priority
-            </span>
-            <h2 className="text-3xl lg:text-4xl font-black text-slate-900 tracking-tight">The Vital Importance of Blood Donation in Ethiopia</h2>
-            <p className="text-slate-600 leading-relaxed text-sm lg:text-base">
-              Blood is an irreplaceable medical lifeline. Across Addis Ababa and regional healthcare centers, constant blood supplies are urgently needed to treat surgical trauma, postpartum hemorrhage, childhood anemia, and chronic hematological disorders. 
-            </p>
-            <p className="text-slate-600 leading-relaxed text-sm lg:text-base">
-              Because whole blood has a limited shelf life (typically 35 to 42 days), maintaining a steady, uninterrupted reserve requires continuous voluntary mobilization rather than relying solely on emergency replacement during crises.
-            </p>
-            <ul className="space-y-3 text-sm font-bold text-slate-700">
-              <li className="flex items-center gap-3">
-                <span className="w-6 h-6 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center text-xs shrink-0">✓</span>
-                <span>Immediate availability for emergency trauma and major surgery units.</span>
-              </li>
-              <li className="flex items-center gap-3">
-                <span className="w-6 h-6 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center text-xs shrink-0">✓</span>
-                <span>Substantially lowers maternal mortality risks during childbirth complications.</span>
-              </li>
-              <li className="flex items-center gap-3">
-                <span className="w-6 h-6 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center text-xs shrink-0">✓</span>
-                <span>Supplies vital platelets and plasma components for cancer and oncology patients.</span>
-              </li>
-            </ul>
-          </div>
-          <div className="relative group overflow-hidden rounded-3xl shadow-xl border border-slate-200 bg-slate-100">
-            <img 
-              src="https://images.unsplash.com/photo-1615461066841-6116e61058f4?auto=format&fit=crop&q=80&w=1000" 
-              alt="Voluntary Blood Donation Drive" 
-              className="w-full h-80 lg:h-[420px] object-cover group-hover:scale-105 transition duration-500"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-950/20 to-transparent flex items-end p-8">
-              <div>
-                <p className="text-white font-extrabold text-base">Voluntary Solidarity</p>
-                <p className="text-slate-300 text-xs mt-1">Community blood drives are the cornerstone of safe national healthcare systems.</p>
+              <h1 className="sbdn-h1">
+                When a hospital runs short, a verified donor nearby is already on standby.
+              </h1>
+
+              <p className="sbdn-prose">
+                The Smart Blood Donation Network (SBDN) connects regional hospitals with verified standby donors across Ethiopia. Requests reach the right people in moments, so surgery, trauma care and maternal emergencies don&apos;t wait on a phone tree.
+              </p>
+
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4 pt-2">
+                <Link to="/register" className="sbdn-btn-green sbdn-focus">
+                  <span>Register as donor</span>
+                  <span aria-hidden="true">→</span>
+                </Link>
+                <Link to="/login" className="sbdn-btn-cream-outline sbdn-focus">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" style={{ color: 'var(--sbdn-primary)' }} aria-hidden="true">
+                    <rect width="16" height="20" x="4" y="2" rx="2" ry="2" />
+                    <path d="M9 22v-4h6v4M8 6h.01M16 6h.01M12 6h.01M12 10h.01M12 14h.01M16 10h.01M16 14h.01M8 10h.01M8 14h.01" />
+                  </svg>
+                  <span>Hospital portal access</span>
+                </Link>
+              </div>
+            </div>
+
+            <div className="lg:col-span-5 relative pb-8 sbdn-fade-up">
+              <img
+                src="https://images.unsplash.com/photo-1615461066841-6116e61058f4?auto=format&fit=crop&q=80&w=1000"
+                alt="Gloved medical professional preparing blood donation vials and donor arm care"
+                className="sbdn-photo h-[400px] sm:h-[520px]"
+              />
+
+              <div
+                className="relative sm:absolute sm:bottom-0 sm:left-6 sm:right-6 -mt-8 mx-4 sm:mx-0 p-5 flex items-center justify-between gap-4"
+                style={{
+                  backgroundColor: 'var(--sbdn-bg)',
+                  border: '1px solid var(--sbdn-border)',
+                  borderRadius: '18px',
+                  boxShadow: '0 14px 30px -12px rgba(30, 36, 33, 0.14)',
+                }}
+              >
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <span className="sbdn-tile">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2" />
+                    </svg>
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-xs font-medium uppercase tracking-wider truncate" style={{ color: 'var(--sbdn-muted)' }}>
+                      Example emergency request
+                    </p>
+                    <p className="sbdn-serif text-lg font-semibold truncate" style={{ color: 'var(--sbdn-text)' }}>
+                      Blood group O-negative
+                    </p>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
-        </div>
+        </section>
 
-        {/* Gallery Block 2: Historical Legacy & Humanitarian Milestones */}
-        <div id="history" className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
-          <div className="order-2 lg:order-1 relative group overflow-hidden rounded-3xl shadow-xl border border-slate-200 bg-slate-100">
-            <img 
-              src="https://images.unsplash.com/photo-1579684385127-1ef15d508118?auto=format&fit=crop&q=80&w=1000" 
-              alt="Medical Laboratory Testing" 
-              className="w-full h-80 lg:h-[420px] object-cover group-hover:scale-105 transition duration-500"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-950/20 to-transparent flex items-end p-8">
-              <div>
-                <p className="text-white font-extrabold text-base">Rigorous Laboratory Screening</p>
-                <p className="text-slate-300 text-xs mt-1">Every unit undergoes strict serological testing to guarantee 100% transfusion safety.</p>
+        {/* 3. STATS STRIP */}
+        <section
+          aria-label="Live Metrics"
+          style={{
+            borderTop: '1px solid var(--sbdn-border)',
+            borderBottom: '1px solid var(--sbdn-border)',
+          }}
+        >
+          <div className="sbdn-wrap">
+            <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-[#DDD5C5]">
+              <div className="py-10 md:py-12 md:pr-10 space-y-2 sbdn-fade-up">
+                <p className="text-base font-medium" style={{ color: 'var(--sbdn-muted)' }}>
+                  Active standby donors
+                </p>
+                <h3
+                  className="notranslate sbdn-serif font-semibold leading-none"
+                  style={{ fontSize: 'clamp(2.75rem, 4vw, 3.75rem)', color: 'var(--sbdn-primary)' }}
+                >
+                  {stats.totalDonors || 120}+
+                </h3>
+                <div className="flex items-center gap-2 pt-2 text-sm font-medium" style={{ color: 'var(--sbdn-primary)' }}>
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="10" />
+                    <path d="m9 12 2 2 4-4" />
+                  </svg>
+                  <span>Verified and ready to respond</span>
+                </div>
+              </div>
+
+              <div className="py-10 md:py-12 md:px-10 space-y-2 sbdn-fade-up">
+                <p className="text-base font-medium" style={{ color: 'var(--sbdn-muted)' }}>
+                  Partner hospitals
+                </p>
+                <h3
+                  className="notranslate sbdn-serif font-semibold leading-none"
+                  style={{ fontSize: 'clamp(2.75rem, 4vw, 3.75rem)', color: 'var(--sbdn-primary)' }}
+                >
+                  {stats.totalHospitals || 15}+
+                </h3>
+                <div className="flex items-center gap-2 pt-2 text-sm font-medium" style={{ color: 'var(--sbdn-primary)' }}>
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M8 3 4 7l4 4M4 7h16M16 21l4-4-4-4M20 17H4" />
+                  </svg>
+                  <span>Inter-hospital blood exchange</span>
+                </div>
+              </div>
+
+              <div className="py-10 md:py-12 md:pl-10 space-y-2 sbdn-fade-up">
+                <p className="text-base font-medium" style={{ color: 'var(--sbdn-muted)' }}>
+                  Emergencies handled
+                </p>
+                <h3
+                  className="notranslate sbdn-serif font-semibold leading-none"
+                  style={{ fontSize: 'clamp(2.75rem, 4vw, 3.75rem)', color: 'var(--sbdn-primary)' }}
+                >
+                  {stats.totalRequests || 45}+
+                </h3>
+                <div className="flex items-center gap-2 pt-2 text-sm font-medium" style={{ color: 'var(--sbdn-primary)' }}>
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
+                    <path d="M3.22 12H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27" />
+                  </svg>
+                  <span>Lives saved and stock replenished</span>
+                </div>
               </div>
             </div>
           </div>
-          <div className="order-1 lg:order-2 space-y-6">
-            <span className="bg-blue-50 text-blue-600 font-extrabold text-xs px-3.5 py-1.5 rounded-full uppercase tracking-wider border border-blue-200">
-              📜 Ethiopian Humanitarian Legacy
-            </span>
-            <h2 className="text-3xl lg:text-4xl font-black text-slate-900 tracking-tight">Building on Decades of Blood Banking History</h2>
-            <p className="text-slate-600 leading-relaxed text-sm lg:text-base">
-              Blood banking services in Ethiopia trace their pioneering roots back to 1969, initially established under the auspices of the Ethiopian Red Cross Society (ERCS). Over the decades, humanitarian organizations and government health bureaus have worked hand-in-hand to expand blood collection centers and build public awareness.
-            </p>
-            <p className="text-slate-600 leading-relaxed text-sm lg:text-base">
-              Today, SBDN builds upon this proud heritage by introducing modern digital infrastructure—integrating real-time web sockets, automated inventory synchronization, and direct donor-to-hospital coordination to ensure no emergency request goes unanswered.
-            </p>
-            <div className="grid grid-cols-2 gap-4 pt-2">
-              <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs space-y-1">
-                <h4 className="font-black text-slate-900 text-sm">🏛️ Institutional Growth</h4>
-                <p className="text-xs text-slate-500">Expanding from centralized clinics to nationwide regional networks.</p>
+        </section>
+
+        {/* 4. WHY BLOOD DONATION MATTERS */}
+        <section id="importance" className="sbdn-section-pad">
+          <div className="sbdn-wrap grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-center">
+            <div className="lg:col-span-6 lg:order-2 space-y-6 sbdn-fade-up">
+              <div className="sbdn-eyebrow">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" />
+                </svg>
+                <span>National health priority</span>
               </div>
-              <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs space-y-1">
-                <h4 className="font-black text-slate-900 text-sm">⚡ Digital Modernization</h4>
-                <p className="text-xs text-slate-500">Replacing manual phone trees with instant WebSocket emergency pings.</p>
+
+              <h2 className="sbdn-h2">Why blood donation matters in Ethiopia</h2>
+
+              <p className="sbdn-prose">
+                Blood is an irreplaceable medical lifeline. Across Addis Ababa and regional healthcare centers, constant blood supplies are urgently needed to treat surgical trauma, postpartum hemorrhage, childhood anemia, and chronic hematological disorders.
+              </p>
+
+              <p className="sbdn-prose">
+                Because whole blood has a limited shelf life (typically 35 to 42 days), maintaining a steady, uninterrupted reserve requires continuous voluntary mobilization rather than relying solely on emergency replacement during crises.
+              </p>
+
+              <div className="divide-y divide-[#DDD5C5]" style={{ borderTop: '1px solid var(--sbdn-border)', borderBottom: '1px solid var(--sbdn-border)' }}>
+                <div className="py-4 flex items-center gap-4">
+                  <span className="sbdn-tile">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2" />
+                    </svg>
+                  </span>
+                  <span className="text-base font-medium" style={{ color: 'var(--sbdn-text)' }}>
+                    Immediate availability for emergency trauma and major surgery units.
+                  </span>
+                </div>
+
+                <div className="py-4 flex items-center gap-4">
+                  <span className="sbdn-tile">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
+                    </svg>
+                  </span>
+                  <span className="text-base font-medium" style={{ color: 'var(--sbdn-text)' }}>
+                    Lower maternal mortality risk when childbirth complications arise.
+                  </span>
+                </div>
+
+                <div className="py-4 flex items-center gap-4">
+                  <span className="sbdn-tile">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" />
+                    </svg>
+                  </span>
+                  <span className="text-base font-medium" style={{ color: 'var(--sbdn-text)' }}>
+                    Platelets and plasma components for cancer and oncology patients.
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <figure className="lg:col-span-6 lg:order-1 space-y-4 sbdn-fade-up">
+              <img
+                src="https://images.unsplash.com/photo-1584515979956-d9f6e5d09982?auto=format&fit=crop&q=80&w=1000"
+                alt="Medical staff and community blood donors during a voluntary drive"
+                className="sbdn-photo h-[360px] sm:h-[460px]"
+              />
+              <figcaption className="text-base">
+                <strong className="font-semibold" style={{ color: 'var(--sbdn-text)' }}>
+                  Voluntary solidarity.
+                </strong>{' '}
+                <span style={{ color: 'var(--sbdn-muted)' }}>
+                  Community blood drives are the cornerstone of a safe national health system.
+                </span>
+              </figcaption>
+            </figure>
+          </div>
+        </section>
+
+        {/* 5. ETHIOPIAN LEGACY */}
+        <section
+          id="history"
+          className="sbdn-section-pad"
+          style={{
+            backgroundColor: 'var(--sbdn-bg-alt)',
+            borderTop: '1px solid var(--sbdn-border)',
+            borderBottom: '1px solid var(--sbdn-border)',
+          }}
+        >
+          <div className="sbdn-wrap space-y-16">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-16 items-start sbdn-fade-up">
+              <div className="lg:col-span-5 space-y-3">
+                <div className="sbdn-eyebrow">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <line x1="3" x2="21" y1="22" y2="22" />
+                    <line x1="6" x2="6" y1="18" y2="11" />
+                    <line x1="10" x2="10" y1="18" y2="11" />
+                    <line x1="14" x2="14" y1="18" y2="11" />
+                    <line x1="18" x2="18" y1="18" y2="11" />
+                    <polygon points="12 2 20 7 4 7" />
+                  </svg>
+                  <span>Ethiopian humanitarian legacy</span>
+                </div>
+                <p
+                  className="notranslate sbdn-serif font-semibold leading-none pt-1"
+                  style={{ fontSize: 'clamp(3.25rem, 6vw, 5.5rem)', color: 'var(--sbdn-primary)' }}
+                >
+                  1969
+                </p>
+                <h2 className="sbdn-h2 pt-2">Building on decades of blood banking history</h2>
+              </div>
+
+              <div className="lg:col-span-7 space-y-6 lg:pt-8">
+                <p className="sbdn-prose">
+                  Blood banking in Ethiopia traces its roots to 1969, when services were first established under the Ethiopian Red Cross Society (ERCS), and humanitarian organizations and government health bureaus have since worked side by side to widen collection and awareness.
+                </p>
+                <p className="sbdn-prose">
+                  SBDN builds on that heritage with real-time web sockets, automated inventory synchronization and direct donor-to-hospital coordination.
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-center">
+              <div className="lg:col-span-6 divide-y divide-[#DDD5C5] sbdn-fade-up" style={{ borderTop: '1px solid var(--sbdn-border)', borderBottom: '1px solid var(--sbdn-border)' }}>
+                <div className="py-6 flex items-start gap-4">
+                  <span className="sbdn-tile mt-0.5">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <line x1="3" x2="21" y1="22" y2="22" />
+                      <line x1="6" x2="6" y1="18" y2="11" />
+                      <line x1="10" x2="10" y1="18" y2="11" />
+                      <line x1="14" x2="14" y1="18" y2="11" />
+                      <line x1="18" x2="18" y1="18" y2="11" />
+                      <polygon points="12 2 20 7 4 7" />
+                    </svg>
+                  </span>
+                  <div className="space-y-1">
+                    <h3 className="sbdn-h3">Institutional growth</h3>
+                    <p className="text-base" style={{ color: 'var(--sbdn-muted)' }}>
+                      Expanding from centralized clinics to nationwide regional networks.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="py-6 flex items-start gap-4">
+                  <span className="sbdn-tile mt-0.5">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z" />
+                    </svg>
+                  </span>
+                  <div className="space-y-1">
+                    <h3 className="sbdn-h3">Digital modernization</h3>
+                    <p className="text-base" style={{ color: 'var(--sbdn-muted)' }}>
+                      Replacing manual phone trees with instant WebSocket emergency pings.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="py-6 flex items-start gap-4">
+                  <span className="sbdn-tile mt-0.5">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M10 2v7.527a2 2 0 0 1-.211.896L4.72 20.55a1 1 0 0 0 .9 1.45h12.76a1 1 0 0 0 .9-1.45l-5.069-10.127A2 2 0 0 1 14 9.527V2M8.5 2h7M7 16h10" />
+                    </svg>
+                  </span>
+                  <div className="space-y-1">
+                    <h3 className="sbdn-h3">Laboratory screening</h3>
+                    <p className="text-base" style={{ color: 'var(--sbdn-muted)' }}>
+                      Every unit goes through strict serological testing before it is used for transfusion.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="lg:col-span-6 sbdn-fade-up">
+                <img
+                  src="https://images.unsplash.com/photo-1579684385127-1ef15d508118?auto=format&fit=crop&q=80&w=1000"
+                  alt="Clean medical laboratory with technician and blood screening analyzers"
+                  className="sbdn-photo h-[360px] sm:h-[440px]"
+                />
               </div>
             </div>
           </div>
-        </div>
+        </section>
 
-        {/* Gallery Block 3: Safety, Cooldowns & Community Rewards */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
-          <div className="space-y-6">
-            <span className="bg-emerald-50 text-emerald-600 font-extrabold text-xs px-3.5 py-1.5 rounded-full uppercase tracking-wider border border-emerald-200">
-              🛡️ Donor Welfare & Safety Protocols
-            </span>
-            <h2 className="text-3xl lg:text-4xl font-black text-slate-900 tracking-tight">Protecting Donors Through Scientific Cooldowns</h2>
-            <p className="text-slate-600 leading-relaxed text-sm lg:text-base">
-              At SBDN, donor health and physiological recovery are paramount. Donating whole blood is entirely safe, and our system enforces a strict **56-day health recovery cooldown** automatically after each successful donation.
-            </p>
-            <p className="text-slate-600 leading-relaxed text-sm lg:text-base">
-              This cooldown period allows your body adequate time to replenish red blood cells and iron levels. Simultaneously, our gamified milestone program rewards your civic dedication with points, tier badges (*Active Hero*, *Gold Contributor*, *Elite Lifesaver*), and community recognition.
-            </p>
-            <ul className="space-y-3 text-sm font-bold text-slate-700">
-              <li className="flex items-center gap-3">
-                <span className="w-6 h-6 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center text-xs shrink-0">✓</span>
-                <span>Automatic health recovery tracking with personalized countdown indicators.</span>
-              </li>
-              <li className="flex items-center gap-3">
-                <span className="w-6 h-6 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center text-xs shrink-0">✓</span>
-                <span>Earn +50 reward points and climb regional impact leaderboards.</span>
-              </li>
-            </ul>
-          </div>
-          <div className="relative group overflow-hidden rounded-3xl shadow-xl border border-slate-200 bg-slate-100">
-            <img 
-              src="https://images.unsplash.com/photo-1584515979956-d9f6e5d09982?auto=format&fit=crop&q=80&w=1000" 
-              alt="Community Donors Together" 
-              className="w-full h-80 lg:h-[420px] object-cover group-hover:scale-105 transition duration-500"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-950/20 to-transparent flex items-end p-8">
-              <div>
-                <p className="text-white font-extrabold text-base">Heroes of Tomorrow</p>
-                <p className="text-slate-300 text-xs mt-1">Join thousands of Ethiopian citizens committed to health, empathy, and national resilience.</p>
+        {/* 6. DONOR WELFARE & COOLDOWN */}
+        <section id="donor-welfare" className="sbdn-section-pad" style={{ borderBottom: '1px solid var(--sbdn-border)' }}>
+          <div className="sbdn-wrap space-y-16">
+            <div className="max-w-3xl space-y-6 sbdn-fade-up">
+              <div className="sbdn-eyebrow">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" />
+                </svg>
+                <span>Donor welfare &amp; safety protocols</span>
+              </div>
+
+              <h2 className="sbdn-h2">Protecting donors with a scientific cooldown</h2>
+
+              <p className="sbdn-prose">
+                Donor health and recovery come first. Donating whole blood is safe, and SBDN enforces a strict{' '}
+                <strong className="font-semibold" style={{ color: 'var(--sbdn-text)' }}>
+                  56-day recovery cooldown
+                </strong>{' '}
+                automatically after each successful donation.
+              </p>
+
+              <div className="pt-3 space-y-3">
+                <div className="flex items-center justify-between text-sm font-semibold">
+                  <span style={{ color: 'var(--sbdn-text)' }}>Day 0 · Donation</span>
+                  <span style={{ color: 'var(--sbdn-primary)' }}>Day 56 · Eligible again</span>
+                </div>
+                <div
+                  role="progressbar"
+                  aria-valuenow={30}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-label="56-day recovery progress"
+                  className="w-full h-3.5 rounded-full overflow-hidden"
+                  style={{ backgroundColor: 'var(--sbdn-track)' }}
+                >
+                  <div
+                    className="h-full rounded-full"
+                    style={{ width: '30%', backgroundColor: 'var(--sbdn-primary)' }}
+                  />
+                </div>
+                <p className="text-base" style={{ color: 'var(--sbdn-muted)' }}>
+                  Your body replenishes red blood cells and iron during this window. SBDN tracks it for you with a personal countdown, and your standby status reopens on its own.
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-center">
+              <div className="lg:col-span-6 space-y-6 sbdn-fade-up">
+                <h3 className="sbdn-h3">Recognition that follows your commitment</h3>
+                <p className="sbdn-prose">
+                  A milestone program rewards civic dedication with points, tier badges and community recognition. Each donation earns +50 reward points and moves you up the regional impact leaderboards.
+                </p>
+
+                <div className="divide-y divide-[#DDD5C5]" style={{ borderTop: '1px solid var(--sbdn-border)', borderBottom: '1px solid var(--sbdn-border)' }}>
+                  <div className="py-4 flex items-center justify-between gap-4">
+                    <div className="flex items-center gap-4">
+                      <span className="sbdn-tile">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <circle cx="12" cy="8" r="6" />
+                          <path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11" />
+                        </svg>
+                      </span>
+                      <span className="sbdn-serif text-lg font-semibold" style={{ color: 'var(--sbdn-text)' }}>
+                        Active Hero
+                      </span>
+                    </div>
+                    <span className="text-sm font-medium" style={{ color: 'var(--sbdn-muted)' }}>
+                      +50 pts per donation
+                    </span>
+                  </div>
+
+                  <div className="py-4 flex items-center justify-between gap-4">
+                    <div className="flex items-center gap-4">
+                      <span className="sbdn-tile">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z" />
+                        </svg>
+                      </span>
+                      <span className="sbdn-serif text-lg font-semibold" style={{ color: 'var(--sbdn-text)' }}>
+                        Gold Contributor
+                      </span>
+                    </div>
+                    <span className="text-sm font-medium" style={{ color: 'var(--sbdn-muted)' }}>
+                      Emergency fulfillment
+                    </span>
+                  </div>
+
+                  <div className="py-4 flex items-center justify-between gap-4">
+                    <div className="flex items-center gap-4">
+                      <span className="sbdn-tile">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
+                        </svg>
+                      </span>
+                      <span className="sbdn-serif text-lg font-semibold" style={{ color: 'var(--sbdn-text)' }}>
+                        Elite Lifesaver
+                      </span>
+                    </div>
+                    <span className="text-sm font-medium" style={{ color: 'var(--sbdn-muted)' }}>
+                      National impact tier
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="lg:col-span-6 sbdn-fade-up">
+                <img
+                  src="https://images.unsplash.com/photo-1576091160550-2173dba999ef?auto=format&fit=crop&q=80&w=1000"
+                  alt="Nurse with a stethoscope checking donor vitals"
+                  className="sbdn-photo h-[360px] sm:h-[440px]"
+                />
               </div>
             </div>
           </div>
-        </div>
+        </section>
 
-      </section>
-
-      {/* 5. STEP-BY-STEP HOW IT WORKS */}
-      <section id="how-it-works" className="bg-white border-y border-slate-200 py-20 px-6">
-        <div className="max-w-6xl mx-auto space-y-16">
-          <div className="text-center space-y-3">
-            <h2 className="text-3xl lg:text-4xl font-black text-slate-900">How the SBDN Network Operates</h2>
-            <p className="text-sm text-slate-500 max-w-lg mx-auto">A seamless 3-step digital bridge connecting hospitals and donors in real time.</p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-            <div className="bg-slate-50 p-8 rounded-3xl border border-slate-200/80 shadow-xs space-y-4">
-              <div className="w-12 h-12 bg-red-600 text-white rounded-2xl flex items-center justify-center font-black text-lg shadow-md shadow-red-200">1</div>
-              <h3 className="font-extrabold text-xl text-slate-900">Donors Register</h3>
-              <p className="text-sm text-slate-600 leading-relaxed">
-                Sign up with your blood group, contact details, and precise location coordinates. Toggle your standby availability anytime.
+        {/* 7. OPERATIONS */}
+        <section id="how-it-works" className="sbdn-section-pad">
+          <div className="sbdn-wrap grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-start">
+            <div className="lg:col-span-5 space-y-5 sbdn-fade-up">
+              <div className="sbdn-eyebrow">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M4.8 2.3A.3.3 0 1 0 5 2H4a2 2 0 0 0-2 2v5a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6V4a2 2 0 0 0-2-2h-1a.2.2 0 1 0 .3.3" />
+                  <path d="M8 15v1a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6v-4" />
+                  <circle cx="20" cy="10" r="2" />
+                </svg>
+                <span>Operations</span>
+              </div>
+              <h2 className="sbdn-h2">How the SBDN network works</h2>
+              <p className="sbdn-prose">
+                A three-step digital bridge between hospitals and donors, running in real time.
               </p>
             </div>
-            <div className="bg-slate-50 p-8 rounded-3xl border border-slate-200/80 shadow-xs space-y-4">
-              <div className="w-12 h-12 bg-blue-600 text-white rounded-2xl flex items-center justify-center font-black text-lg shadow-md shadow-blue-200">2</div>
-              <h3 className="font-extrabold text-xl text-slate-900">Hospitals Broadcast</h3>
-              <p className="text-sm text-slate-600 leading-relaxed">
-                During critical shortages, hospitals issue verified emergency requests specifying blood group, units needed, and urgency level.
-              </p>
-            </div>
-            <div className="bg-slate-50 p-8 rounded-3xl border border-slate-200/80 shadow-xs space-y-4">
-              <div className="w-12 h-12 bg-emerald-600 text-white rounded-2xl flex items-center justify-center font-black text-lg shadow-md shadow-emerald-200">3</div>
-              <h3 className="font-extrabold text-xl text-slate-900">Heroes Respond</h3>
-              <p className="text-sm text-slate-600 leading-relaxed">
-                Nearby compatible donors receive instant notifications, commit to donate, schedule drop-offs, and save precious lives.
-              </p>
+
+            <div className="lg:col-span-7 divide-y divide-[#DDD5C5] sbdn-fade-up" style={{ borderTop: '1px solid var(--sbdn-border)', borderBottom: '1px solid var(--sbdn-border)' }}>
+              <div className="py-8 flex items-start gap-6">
+                <span className="notranslate sbdn-serif font-semibold leading-none shrink-0 w-10" style={{ fontSize: '40px', color: 'var(--sbdn-primary)' }}>
+                  1
+                </span>
+                <div className="space-y-2">
+                  <h3 className="sbdn-h3">Donors register</h3>
+                  <p className="text-base" style={{ color: 'var(--sbdn-muted)' }}>
+                    Sign up with your blood group, contact details and location coordinates. Switch your standby availability on or off whenever your situation changes.
+                  </p>
+                </div>
+              </div>
+
+              <div className="py-8 flex items-start gap-6">
+                <span className="notranslate sbdn-serif font-semibold leading-none shrink-0 w-10" style={{ fontSize: '40px', color: 'var(--sbdn-primary)' }}>
+                  2
+                </span>
+                <div className="space-y-2">
+                  <h3 className="sbdn-h3">Hospitals broadcast</h3>
+                  <p className="text-base" style={{ color: 'var(--sbdn-muted)' }}>
+                    During a critical shortage, a hospital issues a verified emergency request stating the blood group, the units needed and the urgency level.
+                  </p>
+                </div>
+              </div>
+
+              <div className="py-8 flex items-start gap-6">
+                <span className="notranslate sbdn-serif font-semibold leading-none shrink-0 w-10" style={{ fontSize: '40px', color: 'var(--sbdn-primary)' }}>
+                  3
+                </span>
+                <div className="space-y-2">
+                  <h3 className="sbdn-h3">Donors respond</h3>
+                  <p className="text-base" style={{ color: 'var(--sbdn-muted)' }}>
+                    Compatible donors nearby are notified instantly. They commit to donate, schedule a drop-off time, and help save a life.
+                  </p>
+                </div>
+              </div>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/* 6. CALL TO ACTION BANNER */}
-      <section className="max-w-6xl mx-auto px-6 py-20 w-full">
-        <div className="bg-gradient-to-r from-red-600 to-rose-700 p-8 lg:p-14 rounded-3xl text-white shadow-xl flex flex-col lg:flex-row justify-between items-center gap-8">
-          <div className="space-y-4 max-w-2xl">
-            <span className="bg-white/20 text-white text-xs font-black px-4 py-2 rounded-full uppercase tracking-wider">
-              ❤️ Your Community Needs You
+        {/* 8. CTA BAND */}
+        <section
+          className="sbdn-section-pad"
+          style={{ backgroundColor: 'var(--sbdn-primary)', color: 'var(--sbdn-bg)' }}
+        >
+          <div className="sbdn-wrap flex flex-col lg:flex-row lg:items-center justify-between gap-10 sbdn-fade-up">
+            <div className="space-y-4 max-w-2xl">
+              <h2
+                className="sbdn-serif font-semibold leading-tight"
+                style={{ fontSize: 'clamp(1.85rem, 3.2vw, 3rem)', color: 'var(--sbdn-bg)' }}
+              >
+                Your community needs you. Register today.
+              </h2>
+              <p className="text-lg leading-relaxed" style={{ color: 'rgba(245, 238, 226, 0.88)' }}>
+                Join Ethiopia&apos;s national digital health network. Whether you want to donate blood or your hospital needs dependable inventory coordination, SBDN is here for you.
+              </p>
+            </div>
+
+            <div className="flex flex-col gap-3 shrink-0 sm:min-w-[240px]">
+              <Link
+                to="/register"
+                className="sbdn-focus inline-flex items-center justify-center gap-2 h-14 px-7 rounded-[12px] font-semibold text-base transition-colors"
+                style={{ backgroundColor: 'var(--sbdn-bg)', color: 'var(--sbdn-primary)' }}
+              >
+                <span>Register as donor</span>
+                <span aria-hidden="true">→</span>
+              </Link>
+              <Link
+                to="/login"
+                className="sbdn-focus inline-flex items-center justify-center gap-2 h-14 px-7 rounded-[12px] font-semibold text-base transition-colors"
+                style={{
+                  backgroundColor: 'transparent',
+                  color: 'var(--sbdn-bg)',
+                  border: '1px solid rgba(245, 238, 226, 0.45)',
+                }}
+              >
+                <span>Staff sign in</span>
+                <span aria-hidden="true">→</span>
+              </Link>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      {/* 9. FOOTER STRIP */}
+      <footer
+        style={{
+          backgroundColor: 'var(--sbdn-primary)',
+          color: 'var(--sbdn-bg)',
+          borderTop: '1px solid rgba(245, 238, 226, 0.22)',
+        }}
+      >
+        <div className="sbdn-wrap py-8 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <span
+              className="w-9 h-9 rounded-xl inline-flex items-center justify-center shrink-0"
+              style={{ backgroundColor: 'var(--sbdn-bg)', color: 'var(--sbdn-primary)' }}
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" />
+              </svg>
             </span>
-            <h2 className="text-3xl lg:text-5xl font-black tracking-tight leading-tight">Ready to Make an Impact? Register Today.</h2>
-            <p className="text-red-100 text-sm lg:text-base leading-relaxed">
-              Join Ethiopia's premier digital health network. Whether you are an individual wanting to donate blood or a hospital seeking reliable inventory management, SBDN is here for you.
-            </p>
+            <span className="text-sm font-medium" style={{ color: 'var(--sbdn-bg)' }}>
+              Smart Blood Donation Network (SBDN) Enterprise Infrastructure
+            </span>
           </div>
-          <div className="shrink-0 flex flex-col sm:flex-row gap-3">
-            <Link to="/register" className="bg-white text-red-600 hover:bg-slate-100 px-8 py-4 rounded-2xl font-black text-sm lg:text-base shadow-lg transition text-center">
-              Register as Donor 🚀
-            </Link>
-            <Link to="/login" className="bg-red-800 text-white hover:bg-red-900 px-8 py-4 rounded-2xl font-black text-sm lg:text-base shadow-lg transition text-center border border-red-700">
-              Staff Sign In 🏥
-            </Link>
-          </div>
-        </div>
-      </section>
 
-      {/* 7. FOOTER */}
-      <footer className="border-t border-slate-200 bg-white py-12 px-6 text-center text-xs text-slate-400 space-y-2">
-        <p className="font-extrabold text-slate-700 text-sm">Smart Blood Donation Network (SBDN) Enterprise Infrastructure</p>
-        <p>© 2026 SBDN Ethiopia. All rights reserved. Secure Health Communications Enabled.</p>
+          <p className="text-sm" style={{ color: 'rgba(245, 238, 226, 0.78)' }}>
+            © 2026 SBDN Ethiopia. All rights reserved. Secure health communications enabled.
+          </p>
+        </div>
       </footer>
-
     </div>
   );
 }

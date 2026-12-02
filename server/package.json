@@ -5,11 +5,12 @@
   "description": "Smart Blood Donation Network Backend",
   "main": "api/index.js",
   "scripts": {
-  "start": "node server.js",
+    "start": "node server.js",
     "dev": "npx kill-port 5000 && nodemon server.js",
     "local": "node server.js"
   },
   "dependencies": {
+    "bcrypt": "^6.0.0",
     "bcryptjs": "^2.4.3",
     "cloudinary": "^2.x.x",
     "cors": "^2.8.6",
@@ -20,7 +21,7 @@
     "nodemailer": "^9.0.4",
     "pg": "^8.22.0",
     "socket.io": "^4.8.3",
-    "twilio": "^6.0.2"
+    "twilio": "^6.3.0"
   },
   "devDependencies": {
     "nodemon": "^3.x.x"
