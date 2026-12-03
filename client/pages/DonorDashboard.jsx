@@ -8,108 +8,6 @@ import MapView from '../components/MapView';
 import { socket } from '../services/socket';
 import { generateCertificate } from '../utils/generateCertificate';
 import EligibilityChatbot from '../components/EligibilityChatbot';
-import { useLanguage } from '../hooks/useLanguage';
-import enLocale from '../locales/en';
-import amLocale from '../locales/am';
-import omLocale from '../locales/om';
-const LOCAL_DICTS = {
-  en: enLocale || {},
-  am: amLocale || {},
-  om: omLocale || {},
-};
-
-const EXTRA_TRANSLATIONS = {
-  am: {
-    liveFeed: 'ቀጥታ የድንገተኛ ጊዜ መግቢያ',
-    commitmentLog: 'የቁርጠኝነት ሎግ',
-    appointments: 'ቀጠሮዎች',
-    leaderboard: 'የመሪ ሰሌዳ',
-    healthProfile: 'የጤና መገለጫ እና AI ረዳት',
-    standbyStatus: 'የመጠባበቂያ ሁኔታ',
-    standbyDesc: 'የድንገተኛ ጊዜ ጥሪ ማሳወቂያዎችን ለመቀበል ዝግጁ መሆንዎን ይቀያይሩ።',
-    statusAvailable: 'ሁኔታ፡ ዝግጁ ነኝ',
-    statusResting: 'ሁኔታ፡ በእረፍት ላይ',
-    rewardsProgram: 'የሽልማት ፕሮግራም',
-    currentStanding: 'የአሁኑ አቋም',
-    rewardsDesc: 'ሆስፒታሉ ልገሳዎን ሲያጠናቅቅ እና ሰርተፍኬት ሲሰጥ +50 የሽልማት ነጥቦችን እና የጀግና ባጅ ያገኛሉ።',
-    rewardPoints: 'የሽልማት ነጥቦች',
-    totalDonations: 'ጠቅላላ ልገሳዎች',
-    activeBroadcasts: 'ንቁ የድንገተኛ ጊዜ ጥሪዎች',
-    broadcastSyncDesc: 'ከኔትወርኩ ዳታቤዝ ጋር በቀጥታ የሚመሳሰሉ ቀጥታ ማሳወቂያዎች።',
-    loadingBroadcasts: 'ቀጥታ የድንገተኛ ጊዜ ጥሪዎች በመጫን ላይ ናቸው...',
-    noActiveRequests: 'በአሁኑ ጊዜ ንቁ የድንገተኛ ጊዜ ጥያቄ የለም።',
-    activeSubDesc: 'ዝግጁነትዎ በርቷል። ሆስፒታል ሲጠይቅ ወዲያውኑ ማሳወቂያ ይደርስዎታል።',
-    bloodGroupRequired: 'የሚፈለገው የደም ዓይነት',
-    unitsNeeded: 'የሚያስፈልጉ ዩኒቶች',
-    locationWard: 'ቦታ / ክፍል',
-    iCanDonate: 'መለገስ እችላለሁ',
-    switchAvailable: 'ሁኔታን ወደ ዝግጁ ይቀይሩ',
-    cooldownActive: 'የጤና ማገገሚያ እረፍት ጊዜ ንቁ ነው',
-    cooldownDesc: 'ከቅርብ ጊዜ ልገሳዎ በኋላ በማገገም ላይ ነዎት። እንደገና ለመለገስ ብቁ የሚሆኑት በ',
-    cooldownActiveBtn: 'የእረፍት ጊዜ ንቁ ነው',
-    commitmentLogTitle: 'የድንገተኛ ጊዜ ቁርጠኝነት ሎግዎ',
-    commitmentLogDesc: 'ምላሽ የሰጡባቸው የሆስፒታል የድንገተኛ ጊዜ ጥሪዎች ታሪክ።',
-    noCommitmentsYet: 'እስካሁን ለምንም ጥሪ ምላሽ አልሰጡም።',
-    scheduledAppointments: 'የተያዙ የደም ልገሳ ቀጠሮዎችዎ',
-    appointmentsDesc: 'ቀጠሮዎችን ይገምግሙ እና በሆስፒታሉ ሲጠናቀቁ ሰርተፍኬት ያውርዱ።',
-    noAppointmentsYet: 'እስካሁን የተያዘ የደም ልገሳ ቀጠሮ የለም።',
-    downloadCertificate: 'ሰርተፍኬት አውርድ',
-    waitForCompletion: 'መጠናቀቁን ይጠብቁ',
-    leaderboardTitle: 'የለጋሾች ተጽዕኖ መሪ ሰሌዳ',
-    loadingRankings: 'የለጋሾች ደረጃ በመጫን ላይ ነው...',
-    healthProfileTitle: 'የለጋሽ የጤና መገለጫ እና ብቁነት',
-    fullName: 'ሙሉ ስም',
-    emailAddress: 'የኢሜይል አድራሻ',
-    registeredBloodGroup: 'የተመዘገበ የደም ዓይነት',
-    currentStandbyStatus: 'የአሁኑ የመጠባበቂያ ሁኔታ',
-    nextEligibleDate: 'ቀጣይ ብቁ የሚሆኑበት ቀን',
-  },
-  om: {
-    liveFeed: 'Soora Yeroo Tasaa Kallattiin',
-    commitmentLog: 'Galmee Waadaa',
-    appointments: 'Beellamawwan',
-    leaderboard: 'Gabatee Dursitootaa',
-    healthProfile: 'Piroofaayilii Fayyaa fi Gargaaraa AI',
-    standbyStatus: 'Haala Qophii Eeggannoo',
-    standbyDesc: 'Beeksisa waamicha yeroo tasaa fudhachuuf qophii ta’uu keessan jijjiiraa.',
-    statusAvailable: 'Haala: Qophii dha',
-    statusResting: 'Haala: Boqonnaa irra',
-    rewardsProgram: 'Sagantaa Badhaasaa',
-    currentStanding: 'Sadarkaa Ammaa',
-    rewardsDesc: 'Hospitaalli arjooma keessan erga xumuree fi waraqaa ragaa kennee booda qabxii badhaasaa +50 fi badhaajaa gootaa argattu.',
-    rewardPoints: 'Qabxii Badhaasaa',
-    totalDonations: 'Waliigala Arjoomawwan',
-    activeBroadcasts: 'Waamicha Yeroo Tasaa Hojiirra Jiran',
-    broadcastSyncDesc: 'Beeksisa kallattiin kuusaa deetaa neetworkii wajjin wal-simatan.',
-    loadingBroadcasts: 'Waamicha yeroo tasaa kallattiin fe’amaa jira...',
-    noActiveRequests: 'Yeroo ammaa gaaffiin yeroo tasaa hojiirra jiru hin jiru.',
-    activeSubDesc: 'Qophiin keessan hojiirra jira. Hospitaalli yeroo gaafatu battalumatti beeksifamtu.',
-    bloodGroupRequired: 'Gosa Dhiigaa Barbaadamu',
-    unitsNeeded: 'Yuunitii Barbaadamu',
-    locationWard: 'Bakka / Kutaa',
-    iCanDonate: 'Arjoomuu Nan Danda’a',
-    switchAvailable: 'Haala gara Qophiitti Jijjiiri',
-    cooldownActive: 'Yeroon Boqonnaa Fayyaa Hojiirra Jira',
-    cooldownDesc: 'Arjooma dhihoo keessanii booda fayyaa deebi’aa jirtu. Irra deebitanii arjoomuuf kan dandeessan guyyaa',
-    cooldownActiveBtn: 'Yeroon Boqonnaa Hojiirra Jira',
-    commitmentLogTitle: 'Galmee Waadaa Yeroo Tasaa Keessanii',
-    commitmentLogDesc: 'Seenaa waamicha yeroo tasaa hospitaalaa kan deebii kennitaniif.',
-    noCommitmentsYet: 'Hanga ammaatti waamicha tokkollee hin deebisne.',
-    scheduledAppointments: 'Beellama Arjooma Dhiigaa Qabaman',
-    appointmentsDesc: 'Beellamawwan ilaalaa fi yeroo hospitaali xumuru waraqaa ragaa buufadhaa.',
-    noAppointmentsYet: 'Hanga ammaatti beellamni arjooma dhiigaa qabame hin jiru.',
-    downloadCertificate: 'Waraqaa Ragaa Buufadhu',
-    waitForCompletion: 'Xumuramuu Eegaa',
-    leaderboardTitle: 'Gabatee Dursitoota Arjoomtootaa',
-    loadingRankings: 'Sadarkaan arjoomtootaa fe’amaa jira...',
-    healthProfileTitle: 'Piroofaayilii Fayyaa fi Ulaagaa Arjoomtootaa',
-    fullName: 'Maqaa Guutuu',
-    emailAddress: 'Teessoo Iimeelii',
-    registeredBloodGroup: 'Gosa Dhiigaa Galmaa’e',
-    currentStandbyStatus: 'Haala Qophii Ammaa',
-    nextEligibleDate: 'Guyyaa Itti Aanee Arjoomuu Dandeessan',
-  },
-};
 
 const geocodeCache = new Map();
 
@@ -189,27 +87,6 @@ function isRequestClosedOrCompleted(req) {
 }
 
 export default function DonorDashboard() {
-  const langCtx = useLanguage() || {};
-  const activeLang =
-    langCtx.locale ||
-    localStorage.getItem('sbdn_lang') ||
-    localStorage.getItem('app_lang') ||
-    'en';
-
-  const tr = useCallback(
-    (key, fallbackText) => {
-      if (LOCAL_DICTS[activeLang]?.[key]) return LOCAL_DICTS[activeLang][key];
-      if (EXTRA_TRANSLATIONS[activeLang]?.[key]) return EXTRA_TRANSLATIONS[activeLang][key];
-      if (typeof langCtx.t === 'function') {
-        const ctxVal = langCtx.t(key);
-        if (ctxVal && ctxVal !== key) return ctxVal;
-      }
-      if (LOCAL_DICTS.en?.[key]) return LOCAL_DICTS.en[key];
-      return fallbackText;
-    },
-    [activeLang, langCtx]
-  );
-
   const [user, setUser] = useState(null);
   const [requests, setRequests] = useState([]);
   const [myResponses, setMyResponses] = useState([]);
@@ -226,22 +103,6 @@ export default function DonorDashboard() {
     badge: 'Newcomer',
   });
   const navigate = useNavigate();
-
-  // Trigger Google Translate once when switching tabs or language (no loop)
-  useEffect(() => {
-    const lang = localStorage.getItem('sbdn_lang') || localStorage.getItem('app_lang') || activeLang;
-    if (!lang || lang === 'en') return;
-
-    const timer = setTimeout(() => {
-      const googleSelect = document.querySelector('.goog-te-combo');
-      if (googleSelect && googleSelect.value !== lang) {
-        googleSelect.value = lang;
-        googleSelect.dispatchEvent(new Event('change'));
-      }
-    }, 300);
-
-    return () => clearTimeout(timer);
-  }, [activeTab, activeLang]);
 
   useEffect(() => {
     const storedUser = JSON.parse(localStorage.getItem('user'));
@@ -481,11 +342,11 @@ export default function DonorDashboard() {
   };
 
   const navItems = [
-    { id: 'live', label: `${tr('liveFeed', 'Live Emergency Feed')} (${requests.length})`, icon: '🚨' },
-    { id: 'history', label: `${tr('commitmentLog', 'Commitment Log')} (${myResponses.length})`, icon: '📜' },
-    { id: 'appointments', label: `${tr('appointments', 'Appointments')} (${appointments.length})`, icon: '📅' },
-    { id: 'leaderboard', label: tr('leaderboard', 'Impact Leaderboard'), icon: '🏆' },
-    { id: 'profile', label: tr('healthProfile', 'Health Profile & AI Assistant'), icon: '👤' },
+    { id: 'live', label: `Live Emergency Feed (${requests.length})`, icon: '🚨' },
+    { id: 'history', label: `Commitment Log (${myResponses.length})`, icon: '📜' },
+    { id: 'appointments', label: `Appointments (${appointments.length})`, icon: '📅' },
+    { id: 'leaderboard', label: 'Impact Leaderboard', icon: '🏆' },
+    { id: 'profile', label: 'Health Profile & AI Assistant', icon: '👤' },
   ];
 
   const isOnCooldown = user?.next_eligible_date && new Date() < new Date(user.next_eligible_date);
@@ -515,8 +376,6 @@ export default function DonorDashboard() {
           border-radius: 14px;
           min-width: 0;
         }
-        .goog-te-banner-frame.skiptranslate, body > .skiptranslate { display: none !important; }
-        body { top: 0px !important; }
       `}</style>
 
       <div className="sbdn-dash space-y-6">
@@ -528,13 +387,10 @@ export default function DonorDashboard() {
             <span className="text-xl shrink-0" aria-hidden="true">⏳</span>
             <div className="min-w-0">
               <h4 className="font-semibold text-sm" style={{ color: '#1F5C4D' }}>
-                {tr('cooldownActive', 'Health Recovery Cooldown Active')}
+                Health Recovery Cooldown Active
               </h4>
               <p className="text-xs break-words" style={{ color: '#55605B' }}>
-                {tr(
-                  'cooldownDesc',
-                  'You are recovering from your recent donation. Your account is resting and will become eligible to donate again on'
-                )}{' '}
+                You are recovering from your recent donation. Your account is resting and will become eligible to donate again on{' '}
                 <strong className="notranslate" style={{ color: '#1E2421' }}>
                   {new Date(user.next_eligible_date).toLocaleDateString()}
                 </strong>
@@ -547,10 +403,10 @@ export default function DonorDashboard() {
         <div className="sbdn-card p-4 px-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
           <div className="min-w-0">
             <h3 className="font-semibold text-base" style={{ color: '#1E2421' }}>
-              {tr('standbyStatus', 'Standby Availability Status')}
+              Standby Availability Status
             </h3>
             <p className="text-xs" style={{ color: '#55605B' }}>
-              {tr('standbyDesc', 'Toggle whether you are currently ready to receive emergency broadcast alerts.')}
+              Toggle whether you are currently ready to receive emergency broadcast alerts.
             </p>
           </div>
           <button
@@ -563,9 +419,7 @@ export default function DonorDashboard() {
                 : { backgroundColor: '#F5EEE2', color: '#1E2421', border: '1px solid #DDD5C5' }
             }
           >
-            {isAvailable
-              ? tr('statusAvailable', 'Status: Available')
-              : tr('statusResting', 'Status: Resting')}
+            {isAvailable ? 'Status: Available' : 'Status: Resting'}
           </button>
         </div>
 
@@ -584,16 +438,13 @@ export default function DonorDashboard() {
                   className="inline-block text-xs font-semibold px-3 py-1 rounded-full uppercase tracking-wider"
                   style={{ backgroundColor: 'rgba(245, 238, 226, 0.16)', color: '#F5EEE2' }}
                 >
-                  {tr('rewardsProgram', 'Donor Rewards & Milestone Program')}
+                  Donor Rewards &amp; Milestone Program
                 </span>
                 <h2 className="sbdn-serif text-xl sm:text-2xl font-semibold break-words">
-                  {tr('currentStanding', 'Current Standing')}: {rewardData.badge}
+                  Current Standing: {rewardData.badge}
                 </h2>
                 <p className="text-xs sm:text-sm max-w-lg leading-relaxed" style={{ color: 'rgba(245, 238, 226, 0.88)' }}>
-                  {tr(
-                    'rewardsDesc',
-                    'You earn +50 reward points and unlock lifesaver badges once the hospital completes your donation and issues your certificate.'
-                  )}
+                  You earn +50 reward points and unlock lifesaver badges once the hospital completes your donation and issues your certificate.
                 </p>
               </div>
 
@@ -603,13 +454,13 @@ export default function DonorDashboard() {
               >
                 <div>
                   <p className="text-xs font-semibold uppercase" style={{ color: 'rgba(245, 238, 226, 0.78)' }}>
-                    {tr('rewardPoints', 'Reward Points')}
+                    Reward Points
                   </p>
                   <p className="notranslate sbdn-serif text-2xl sm:text-3xl font-semibold mt-1">{rewardData.points}</p>
                 </div>
                 <div className="pl-6" style={{ borderLeft: '1px solid rgba(245, 238, 226, 0.25)' }}>
                   <p className="text-xs font-semibold uppercase" style={{ color: 'rgba(245, 238, 226, 0.78)' }}>
-                    {tr('totalDonations', 'Total Donations')}
+                    Total Donations
                   </p>
                   <p className="notranslate sbdn-serif text-2xl sm:text-3xl font-semibold mt-1">{rewardData.donations}</p>
                 </div>
@@ -620,10 +471,10 @@ export default function DonorDashboard() {
               <div className="flex justify-between items-center gap-3 mb-6">
                 <div className="min-w-0">
                   <h2 className="sbdn-serif text-lg sm:text-xl font-semibold" style={{ color: '#1E2421' }}>
-                    {tr('activeBroadcasts', 'Active Hospital Emergency Broadcasts')}
+                    Active Hospital Emergency Broadcasts
                   </h2>
                   <p className="text-xs" style={{ color: '#55605B' }}>
-                    {tr('broadcastSyncDesc', 'Real-time alerts syncing directly with the network database.')}
+                    Real-time alerts syncing directly with the network database.
                   </p>
                 </div>
                 <span
@@ -634,15 +485,15 @@ export default function DonorDashboard() {
 
               {loading ? (
                 <div className="py-12 text-center text-sm" style={{ color: '#55605B' }}>
-                  {tr('loadingBroadcasts', 'Loading live emergency broadcasts...')}
+                  Loading live emergency broadcasts...
                 </div>
               ) : requests.length === 0 ? (
                 <div className="sbdn-subcard border-dashed p-8 sm:p-10 text-center">
                   <p className="font-semibold text-base sm:text-lg" style={{ color: '#1E2421' }}>
-                    {tr('noActiveRequests', 'No active emergency requests right now.')}
+                    No active emergency requests right now.
                   </p>
                   <p className="text-xs mt-1" style={{ color: '#55605B' }}>
-                    {tr('activeSubDesc', 'Your availability is active. You will be instantly notified when a hospital broadcasts.')}
+                    Your availability is active. You will be instantly notified when a hospital broadcasts.
                   </p>
                 </div>
               ) : (
@@ -667,16 +518,16 @@ export default function DonorDashboard() {
                             </h3>
                           </div>
                           <p className="text-sm break-words" style={{ color: '#1E2421' }}>
-                            {tr('bloodGroupRequired', 'Blood Group Required')}:{' '}
+                            Blood Group Required:{' '}
                             <span className="notranslate font-semibold" style={{ color: '#1F5C4D' }}>
                               {req.blood_group}
                             </span>
                             <span className="mx-2">•</span>
-                            {tr('unitsNeeded', 'Units Needed')}:{' '}
+                            Units Needed:{' '}
                             <span className="notranslate font-semibold">{req.units_needed} Unit(s)</span>
                           </p>
                           <p className="text-xs break-words" style={{ color: '#55605B' }}>
-                            {tr('locationWard', 'Location / Ward')}:{' '}
+                            Location / Ward:{' '}
                             <strong style={{ color: '#1E2421' }}>{req.location || 'Emergency Ward'}</strong>
                           </p>
                           {distanceKm && (
@@ -698,10 +549,10 @@ export default function DonorDashboard() {
                           }
                         >
                           {isOnCooldown
-                            ? tr('cooldownActiveBtn', 'Cooldown Active')
+                            ? 'Cooldown Active'
                             : isAvailable
-                            ? tr('iCanDonate', 'I Can Donate')
-                            : tr('switchAvailable', 'Switch Status to Available')}
+                            ? 'I Can Donate'
+                            : 'Switch Status to Available'}
                         </button>
                       </div>
                     );
@@ -715,15 +566,15 @@ export default function DonorDashboard() {
         {activeTab === 'history' && (
           <div className="sbdn-card p-5 sm:p-8 space-y-4">
             <h2 className="sbdn-serif text-lg sm:text-xl font-semibold" style={{ color: '#1E2421' }}>
-              {tr('commitmentLogTitle', 'Your Emergency Commitment Log')}
+              Your Emergency Commitment Log
             </h2>
             <p className="text-xs" style={{ color: '#55605B' }}>
-              {tr('commitmentLogDesc', 'History of hospital emergencies you have responded to.')}
+              History of hospital emergencies you have responded to.
             </p>
 
             {myResponses.length === 0 ? (
               <div className="sbdn-subcard border-dashed p-8 text-center text-sm" style={{ color: '#55605B' }}>
-                {tr('noCommitmentsYet', "You haven't responded to any broadcasts yet.")}
+                You haven&apos;t responded to any broadcasts yet.
               </div>
             ) : (
               <div className="space-y-3">
@@ -761,16 +612,16 @@ export default function DonorDashboard() {
           <div className="sbdn-card p-5 sm:p-8 space-y-4">
             <div>
               <h2 className="sbdn-serif text-lg sm:text-xl font-semibold" style={{ color: '#1E2421' }}>
-                {tr('scheduledAppointments', 'Your Scheduled Donation Appointments')}
+                Your Scheduled Donation Appointments
               </h2>
               <p className="text-xs" style={{ color: '#55605B' }}>
-                {tr('appointmentsDesc', 'Review appointments and download certificates once completed by the hospital.')}
+                Review appointments and download certificates once completed by the hospital.
               </p>
             </div>
 
             {appointments.length === 0 ? (
               <div className="sbdn-subcard border-dashed p-8 text-center text-sm" style={{ color: '#55605B' }}>
-                {tr('noAppointmentsYet', 'No active donation appointments scheduled yet.')}
+                No active donation appointments scheduled yet.
               </div>
             ) : (
               <div className="space-y-4">
@@ -851,14 +702,14 @@ export default function DonorDashboard() {
                               className="w-full sm:w-auto px-4 py-2.5 rounded-[12px] text-xs font-semibold transition cursor-pointer"
                               style={{ backgroundColor: '#1F5C4D', color: '#F5EEE2' }}
                             >
-                              {tr('downloadCertificate', 'Download Certificate')}
+                              Download Certificate
                             </button>
                           ) : (
                             <div
                               className="w-full sm:w-auto px-4 py-2.5 rounded-[12px] text-xs font-semibold text-center"
                               style={{ backgroundColor: '#EDE5D5', color: '#55605B', border: '1px solid #DDD5C5' }}
                             >
-                              {tr('waitForCompletion', 'Wait for completion')}
+                              Wait for completion
                             </div>
                           )}
 
@@ -955,11 +806,11 @@ export default function DonorDashboard() {
         {activeTab === 'leaderboard' && (
           <div className="sbdn-card p-5 sm:p-8 space-y-6">
             <h2 className="sbdn-serif text-lg sm:text-xl font-semibold" style={{ color: '#1E2421' }}>
-              {tr('leaderboardTitle', 'Donor Impact Leaderboard')}
+              Donor Impact Leaderboard
             </h2>
             {leaderboard.length === 0 ? (
               <div className="py-12 text-center text-sm" style={{ color: '#55605B' }}>
-                {tr('loadingRankings', 'Loading donor rankings...')}
+                Loading donor rankings...
               </div>
             ) : (
               <div className="space-y-3">
@@ -1020,12 +871,12 @@ export default function DonorDashboard() {
           <div className="space-y-6 min-w-0">
             <div className="sbdn-card p-5 sm:p-8 space-y-6">
               <h2 className="sbdn-serif text-lg sm:text-xl font-semibold" style={{ color: '#1E2421' }}>
-                {tr('healthProfileTitle', 'Donor Health Profile & Eligibility')}
+                Donor Health Profile &amp; Eligibility
               </h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="sbdn-subcard p-4">
                   <p className="text-xs font-semibold uppercase" style={{ color: '#55605B' }}>
-                    {tr('fullName', 'Full Name')}
+                    Full Name
                   </p>
                   <p className="text-base font-semibold mt-1 truncate" style={{ color: '#1E2421' }}>
                     {user.name}
@@ -1033,7 +884,7 @@ export default function DonorDashboard() {
                 </div>
                 <div className="sbdn-subcard p-4">
                   <p className="text-xs font-semibold uppercase" style={{ color: '#55605B' }}>
-                    {tr('emailAddress', 'Email Address')}
+                    Email Address
                   </p>
                   <p className="text-base font-semibold mt-1 truncate" style={{ color: '#1E2421' }}>
                     {user.email}
@@ -1041,7 +892,7 @@ export default function DonorDashboard() {
                 </div>
                 <div className="sbdn-subcard p-4">
                   <p className="text-xs font-semibold uppercase" style={{ color: '#55605B' }}>
-                    {tr('registeredBloodGroup', 'Registered Blood Group')}
+                    Registered Blood Group
                   </p>
                   <p className="notranslate text-base font-semibold mt-1" style={{ color: '#1F5C4D' }}>
                     {user.blood_group || 'Not Specified'}
@@ -1049,7 +900,7 @@ export default function DonorDashboard() {
                 </div>
                 <div className="sbdn-subcard p-4">
                   <p className="text-xs font-semibold uppercase" style={{ color: '#55605B' }}>
-                    {tr('currentStandbyStatus', 'Current Standby Status')}
+                    Current Standby Status
                   </p>
                   <p className="text-base font-semibold mt-1" style={{ color: '#1F5C4D' }}>
                     {isAvailable ? 'Active & Available' : 'Resting / Unavailable'}
@@ -1058,7 +909,7 @@ export default function DonorDashboard() {
                 {user.next_eligible_date && (
                   <div className="sm:col-span-2 sbdn-subcard p-4" style={{ borderColor: '#1F5C4D' }}>
                     <p className="text-xs font-semibold uppercase" style={{ color: '#1F5C4D' }}>
-                      {tr('nextEligibleDate', 'Next Eligible Donation Date')}
+                      Next Eligible Donation Date
                     </p>
                     <p className="notranslate text-base font-semibold mt-1" style={{ color: '#1E2421' }}>
                       {new Date(user.next_eligible_date).toLocaleDateString([], { dateStyle: 'full' })}

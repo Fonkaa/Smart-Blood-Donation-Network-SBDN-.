@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { io } from 'socket.io-client';
 import toast from 'react-hot-toast';
 import NotificationBell from './NotificationBell';
+import useGoogleTranslateSync, { applyGoogleLang } from '../hooks/useGoogleTranslateSync';
 
 
 export default function DashboardLayout({ role, user, children, activeTab, setActiveTab, navItems }) {
@@ -45,47 +46,8 @@ export default function DashboardLayout({ role, user, children, activeTab, setAc
     };
   }, [user]);
 
-  // Google Translate persistence engine across tabs, clicks, and dynamic content updates
-  useEffect(() => {
-    const savedLang = localStorage.getItem('app_lang');
-    if (!savedLang || savedLang === 'en') return;
-
-    const forceGoogleTranslate = () => {
-      document.cookie = `googtrans=/en/${savedLang}; path=/; domain=` + document.domain;
-      const googleSelect = document.querySelector('.goog-te-combo');
-      if (googleSelect && googleSelect.value !== savedLang) {
-        googleSelect.value = savedLang;
-        googleSelect.dispatchEvent(new Event('change'));
-      }
-    };
-
-    forceGoogleTranslate();
-    const t1 = setTimeout(forceGoogleTranslate, 200);
-    const t2 = setTimeout(forceGoogleTranslate, 800);
-
-    const handleTouchOrClick = () => {
-      setTimeout(forceGoogleTranslate, 50);
-    };
-
-    const observer = new MutationObserver(() => {
-      forceGoogleTranslate();
-    });
-
-    if (document.body) {
-      observer.observe(document.body, { childList: true, subtree: true });
-    }
-
-    window.addEventListener('touchend', handleTouchOrClick, { passive: true });
-    window.addEventListener('click', handleTouchOrClick, { passive: true });
-
-    return () => {
-      clearTimeout(t1);
-      clearTimeout(t2);
-      observer.disconnect();
-      window.removeEventListener('touchend', handleTouchOrClick);
-      window.removeEventListener('click', handleTouchOrClick);
-    };
-  }, [activeTab, currentLang]);
+  // Re-apply the saved language when the tab or language changes
+  useGoogleTranslateSync([activeTab, currentLang]);
 
   const handleLogout = () => {
     localStorage.clear();
@@ -105,23 +67,14 @@ export default function DashboardLayout({ role, user, children, activeTab, setAc
     }
 
     document.cookie = `googtrans=/en/${selectedLang}; path=/; domain=` + document.domain;
-    const applyGoogleTranslate = () => {
-      const googleSelect = document.querySelector('.goog-te-combo');
-      if (googleSelect) {
-        googleSelect.value = selectedLang;
-        googleSelect.dispatchEvent(new Event('change'));
-        return true;
-      }
-      return false;
-    };
 
-    if (!applyGoogleTranslate()) {
-      const interval = setInterval(() => {
-        if (applyGoogleTranslate()) {
-          clearInterval(interval);
-        }
-      }, 30);
-    }
+    // Retry until the Google widget is ready (max ~4 seconds), then stop
+    let tries = 0;
+    const id = setInterval(() => {
+      if (applyGoogleLang(selectedLang) || ++tries > 40) {
+        clearInterval(id);
+      }
+    }, 100);
   };
 
   return (

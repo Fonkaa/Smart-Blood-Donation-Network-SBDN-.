@@ -94,38 +94,6 @@ export default function HospitalDashboard() {
   const [activeTab, setActiveTab] = useState('inventory');
   const navigate = useNavigate();
 
-  // Continuous translation sync across tabs and dynamic data updates
-  useEffect(() => {
-    const savedLang = localStorage.getItem('app_lang');
-    if (!savedLang || savedLang === 'en') return;
-
-    const forceTranslate = () => {
-      const googleSelect = document.querySelector('.goog-te-combo');
-      if (googleSelect && googleSelect.value !== savedLang) {
-        googleSelect.value = savedLang;
-        googleSelect.dispatchEvent(new Event('change'));
-      }
-    };
-
-    forceTranslate();
-    const t1 = setTimeout(forceTranslate, 200);
-    const t2 = setTimeout(forceTranslate, 600);
-
-    const observer = new MutationObserver(() => {
-      forceTranslate();
-    });
-
-    if (document.body) {
-      observer.observe(document.body, { childList: true, subtree: true });
-    }
-
-    return () => {
-      clearTimeout(t1);
-      clearTimeout(t2);
-      observer.disconnect();
-    };
-  }, [activeTab, myRequests, inventory, networkInventory, transfers]);
-
   useEffect(() => {
     const storedUser = JSON.parse(localStorage.getItem('user'));
     if (!storedUser || storedUser.role !== 'hospital') {
@@ -654,8 +622,6 @@ export default function HospitalDashboard() {
           color: #1E2421;
           font-size: 14px;
         }
-        .goog-te-banner-frame.skiptranslate, body > .skiptranslate { display: none !important; }
-        body { top: 0px !important; }
       `}</style>
 
       <div className="sbdn-dash">
@@ -814,7 +780,7 @@ export default function HospitalDashboard() {
                 Broadcast Emergency Blood Request
               </h2>
               <p className="text-xs" style={{ color: '#55605B' }}>
-                Targets donors with the selected blood group within {PROXIMITY_RADIUS_METERS} meters of the specified location and sends an alert notification.
+                Targets donors with the selected blood group within <span className="notranslate">{PROXIMITY_RADIUS_METERS}</span> meters of the specified location and sends an alert notification.
               </p>
             </div>
 
@@ -870,7 +836,7 @@ export default function HospitalDashboard() {
 
               <div className="min-w-0">
                 <label className="block text-xs font-semibold uppercase tracking-wider mb-1.5" style={{ color: '#55605B' }}>
-                  Location (100m Radius Target)
+                  Location (<span className="notranslate">100m</span> Radius Target)
                 </label>
                 <input
                   name="location"
@@ -889,7 +855,7 @@ export default function HospitalDashboard() {
                   className="w-full h-12 px-6 rounded-[12px] font-semibold text-sm transition cursor-pointer"
                   style={{ backgroundColor: '#1F5C4D', color: '#F5EEE2' }}
                 >
-                  Broadcast 100m Alert to Nearby Donors Now →
+                  Broadcast <span className="notranslate">100m</span> Alert to Nearby Donors Now →
                 </button>
               </div>
             </form>
@@ -904,7 +870,7 @@ export default function HospitalDashboard() {
                   Active Broadcasts &amp; Donor Responses
                 </h2>
                 <p className="text-xs" style={{ color: '#55605B' }}>
-                  Once a donation is completed, +50 reward points are awarded and the request is marked Fulfilled and hidden from other donors with that blood type.
+                  Once a donation is completed, <span className="notranslate">+50</span> reward points are awarded and the request is marked Fulfilled and hidden from other donors with that blood type.
                 </p>
               </div>
               <button
@@ -957,7 +923,7 @@ export default function HospitalDashboard() {
                             </span>
                             {fulfilled && (
                               <span className="ml-2 font-semibold" style={{ color: '#1E2421' }}>
-                                • Hidden from other {req.blood_group} donors
+                                - Hidden from other <span className="notranslate">{req.blood_group}</span> donors
                               </span>
                             )}
                           </p>
@@ -971,7 +937,7 @@ export default function HospitalDashboard() {
 
                         {!req.responses || req.responses.length === 0 ? (
                           <p className="text-xs italic p-3 rounded-[12px]" style={{ backgroundColor: '#EDE5D5', color: '#55605B' }}>
-                            Waiting for donors to respond... Donors within 100m are being notified.
+                            Waiting for donors to respond... Donors within <span className="notranslate">100m</span> are being notified.
                           </p>
                         ) : (
                           <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">

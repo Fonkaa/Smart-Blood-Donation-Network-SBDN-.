@@ -22,7 +22,7 @@ body {
   top: 0px !important;
   position: static !important;
   max-width: 100%;
-  overflow-x: auto;
+  overflow-x: clip;
   -webkit-overflow-scrolling: touch;
 }
 

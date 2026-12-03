@@ -149,58 +149,6 @@ function buildBloodTypeSeries(users, backendBloodStats) {
   }));
 }
 
-function useFullPageLanguageSync(deps = []) {
-  useEffect(() => {
-    const applyLang = (overrideLang) => {
-      const savedLang = overrideLang || localStorage.getItem('app_lang');
-      if (!savedLang || savedLang === 'en') return;
-
-      const forceTranslate = () => {
-        const googleSelect = document.querySelector('.goog-te-combo');
-        if (googleSelect) {
-          if (googleSelect.value !== savedLang) {
-            googleSelect.value = savedLang;
-            googleSelect.dispatchEvent(new Event('change'));
-          }
-          return true;
-        }
-        return false;
-      };
-
-      forceTranslate();
-      const timers = [150, 400, 800, 1400].map((ms) => setTimeout(forceTranslate, ms));
-
-      const observer = new MutationObserver(() => {
-        forceTranslate();
-      });
-
-      if (document.body) {
-        observer.observe(document.body, { childList: true, subtree: true });
-      }
-
-      return () => {
-        timers.forEach(clearTimeout);
-        observer.disconnect();
-      };
-    };
-
-    const cleanup = applyLang();
-    const onCustomLang = (e) => applyLang(e?.detail?.lang);
-    const onStorage = (e) => {
-      if (e.key === 'app_lang') applyLang(e.newValue);
-    };
-
-    window.addEventListener('sbdn-language-change', onCustomLang);
-    window.addEventListener('storage', onStorage);
-
-    return () => {
-      if (cleanup) cleanup();
-      window.removeEventListener('sbdn-language-change', onCustomLang);
-      window.removeEventListener('storage', onStorage);
-    };
-  }, deps);
-}
-
 export default function AdminDashboard() {
   const [user, setUser] = useState(null);
   const [stats, setStats] = useState({
@@ -220,8 +168,6 @@ export default function AdminDashboard() {
   const [dateRange, setDateRange] = useState('7');
   const navigate = useNavigate();
 
-  useFullPageLanguageSync([activeTab, roleFilter, users, leaderboard, requests]);
-
   useEffect(() => {
     const storedUser = JSON.parse(localStorage.getItem('user'));
     if (!storedUser || storedUser.role !== 'admin') {
@@ -232,13 +178,13 @@ export default function AdminDashboard() {
     fetchAdminData();
 
     socket.on('new_emergency_broadcast', () => {
-      fetchAdminData();
+      fetchAdminData(true);
     });
     socket.on('donor_responded', () => {
-      fetchAdminData();
+      fetchAdminData(true);
     });
     socket.on('leaderboard_updated', () => {
-      fetchAdminData();
+      fetchAdminData(true);
     });
 
     return () => {
@@ -248,8 +194,8 @@ export default function AdminDashboard() {
     };
   }, [navigate]);
 
-  const fetchAdminData = async () => {
-    setLoading(true);
+  const fetchAdminData = async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const [statsRes, usersRes, leaderRes, requestsRes] = await Promise.allSettled([
         API.get('/admin/stats'),
@@ -978,4 +924,4 @@ export default function AdminDashboard() {
       </div>
     </DashboardLayout>
   );
-}
+}``
