@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useLanguage } from '../context/LanguageContext';
 
 export default function EligibilityChatbot({ onClose }) {
   const [step, setStep] = useState(0);
@@ -10,6 +11,12 @@ export default function EligibilityChatbot({ onClose }) {
     recentTattoo: null,
   });
   const [result, setResult] = useState(null);
+  const { t } = useLanguage();
+
+  const tr = (key, fallback) => {
+    const val = t(key);
+    return val === key ? fallback : val;
+  };
 
   const handleAnswer = (key, value) => {
     const updated = { ...answers, [key]: value };
@@ -18,7 +25,10 @@ export default function EligibilityChatbot({ onClose }) {
     if (key === 'age' && value < 16) {
       setResult({
         status: 'deferred',
-        reason: 'You must be at least 16 years old to donate blood (16-17 requires parental consent).',
+        reason: tr(
+          'eligAgeDeferralReason',
+          'You must be at least 16 years old to donate blood (16-17 requires parental consent).'
+        ),
       });
       setStep(5);
       return;
@@ -26,7 +36,7 @@ export default function EligibilityChatbot({ onClose }) {
     if (key === 'weight' && value < 50) {
       setResult({
         status: 'deferred',
-        reason: 'The minimum weight requirement for blood donation is 50 kg (110 lbs).',
+        reason: tr('eligWeightDeferralReason', 'The minimum weight requirement for blood donation is 50 kg (110 lbs).'),
       });
       setStep(5);
       return;
@@ -34,7 +44,7 @@ export default function EligibilityChatbot({ onClose }) {
     if (key === 'feelingWell' && value === false) {
       setResult({
         status: 'deferred',
-        reason: 'You must be in good general health and feeling well on the day of donation.',
+        reason: tr('eligHealthDeferralReason', 'You must be in good general health and feeling well on the day of donation.'),
       });
       setStep(5);
       return;
@@ -42,7 +52,10 @@ export default function EligibilityChatbot({ onClose }) {
     if (key === 'recentTattoo' && value === true) {
       setResult({
         status: 'deferred',
-        reason: 'If you got a tattoo or piercing from an unregulated facility, there is a standard 3-month temporary deferral period.',
+        reason: tr(
+          'eligTattooDeferralReason',
+          'If you got a tattoo or piercing from an unregulated facility, there is a standard 3-month temporary deferral period.'
+        ),
       });
       setStep(5);
       return;
@@ -53,8 +66,10 @@ export default function EligibilityChatbot({ onClose }) {
     } else {
       setResult({
         status: 'eligible',
-        reason:
-          'Fantastic news! Based on your responses, you meet the preliminary health and safety guidelines to donate blood. You can toggle your status to Available or accept an appointment!',
+        reason: tr(
+          'eligEligibleReason',
+          'Fantastic news! Based on your responses, you meet the preliminary health and safety guidelines to donate blood. You can toggle your status to Available or accept an appointment!'
+        ),
       });
       setStep(5);
     }
@@ -111,10 +126,10 @@ export default function EligibilityChatbot({ onClose }) {
           </div>
           <div>
             <h3 className="sbdn-serif font-semibold text-base" style={{ color: '#1E2421' }}>
-              Eligibility AI Assistant
+              {tr('eligBotHeading', 'Eligibility AI Assistant')}
             </h3>
             <p className="text-xs" style={{ color: '#55605B' }}>
-              Quick 1-minute pre-donation health screening
+              {tr('eligBotSub', 'Quick 1-minute pre-donation health screening')}
             </p>
           </div>
         </div>
@@ -122,7 +137,7 @@ export default function EligibilityChatbot({ onClose }) {
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close screening assistant"
+            aria-label={tr('closeScreeningAriaLabel', 'Close screening assistant')}
             className="text-sm font-semibold p-2 rounded-[10px] cursor-pointer"
             style={{ backgroundColor: '#F5EEE2', color: '#55605B', border: '1px solid #DDD5C5' }}
           >
@@ -139,14 +154,17 @@ export default function EligibilityChatbot({ onClose }) {
               className="p-4 rounded-[14px] text-xs font-medium leading-relaxed"
               style={{ backgroundColor: '#F5EEE2', border: '1px solid #DDD5C5', color: '#1E2421' }}
             >
-              Hi there. I am your SBDN Medical Screening Assistant. Let&apos;s check if you are eligible to donate blood today. How old are you?
+              {tr(
+                'eligStep0Prompt',
+                "Hi there. I am your SBDN Medical Screening Assistant. Let's check if you are eligible to donate blood today. How old are you?"
+              )}
             </div>
             <div className="grid grid-cols-2 gap-2 pt-2">
               <button type="button" onClick={() => handleAnswer('age', 15)} className="sbdn-option">
-                Under <span className="notranslate">16</span> years old
+                {tr('eligUnderPrefix', 'Under')} <span>16</span> {tr('eligYearsOldSuffix', 'years old')}
               </button>
               <button type="button" onClick={() => handleAnswer('age', 22)} className="sbdn-option">
-                <span className="notranslate">16</span> years or older
+                <span>16</span> {tr('eligYearsOrOlderSuffix', 'years or older')}
               </button>
             </div>
           </div>
@@ -158,14 +176,14 @@ export default function EligibilityChatbot({ onClose }) {
               className="p-4 rounded-[14px] text-xs font-medium leading-relaxed"
               style={{ backgroundColor: '#F5EEE2', border: '1px solid #DDD5C5', color: '#1E2421' }}
             >
-              Great. Do you weigh at least <span className="notranslate">50 kg</span> (<span className="notranslate">110 lbs</span>)?
+              {tr('eligStep1PromptPrefix', 'Great. Do you weigh at least')} <span>50 kg</span> (<span>110 lbs</span>)?
             </div>
             <div className="grid grid-cols-2 gap-2 pt-2">
               <button type="button" onClick={() => handleAnswer('weight', 45)} className="sbdn-option">
-                No (<span className="notranslate">&lt; 50 kg</span>)
+                {tr('eligNoPrefix', 'No')} (<span>less than 50 kg</span>)
               </button>
               <button type="button" onClick={() => handleAnswer('weight', 65)} className="sbdn-option">
-                Yes (<span className="notranslate">&ge; 50 kg</span>)
+                {tr('eligYesPrefix', 'Yes')} (<span>50 kg or more</span>)
               </button>
             </div>
           </div>
@@ -177,14 +195,17 @@ export default function EligibilityChatbot({ onClose }) {
               className="p-4 rounded-[14px] text-xs font-medium leading-relaxed"
               style={{ backgroundColor: '#F5EEE2', border: '1px solid #DDD5C5', color: '#1E2421' }}
             >
-              Are you in good general health and feeling well today (no active cold, flu, or fever)?
+              {tr(
+                'eligStep2Prompt',
+                'Are you in good general health and feeling well today (no active cold, flu, or fever)?'
+              )}
             </div>
             <div className="grid grid-cols-2 gap-2 pt-2">
               <button type="button" onClick={() => handleAnswer('feelingWell', false)} className="sbdn-option">
-                No, feeling unwell
+                {tr('eligNoFeelingUnwellBtn', 'No, feeling unwell')}
               </button>
               <button type="button" onClick={() => handleAnswer('feelingWell', true)} className="sbdn-option">
-                Yes, feeling great
+                {tr('eligYesFeelingGreatBtn', 'Yes, feeling great')}
               </button>
             </div>
           </div>
@@ -196,14 +217,14 @@ export default function EligibilityChatbot({ onClose }) {
               className="p-4 rounded-[14px] text-xs font-medium leading-relaxed"
               style={{ backgroundColor: '#F5EEE2', border: '1px solid #DDD5C5', color: '#1E2421' }}
             >
-              Are you currently taking strong antibiotics for an active bacterial infection?
+              {tr('eligStep3Prompt', 'Are you currently taking strong antibiotics for an active bacterial infection?')}
             </div>
             <div className="grid grid-cols-2 gap-2 pt-2">
               <button type="button" onClick={() => handleAnswer('medications', true)} className="sbdn-option">
-                Yes, taking antibiotics
+                {tr('eligYesAntibioticsBtn', 'Yes, taking antibiotics')}
               </button>
               <button type="button" onClick={() => handleAnswer('medications', false)} className="sbdn-option">
-                No / Only standard vitamins
+                {tr('eligNoVitaminsOnlyBtn', 'No / Only standard vitamins')}
               </button>
             </div>
           </div>
@@ -215,14 +236,16 @@ export default function EligibilityChatbot({ onClose }) {
               className="p-4 rounded-[14px] text-xs font-medium leading-relaxed"
               style={{ backgroundColor: '#F5EEE2', border: '1px solid #DDD5C5', color: '#1E2421' }}
             >
-              Have you received a new tattoo or body piercing within the last <span className="notranslate">3</span> months from an unlicensed parlor?
+              {tr('eligStep4PromptPrefix', 'Have you received a new tattoo or body piercing within the last')}{' '}
+              <span>3</span>{' '}
+              {tr('eligStep4PromptSuffix', 'months from an unlicensed parlor?')}
             </div>
             <div className="grid grid-cols-2 gap-2 pt-2">
               <button type="button" onClick={() => handleAnswer('recentTattoo', true)} className="sbdn-option">
-                Yes, within <span className="notranslate">3</span> months
+                {tr('eligYesWithinPrefix', 'Yes, within')} <span>3</span> {tr('eligMonthsSuffix', 'months')}
               </button>
               <button type="button" onClick={() => handleAnswer('recentTattoo', false)} className="sbdn-option">
-                No / More than <span className="notranslate">3</span> months ago
+                {tr('eligNoMoreThanPrefix', 'No / More than')} <span>3</span> {tr('eligMonthsAgoSuffix', 'months ago')}
               </button>
             </div>
           </div>
@@ -239,7 +262,9 @@ export default function EligibilityChatbot({ onClose }) {
               }}
             >
               <div className="sbdn-serif font-semibold text-sm mb-1" style={{ color: '#1F5C4D' }}>
-                {result.status === 'eligible' ? 'Preliminary Screening Passed' : 'Temporary Deferral Notice'}
+                {result.status === 'eligible'
+                  ? tr('eligPassedTitle', 'Preliminary Screening Passed')
+                  : tr('eligDeferredTitle', 'Temporary Deferral Notice')}
               </div>
               <p className="text-xs leading-relaxed mt-2" style={{ color: '#55605B' }}>
                 {result.reason}
@@ -252,7 +277,7 @@ export default function EligibilityChatbot({ onClose }) {
               className="w-full py-3 rounded-[12px] text-xs font-semibold transition cursor-pointer"
               style={{ backgroundColor: '#1F5C4D', color: '#F5EEE2' }}
             >
-              Start Screening Over
+              {tr('eligStartOverBtn', 'Start Screening Over')}
             </button>
           </div>
         )}

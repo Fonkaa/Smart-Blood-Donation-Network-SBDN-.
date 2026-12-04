@@ -8,8 +8,31 @@ import MapView from '../components/MapView';
 import { socket } from '../services/socket';
 import { generateCertificate } from '../utils/generateCertificate';
 import EligibilityChatbot from '../components/EligibilityChatbot';
+import { useLanguage } from '../context/LanguageContext';
 
 const geocodeCache = new Map();
+const COMMITTED_STORAGE_PREFIX = 'sbdn_committed_requests_';
+
+function loadStoredCommittedIds(userId) {
+  if (!userId) return [];
+  try {
+    const raw = localStorage.getItem(`${COMMITTED_STORAGE_PREFIX}${userId}`);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed.map(String) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveStoredCommittedIds(userId, idsArray) {
+  if (!userId) return;
+  try {
+    const unique = [...new Set(idsArray.map(String))];
+    localStorage.setItem(`${COMMITTED_STORAGE_PREFIX}${userId}`, JSON.stringify(unique));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
 
 async function queryNominatim(q) {
   const url = `https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=1&countrycodes=et&q=${encodeURIComponent(q)}`;
@@ -90,6 +113,8 @@ export default function DonorDashboard() {
   const [user, setUser] = useState(null);
   const [requests, setRequests] = useState([]);
   const [myResponses, setMyResponses] = useState([]);
+  const [committedRequestIds, setCommittedRequestIds] = useState([]);
+  const [submittingRequestId, setSubmittingRequestId] = useState(null);
   const [appointments, setAppointments] = useState([]);
   const [leaderboard, setLeaderboard] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -102,7 +127,26 @@ export default function DonorDashboard() {
     donations: 0,
     badge: 'Newcomer',
   });
+  const { t } = useLanguage();
   const navigate = useNavigate();
+
+  const tr = (key, fallback) => {
+    const val = t(key);
+    return val === key ? fallback : val;
+  };
+
+  const markRequestCommitted = useCallback((requestId, donorId) => {
+    if (!requestId) return;
+    const idStr = String(requestId);
+    setCommittedRequestIds((prev) => {
+      if (prev.includes(idStr)) return prev;
+      const next = [...prev, idStr];
+      if (donorId) {
+        saveStoredCommittedIds(donorId, next);
+      }
+      return next;
+    });
+  }, []);
 
   useEffect(() => {
     const storedUser = JSON.parse(localStorage.getItem('user'));
@@ -112,9 +156,10 @@ export default function DonorDashboard() {
     }
     setUser(storedUser);
     setIsAvailable(storedUser.is_available ?? true);
+    setCommittedRequestIds(loadStoredCommittedIds(storedUser.id));
 
-    fetchDonorStats();
-    fetchEmergencyRequests();
+    fetchDonorStats(storedUser.id);
+    fetchEmergencyRequests(storedUser.id);
     fetchAppointments();
     fetchLeaderboard();
 
@@ -124,7 +169,7 @@ export default function DonorDashboard() {
           prev.filter((r) => String(r.id) !== String(payload.requestId))
         );
       }
-      fetchEmergencyRequests();
+      fetchEmergencyRequests(storedUser.id);
       fetchAppointments();
     };
 
@@ -144,7 +189,7 @@ export default function DonorDashboard() {
           setRewardData({
             points: payload.donor.reward_points ?? 0,
             donations: payload.donor.total_donations ?? 0,
-            badge: payload.donor.current_badge || 'Active Contributor',
+            badge: payload.donor.current_badge || tr('badgeActiveContributor', 'Active Contributor'),
           });
         } else if (payload?.pointsAwarded) {
           setRewardData((prev) => ({
@@ -153,23 +198,23 @@ export default function DonorDashboard() {
             donations: (Number(prev.donations) || 0) + 1,
           }));
         }
-        fetchDonorStats();
+        fetchDonorStats(storedUser.id);
       }
 
-      fetchEmergencyRequests();
+      fetchEmergencyRequests(storedUser.id);
       fetchLeaderboard();
       fetchAppointments();
     };
 
     socket.on('new_emergency_broadcast', () => {
-      fetchEmergencyRequests();
+      fetchEmergencyRequests(storedUser.id);
     });
     socket.on('donor_responded', () => {
       fetchLeaderboard();
     });
     socket.on('leaderboard_updated', () => {
       fetchLeaderboard();
-      fetchDonorStats();
+      fetchDonorStats(storedUser.id);
     });
     socket.on('request_fulfilled', handleFulfilledEvent);
     socket.on('donation_completed', handleDonationCompletedEvent);
@@ -185,7 +230,7 @@ export default function DonorDashboard() {
 
   useEffect(() => {
     if (user?.id) {
-      fetchDonorStats();
+      fetchDonorStats(user.id);
       fetchLeaderboard();
     }
   }, [activeTab, user?.id]);
@@ -246,7 +291,7 @@ export default function DonorDashboard() {
     });
   }, [activeTab, appointments, resolvedLocations, locateAppointmentKeyword]);
 
-  const fetchDonorStats = async () => {
+  const fetchDonorStats = async (donorIdParam) => {
     try {
       const res = await API.get('/donor/profile-stats');
       if (res.data.profile) {
@@ -254,25 +299,53 @@ export default function DonorDashboard() {
         setRewardData({
           points: p.reward_points || 0,
           donations: p.total_donations || 0,
-          badge: p.current_badge || 'Newcomer',
+          badge: p.current_badge || tr('badgeNewcomer', 'Newcomer'),
         });
         setUser((prev) => ({ ...prev, ...p }));
         setIsAvailable(p.is_available ?? true);
       }
       if (res.data.donationHistory) {
-        setMyResponses(res.data.donationHistory);
+        const historyList = Array.isArray(res.data.donationHistory) ? res.data.donationHistory : [];
+        setMyResponses(historyList);
+
+        const activeDonorId = donorIdParam || user?.id;
+        const historyIds = historyList
+          .map((item) => item?.request_id ?? item?.id)
+          .filter(Boolean)
+          .map(String);
+
+        if (historyIds.length > 0) {
+          setCommittedRequestIds((prev) => {
+            const merged = [...new Set([...prev, ...historyIds])];
+            if (activeDonorId) saveStoredCommittedIds(activeDonorId, merged);
+            return merged;
+          });
+        }
       }
     } catch (err) {
       console.error('Failed to load donor profile stats', err);
     }
   };
 
-  const fetchEmergencyRequests = async () => {
+  const fetchEmergencyRequests = async (donorIdParam) => {
     try {
       const res = await API.get('/blood/requests');
       const list = Array.isArray(res.data) ? res.data : [];
       const activeOnly = list.filter((req) => !isRequestClosedOrCompleted(req));
       setRequests(activeOnly);
+
+      const backendRespondedIds = activeOnly
+        .filter((r) => Boolean(r.has_responded))
+        .map((r) => String(r.id));
+
+      if (backendRespondedIds.length > 0) {
+        const activeDonorId = donorIdParam || user?.id;
+        setCommittedRequestIds((prev) => {
+          const merged = [...new Set([...prev, ...backendRespondedIds])];
+          if (activeDonorId) saveStoredCommittedIds(activeDonorId, merged);
+          return merged;
+        });
+      }
     } catch (err) {
       console.error('Failed to fetch emergency requests', err);
     } finally {
@@ -301,7 +374,10 @@ export default function DonorDashboard() {
   const toggleAvailability = async () => {
     if (user?.next_eligible_date && new Date() < new Date(user.next_eligible_date)) {
       toast.error(
-        `You are in your 56-day health recovery cooldown period until ${new Date(user.next_eligible_date).toLocaleDateString()}.`
+        tr(
+          'cooldownToggleError',
+          'You are in your 56-day health recovery cooldown period until {date}.'
+        ).replace('{date}', new Date(user.next_eligible_date).toLocaleDateString())
       );
       return;
     }
@@ -315,38 +391,63 @@ export default function DonorDashboard() {
       setUser(updatedUser);
       localStorage.setItem('user', JSON.stringify(updatedUser));
 
-      toast.success(`Status updated to: ${newStatus ? 'Available to Donate' : 'Resting / Unavailable'}`);
+      const statusText = newStatus
+        ? tr('availabilityAvailableToast', 'Available to Donate')
+        : tr('availabilityRestingToast', 'Resting / Unavailable');
+      toast.success(
+        tr('statusUpdatedPrefix', 'Status updated to:') + ` ${statusText}`
+      );
     } catch (err) {
-      toast.error('Failed to update availability status.');
+      toast.error(tr('statusUpdateErrorToast', 'Failed to update availability status.'));
     }
   };
 
   const respondToEmergency = async (req) => {
-    if (user?.next_eligible_date && new Date() < new Date(user.next_eligible_date)) {
-      toast.error(`Cooldown active. Eligible again on ${new Date(user.next_eligible_date).toLocaleDateString()}.`);
+    const reqIdStr = String(req.id);
+    if (committedRequestIds.includes(reqIdStr) || submittingRequestId === reqIdStr) {
       return;
     }
 
-    const loadingToast = toast.loading('Sending response to hospital...');
+    if (user?.next_eligible_date && new Date() < new Date(user.next_eligible_date)) {
+      toast.error(
+        tr('cooldownRespondError', 'Cooldown active. Eligible again on {date}.').replace(
+          '{date}',
+          new Date(user.next_eligible_date).toLocaleDateString()
+        )
+      );
+      return;
+    }
+
+    setSubmittingRequestId(reqIdStr);
+    markRequestCommitted(req.id, user?.id);
+
+    const loadingToast = toast.loading(tr('sendingResponseToast', 'Sending response to hospital...'));
     try {
       await API.post(`/blood/respond/${req.id}`);
       toast.dismiss(loadingToast);
-      toast.success('Commitment recorded! +50 reward points will be awarded once the hospital completes your donation.');
-      fetchDonorStats();
-      fetchEmergencyRequests();
+      toast.success(
+        tr(
+          'commitmentRecordedToast',
+          'Commitment recorded! Waiting for hospital confirmation and completion.'
+        )
+      );
+      fetchDonorStats(user?.id);
+      fetchEmergencyRequests(user?.id);
       fetchLeaderboard();
     } catch (err) {
       toast.dismiss(loadingToast);
-      toast.error(err.response?.data?.error || 'Failed to record response.');
+      toast.error(err.response?.data?.error || tr('respondErrorToast', 'Failed to record response.'));
+    } finally {
+      setSubmittingRequestId(null);
     }
   };
 
   const navItems = [
-    { id: 'live', label: `Live Emergency Feed (${requests.length})`, icon: '🚨' },
-    { id: 'history', label: `Commitment Log (${myResponses.length})`, icon: '📜' },
-    { id: 'appointments', label: `Appointments (${appointments.length})`, icon: '📅' },
-    { id: 'leaderboard', label: 'Impact Leaderboard', icon: '🏆' },
-    { id: 'profile', label: 'Health Profile & AI Assistant', icon: '👤' },
+    { id: 'live', label: `${tr('donorNavLiveFeed', 'Live Emergency Feed')} (${requests.length})`, icon: '🚨' },
+    { id: 'history', label: `${tr('donorNavCommitmentLog', 'Commitment Log')} (${myResponses.length})`, icon: '📜' },
+    { id: 'appointments', label: `${tr('donorNavAppointments', 'Appointments')} (${appointments.length})`, icon: '📅' },
+    { id: 'leaderboard', label: tr('donorNavLeaderboard', 'Impact Leaderboard'), icon: '🏆' },
+    { id: 'profile', label: tr('donorNavProfile', 'Health Profile & AI Assistant'), icon: '👤' },
   ];
 
   const isOnCooldown = user?.next_eligible_date && new Date() < new Date(user.next_eligible_date);
@@ -387,11 +488,11 @@ export default function DonorDashboard() {
             <span className="text-xl shrink-0" aria-hidden="true">⏳</span>
             <div className="min-w-0">
               <h4 className="font-semibold text-sm" style={{ color: '#1F5C4D' }}>
-                Health Recovery Cooldown Active
+                {tr('cooldownActiveTitle', 'Health Recovery Cooldown Active')}
               </h4>
               <p className="text-xs break-words" style={{ color: '#55605B' }}>
-                You are recovering from your recent donation. Your account is resting and will become eligible to donate again on{' '}
-                <strong className="notranslate" style={{ color: '#1E2421' }}>
+                {tr('cooldownActivePrefix', 'You are recovering from your recent donation. Your account is resting and will become eligible to donate again on')}{' '}
+                <strong style={{ color: '#1E2421' }}>
                   {new Date(user.next_eligible_date).toLocaleDateString()}
                 </strong>
                 .
@@ -403,10 +504,10 @@ export default function DonorDashboard() {
         <div className="sbdn-card p-4 px-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
           <div className="min-w-0">
             <h3 className="font-semibold text-base" style={{ color: '#1E2421' }}>
-              Standby Availability Status
+              {tr('standbyAvailabilityTitle', 'Standby Availability Status')}
             </h3>
             <p className="text-xs" style={{ color: '#55605B' }}>
-              Toggle whether you are currently ready to receive emergency broadcast alerts.
+              {tr('standbyAvailabilitySub', 'Toggle whether you are currently ready to receive emergency broadcast alerts.')}
             </p>
           </div>
           <button
@@ -419,7 +520,9 @@ export default function DonorDashboard() {
                 : { backgroundColor: '#F5EEE2', color: '#1E2421', border: '1px solid #DDD5C5' }
             }
           >
-            {isAvailable ? 'Status: Available' : 'Status: Resting'}
+            {isAvailable
+              ? `${tr('statusLabelPrefix', 'Status')}: ${tr('statusAvailableShort', 'Available')}`
+              : `${tr('statusLabelPrefix', 'Status')}: ${tr('statusRestingShort', 'Resting')}`}
           </button>
         </div>
 
@@ -438,13 +541,16 @@ export default function DonorDashboard() {
                   className="inline-block text-xs font-semibold px-3 py-1 rounded-full uppercase tracking-wider"
                   style={{ backgroundColor: 'rgba(245, 238, 226, 0.16)', color: '#F5EEE2' }}
                 >
-                  Donor Rewards &amp; Milestone Program
+                  {tr('donorRewardsBadgeTitle', 'Donor Rewards & Milestone Program')}
                 </span>
                 <h2 className="sbdn-serif text-xl sm:text-2xl font-semibold break-words">
-                  Current Standing: {rewardData.badge}
+                  {tr('currentStandingPrefix', 'Current Standing')}: {rewardData.badge}
                 </h2>
                 <p className="text-xs sm:text-sm max-w-lg leading-relaxed" style={{ color: 'rgba(245, 238, 226, 0.88)' }}>
-                  You earn +50 reward points and unlock lifesaver badges once the hospital completes your donation and issues your certificate.
+                  {tr(
+                    'donorRewardsDesc',
+                    'You earn +50 reward points and unlock lifesaver badges once the hospital completes your donation and issues your certificate.'
+                  )}
                 </p>
               </div>
 
@@ -454,15 +560,15 @@ export default function DonorDashboard() {
               >
                 <div>
                   <p className="text-xs font-semibold uppercase" style={{ color: 'rgba(245, 238, 226, 0.78)' }}>
-                    Reward Points
+                    {t('rewardPoints')}
                   </p>
-                  <p className="notranslate sbdn-serif text-2xl sm:text-3xl font-semibold mt-1">{rewardData.points}</p>
+                  <p className="sbdn-serif text-2xl sm:text-3xl font-semibold mt-1">{rewardData.points}</p>
                 </div>
                 <div className="pl-6" style={{ borderLeft: '1px solid rgba(245, 238, 226, 0.25)' }}>
                   <p className="text-xs font-semibold uppercase" style={{ color: 'rgba(245, 238, 226, 0.78)' }}>
-                    Total Donations
+                    {t('totalDonations')}
                   </p>
-                  <p className="notranslate sbdn-serif text-2xl sm:text-3xl font-semibold mt-1">{rewardData.donations}</p>
+                  <p className="sbdn-serif text-2xl sm:text-3xl font-semibold mt-1">{rewardData.donations}</p>
                 </div>
               </div>
             </div>
@@ -471,10 +577,10 @@ export default function DonorDashboard() {
               <div className="flex justify-between items-center gap-3 mb-6">
                 <div className="min-w-0">
                   <h2 className="sbdn-serif text-lg sm:text-xl font-semibold" style={{ color: '#1E2421' }}>
-                    Active Hospital Emergency Broadcasts
+                    {tr('activeHospitalBroadcastsTitle', 'Active Hospital Emergency Broadcasts')}
                   </h2>
                   <p className="text-xs" style={{ color: '#55605B' }}>
-                    Real-time alerts syncing directly with the network database.
+                    {tr('activeHospitalBroadcastsSub', 'Real-time alerts syncing directly with the network database.')}
                   </p>
                 </div>
                 <span
@@ -485,21 +591,36 @@ export default function DonorDashboard() {
 
               {loading ? (
                 <div className="py-12 text-center text-sm" style={{ color: '#55605B' }}>
-                  Loading live emergency broadcasts...
+                  {tr('loadingEmergencyBroadcasts', 'Loading live emergency broadcasts...')}
                 </div>
               ) : requests.length === 0 ? (
                 <div className="sbdn-subcard border-dashed p-8 sm:p-10 text-center">
                   <p className="font-semibold text-base sm:text-lg" style={{ color: '#1E2421' }}>
-                    No active emergency requests right now.
+                    {tr('noActiveEmergencyRequests', 'No active emergency requests right now.')}
                   </p>
                   <p className="text-xs mt-1" style={{ color: '#55605B' }}>
-                    Your availability is active. You will be instantly notified when a hospital broadcasts.
+                    {tr('noActiveEmergencySub', 'Your availability is active. You will be instantly notified when a hospital broadcasts.')}
                   </p>
                 </div>
               ) : (
                 <div className="space-y-4">
                   {requests.map((req) => {
+                    const reqIdStr = String(req.id);
+                    const isCommitted =
+                      committedRequestIds.includes(reqIdStr) || Boolean(req.has_responded);
+                    const isSubmitting = submittingRequestId === reqIdStr;
+                    const isDisabled = isCommitted || isSubmitting || !isAvailable || isOnCooldown;
                     const distanceKm = calculateDistance(user.latitude, user.longitude, req.latitude, req.longitude);
+
+                    let buttonLabel = t('iCanDonate');
+                    if (isCommitted || isSubmitting) {
+                      buttonLabel = tr('waitingForHospitalBtn', 'Waiting...');
+                    } else if (isOnCooldown) {
+                      buttonLabel = tr('cooldownActiveBtn', 'Cooldown Active');
+                    } else if (!isAvailable) {
+                      buttonLabel = tr('switchStatusToAvailableBtn', 'Switch Status to Available');
+                    }
+
                     return (
                       <div
                         key={req.id}
@@ -511,28 +632,32 @@ export default function DonorDashboard() {
                               className="text-xs font-semibold px-3 py-1 rounded-full uppercase tracking-wider"
                               style={{ backgroundColor: '#1F5C4D', color: '#F5EEE2' }}
                             >
-                              {req.urgency_level || 'Urgent'}
+                              {req.urgency_level || tr('urgencyUrgentDefault', 'Urgent')}
                             </span>
                             <h3 className="font-semibold text-base break-words" style={{ color: '#1E2421' }}>
-                              {req.hospital_name || 'Network Hospital'}
+                              {req.hospital_name || tr('networkHospitalDefault', 'Network Hospital')}
                             </h3>
                           </div>
                           <p className="text-sm break-words" style={{ color: '#1E2421' }}>
-                            Blood Group Required:{' '}
-                            <span className="notranslate font-semibold" style={{ color: '#1F5C4D' }}>
+                            {tr('bloodGroupRequiredLabel', 'Blood Group Required')}:{' '}
+                            <span className="font-semibold" style={{ color: '#1F5C4D' }}>
                               {req.blood_group}
                             </span>
                             <span className="mx-2">•</span>
-                            Units Needed:{' '}
-                            <span className="notranslate font-semibold">{req.units_needed} Unit(s)</span>
+                            {tr('unitsNeededLabel', 'Units Needed')}:{' '}
+                            <span className="font-semibold">
+                              {req.units_needed} {tr('unitSingularSuffix', 'Unit(s)')}
+                            </span>
                           </p>
                           <p className="text-xs break-words" style={{ color: '#55605B' }}>
-                            Location / Ward:{' '}
-                            <strong style={{ color: '#1E2421' }}>{req.location || 'Emergency Ward'}</strong>
+                            {tr('locationWardLabel', 'Location / Ward')}:{' '}
+                            <strong style={{ color: '#1E2421' }}>
+                              {req.location || tr('emergencyWardDefault', 'Emergency Ward')}
+                            </strong>
                           </p>
                           {distanceKm && (
                             <p className="text-xs font-semibold mt-1" style={{ color: '#1F5C4D' }}>
-                              Approx. <span className="notranslate">{distanceKm}</span> km away
+                              {tr('approxPrefix', 'Approx.')} <span>{distanceKm}</span> {tr('kmAwaySuffix', 'km away')}
                             </p>
                           )}
                         </div>
@@ -540,19 +665,18 @@ export default function DonorDashboard() {
                         <button
                           type="button"
                           onClick={() => respondToEmergency(req)}
-                          disabled={!isAvailable || isOnCooldown}
+                          disabled={isDisabled}
+                          aria-disabled={isDisabled}
                           className="w-full lg:w-auto px-6 py-3 rounded-[12px] font-semibold text-sm transition cursor-pointer shrink-0"
                           style={
-                            isAvailable && !isOnCooldown
+                            isCommitted || isSubmitting
+                              ? { backgroundColor: '#EDE5D5', color: '#1F5C4D', border: '1px solid #1F5C4D', cursor: 'not-allowed' }
+                              : isAvailable && !isOnCooldown
                               ? { backgroundColor: '#1F5C4D', color: '#F5EEE2' }
                               : { backgroundColor: '#DDD5C5', color: '#55605B', cursor: 'not-allowed' }
                           }
                         >
-                          {isOnCooldown
-                            ? 'Cooldown Active'
-                            : isAvailable
-                            ? 'I Can Donate'
-                            : 'Switch Status to Available'}
+                          {buttonLabel}
                         </button>
                       </div>
                     );
@@ -566,15 +690,15 @@ export default function DonorDashboard() {
         {activeTab === 'history' && (
           <div className="sbdn-card p-5 sm:p-8 space-y-4">
             <h2 className="sbdn-serif text-lg sm:text-xl font-semibold" style={{ color: '#1E2421' }}>
-              Your Emergency Commitment Log
+              {tr('commitmentLogHeading', 'Your Emergency Commitment Log')}
             </h2>
             <p className="text-xs" style={{ color: '#55605B' }}>
-              History of hospital emergencies you have responded to.
+              {tr('commitmentLogSub', 'History of hospital emergencies you have responded to.')}
             </p>
 
             {myResponses.length === 0 ? (
               <div className="sbdn-subcard border-dashed p-8 text-center text-sm" style={{ color: '#55605B' }}>
-                You haven&apos;t responded to any broadcasts yet.
+                {tr('noCommitmentResponses', "You haven't responded to any broadcasts yet.")}
               </div>
             ) : (
               <div className="space-y-3">
@@ -585,21 +709,21 @@ export default function DonorDashboard() {
                   >
                     <div className="min-w-0">
                       <h4 className="font-semibold break-words" style={{ color: '#1E2421' }}>
-                        {item.location || 'Hospital Emergency Ward'}
+                        {item.location || tr('hospitalEmergencyWardDefault', 'Hospital Emergency Ward')}
                       </h4>
                       <p className="text-xs" style={{ color: '#55605B' }}>
-                        Blood Group: <span className="notranslate font-semibold">{item.blood_group}</span> | Urgency:{' '}
-                        {item.urgency_level}
+                        {t('bloodGroup')}: <span className="font-semibold">{item.blood_group}</span> |{' '}
+                        {tr('urgencyLabelPrefix', 'Urgency')}: {item.urgency_level}
                       </p>
-                      <p className="notranslate text-[11px] mt-0.5" style={{ color: '#55605B' }}>
-                        Committed On: {new Date(item.created_at).toLocaleDateString()}
+                      <p className="text-[11px] mt-0.5" style={{ color: '#55605B' }}>
+                        {tr('committedOnPrefix', 'Committed On')}: {new Date(item.created_at).toLocaleDateString()}
                       </p>
                     </div>
                     <span
                       className="font-semibold text-xs px-3 py-1 rounded-full shrink-0"
                       style={{ backgroundColor: '#1F5C4D', color: '#F5EEE2' }}
                     >
-                      Confirmed Commitment
+                      {tr('confirmedCommitmentBadge', 'Confirmed Commitment')}
                     </span>
                   </div>
                 ))}
@@ -612,16 +736,16 @@ export default function DonorDashboard() {
           <div className="sbdn-card p-5 sm:p-8 space-y-4">
             <div>
               <h2 className="sbdn-serif text-lg sm:text-xl font-semibold" style={{ color: '#1E2421' }}>
-                Your Scheduled Donation Appointments
+                {tr('scheduledAppointmentsHeading', 'Your Scheduled Donation Appointments')}
               </h2>
               <p className="text-xs" style={{ color: '#55605B' }}>
-                Review appointments and download certificates once completed by the hospital.
+                {tr('scheduledAppointmentsSub', 'Review appointments and download certificates once completed by the hospital.')}
               </p>
             </div>
 
             {appointments.length === 0 ? (
               <div className="sbdn-subcard border-dashed p-8 text-center text-sm" style={{ color: '#55605B' }}>
-                No active donation appointments scheduled yet.
+                {tr('noScheduledAppointments', 'No active donation appointments scheduled yet.')}
               </div>
             ) : (
               <div className="space-y-4">
@@ -643,20 +767,20 @@ export default function DonorDashboard() {
                             className="inline-block text-xs font-semibold px-3 py-0.5 rounded-full"
                             style={{ backgroundColor: '#EDE5D5', color: '#1F5C4D', border: '1px solid #DDD5C5' }}
                           >
-                            Status: {appt.status || 'Scheduled'}
+                            {tr('statusLabelPrefix', 'Status')}: {appt.status || tr('statusScheduledDefault', 'Scheduled')}
                           </span>
                           <h4 className="font-semibold text-base mt-1 break-words" style={{ color: '#1E2421' }}>
                             {appt.hospital_name}
                           </h4>
                           <p className="text-xs break-words" style={{ color: '#55605B' }}>
-                            Address: {appt.hospital_address || appt.location || 'Main Hospital Ward'}
+                            {tr('addressPrefix', 'Address')}: {appt.hospital_address || appt.location || tr('mainHospitalWardDefault', 'Main Hospital Ward')}
                           </p>
                           <p className="text-xs" style={{ color: '#55605B' }}>
-                            Contact: <span className="notranslate">{appt.hospital_phone || 'Available via portal'}</span>
+                            {tr('contactPrefix', 'Contact')}: <span>{appt.hospital_phone || tr('availableViaPortalDefault', 'Available via portal')}</span>
                           </p>
                           <p className="text-xs font-semibold mt-2" style={{ color: '#1F5C4D' }}>
-                            Scheduled Time:{' '}
-                            <span className="notranslate">
+                            {tr('scheduledTimePrefix', 'Scheduled Time')}:{' '}
+                            <span>
                               {new Date(appt.appointment_date).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}
                             </span>
                           </p>
@@ -669,16 +793,16 @@ export default function DonorDashboard() {
                               onClick={async () => {
                                 try {
                                   await API.put(`/hospital/appointment/${appt.id}`, { status: 'Confirmed' });
-                                  toast.success('Appointment confirmed successfully!');
+                                  toast.success(tr('appointmentConfirmedToast', 'Appointment confirmed successfully!'));
                                   fetchAppointments();
                                 } catch (err) {
-                                  toast.error('Failed to confirm appointment.');
+                                  toast.error(tr('appointmentConfirmErrorToast', 'Failed to confirm appointment.'));
                                 }
                               }}
                               className="w-full sm:w-auto px-4 py-2.5 rounded-[12px] text-xs font-semibold transition cursor-pointer"
                               style={{ backgroundColor: '#1F5C4D', color: '#F5EEE2' }}
                             >
-                              Accept Appointment
+                              {tr('acceptAppointmentBtn', 'Accept Appointment')}
                             </button>
                           )}
 
@@ -697,19 +821,19 @@ export default function DonorDashboard() {
                                 );
                                 fetchDonorStats();
                                 fetchLeaderboard();
-                                toast.success('Official Certificate downloaded successfully!');
+                                toast.success(tr('certificateDownloadedToast', 'Official Certificate downloaded successfully!'));
                               }}
                               className="w-full sm:w-auto px-4 py-2.5 rounded-[12px] text-xs font-semibold transition cursor-pointer"
                               style={{ backgroundColor: '#1F5C4D', color: '#F5EEE2' }}
                             >
-                              Download Certificate
+                              {t('downloadCertificate')}
                             </button>
                           ) : (
                             <div
                               className="w-full sm:w-auto px-4 py-2.5 rounded-[12px] text-xs font-semibold text-center"
                               style={{ backgroundColor: '#EDE5D5', color: '#55605B', border: '1px solid #DDD5C5' }}
                             >
-                              Wait for completion
+                              {tr('waitForCompletionLabel', 'Wait for completion')}
                             </div>
                           )}
 
@@ -719,16 +843,16 @@ export default function DonorDashboard() {
                               onClick={async () => {
                                 try {
                                   await API.put(`/hospital/appointment/${appt.id}`, { status: 'Cancelled' });
-                                  toast.error('Appointment cancelled.');
+                                  toast.error(tr('appointmentCancelledToast', 'Appointment cancelled.'));
                                   fetchAppointments();
                                 } catch (err) {
-                                  toast.error('Failed to cancel appointment.');
+                                  toast.error(tr('appointmentCancelErrorToast', 'Failed to cancel appointment.'));
                                 }
                               }}
                               className="w-full sm:w-auto px-4 py-2.5 rounded-[12px] text-xs font-semibold transition cursor-pointer"
                               style={{ backgroundColor: '#EDE5D5', color: '#1E2421', border: '1px solid #DDD5C5' }}
                             >
-                              Decline
+                              {tr('declineBtn', 'Decline')}
                             </button>
                           )}
                         </div>
@@ -738,28 +862,29 @@ export default function DonorDashboard() {
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="min-w-0">
                             <p className="text-xs font-semibold break-words" style={{ color: '#1E2421' }}>
-                              Hospital Navigation Map
+                              {tr('hospitalNavMapTitle', 'Hospital Navigation Map')}
                               {locationKeyword ? (
                                 <>
                                   {' '}
-                                  — searched keyword:{' '}
+                                  — {tr('searchedKeywordPrefix', 'searched keyword')}:{' '}
                                   <span style={{ color: '#1F5C4D' }}>&ldquo;{locationKeyword}&rdquo;</span>
                                 </>
                               ) : null}
                             </p>
                             {lookupState === 'searching' && (
                               <p className="text-xs" style={{ color: '#55605B' }}>
-                                Searching map coordinates for &ldquo;{locationKeyword}&rdquo;...
+                                {tr('searchingCoordsPrefix', 'Searching map coordinates for')} &ldquo;{locationKeyword}&rdquo;...
                               </p>
                             )}
                             {resolved?.displayName && lookupState === 'found' && (
                               <p className="text-xs truncate max-w-2xl" style={{ color: '#55605B' }}>
-                                Located: {resolved.displayName}
+                                {tr('locatedPrefix', 'Located')}: {resolved.displayName}
                               </p>
                             )}
                             {lookupState === 'not_found' && (
                               <p className="text-xs" style={{ color: '#55605B' }}>
-                                Exact match not found for &ldquo;{locationKeyword}&rdquo;; showing default/saved coordinates.
+                                {tr('exactMatchNotFoundPrefix', 'Exact match not found for')} &ldquo;{locationKeyword}&rdquo;;{' '}
+                                {tr('showingDefaultCoordsSuffix', 'showing default/saved coordinates.')}
                               </p>
                             )}
                           </div>
@@ -782,7 +907,9 @@ export default function DonorDashboard() {
                               className="px-3 py-1.5 rounded-[10px] text-xs font-semibold transition cursor-pointer shrink-0"
                               style={{ backgroundColor: '#EDE5D5', color: '#1F5C4D', border: '1px solid #DDD5C5' }}
                             >
-                              {lookupState === 'searching' ? 'Searching...' : 'Re-search Location'}
+                              {lookupState === 'searching'
+                                ? tr('searchingBtn', 'Searching...')
+                                : tr('reSearchLocationBtn', 'Re-search Location')}
                             </button>
                           )}
                         </div>
@@ -806,11 +933,11 @@ export default function DonorDashboard() {
         {activeTab === 'leaderboard' && (
           <div className="sbdn-card p-5 sm:p-8 space-y-6">
             <h2 className="sbdn-serif text-lg sm:text-xl font-semibold" style={{ color: '#1E2421' }}>
-              Donor Impact Leaderboard
+              {tr('donorImpactLeaderboardHeading', 'Donor Impact Leaderboard')}
             </h2>
             {leaderboard.length === 0 ? (
               <div className="py-12 text-center text-sm" style={{ color: '#55605B' }}>
-                Loading donor rankings...
+                {tr('loadingDonorRankings', 'Loading donor rankings...')}
               </div>
             ) : (
               <div className="space-y-3">
@@ -821,7 +948,7 @@ export default function DonorDashboard() {
                   >
                     <div className="flex items-center gap-4 min-w-0">
                       <div
-                        className="notranslate sbdn-serif w-10 h-10 rounded-[12px] flex items-center justify-center font-semibold text-sm shrink-0"
+                        className="sbdn-serif w-10 h-10 rounded-[12px] flex items-center justify-center font-semibold text-sm shrink-0"
                         style={{ backgroundColor: '#EDE5D5', color: '#1F5C4D', border: '1px solid #DDD5C5' }}
                       >
                         #{donor.rank}
@@ -832,7 +959,7 @@ export default function DonorDashboard() {
                             {donor.name}
                           </h4>
                           <span
-                            className="notranslate font-semibold text-xs px-2.5 py-0.5 rounded-full"
+                            className="font-semibold text-xs px-2.5 py-0.5 rounded-full"
                             style={{ backgroundColor: '#1F5C4D', color: '#F5EEE2' }}
                           >
                             {donor.blood_group}
@@ -853,11 +980,11 @@ export default function DonorDashboard() {
                       className="text-left sm:text-right w-full sm:w-auto flex sm:flex-col justify-between pt-2 sm:pt-0 shrink-0"
                       style={{ borderTop: '1px solid #DDD5C5' }}
                     >
-                      <p className="notranslate text-sm font-semibold" style={{ color: '#1F5C4D' }}>
-                        {donor.reward_points} pts
+                      <p className="text-sm font-semibold" style={{ color: '#1F5C4D' }}>
+                        {donor.reward_points} {tr('ptsSuffix', 'pts')}
                       </p>
-                      <p className="notranslate text-xs font-medium" style={{ color: '#55605B' }}>
-                        {donor.total_donations} Donations
+                      <p className="text-xs font-medium" style={{ color: '#55605B' }}>
+                        {donor.total_donations} {tr('donationsSuffix', 'Donations')}
                       </p>
                     </div>
                   </div>
@@ -871,12 +998,12 @@ export default function DonorDashboard() {
           <div className="space-y-6 min-w-0">
             <div className="sbdn-card p-5 sm:p-8 space-y-6">
               <h2 className="sbdn-serif text-lg sm:text-xl font-semibold" style={{ color: '#1E2421' }}>
-                Donor Health Profile &amp; Eligibility
+                {tr('donorHealthProfileHeading', 'Donor Health Profile & Eligibility')}
               </h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="sbdn-subcard p-4">
                   <p className="text-xs font-semibold uppercase" style={{ color: '#55605B' }}>
-                    Full Name
+                    {t('fullName')}
                   </p>
                   <p className="text-base font-semibold mt-1 truncate" style={{ color: '#1E2421' }}>
                     {user.name}
@@ -884,7 +1011,7 @@ export default function DonorDashboard() {
                 </div>
                 <div className="sbdn-subcard p-4">
                   <p className="text-xs font-semibold uppercase" style={{ color: '#55605B' }}>
-                    Email Address
+                    {t('emailAddress')}
                   </p>
                   <p className="text-base font-semibold mt-1 truncate" style={{ color: '#1E2421' }}>
                     {user.email}
@@ -892,26 +1019,28 @@ export default function DonorDashboard() {
                 </div>
                 <div className="sbdn-subcard p-4">
                   <p className="text-xs font-semibold uppercase" style={{ color: '#55605B' }}>
-                    Registered Blood Group
+                    {tr('registeredBloodGroupLabel', 'Registered Blood Group')}
                   </p>
-                  <p className="notranslate text-base font-semibold mt-1" style={{ color: '#1F5C4D' }}>
-                    {user.blood_group || 'Not Specified'}
+                  <p className="text-base font-semibold mt-1" style={{ color: '#1F5C4D' }}>
+                    {user.blood_group || tr('notSpecifiedDefault', 'Not Specified')}
                   </p>
                 </div>
                 <div className="sbdn-subcard p-4">
                   <p className="text-xs font-semibold uppercase" style={{ color: '#55605B' }}>
-                    Current Standby Status
+                    {tr('currentStandbyStatusLabel', 'Current Standby Status')}
                   </p>
                   <p className="text-base font-semibold mt-1" style={{ color: '#1F5C4D' }}>
-                    {isAvailable ? 'Active & Available' : 'Resting / Unavailable'}
+                    {isAvailable
+                      ? tr('activeAndAvailableText', 'Active & Available')
+                      : tr('restingUnavailableText', 'Resting / Unavailable')}
                   </p>
                 </div>
                 {user.next_eligible_date && (
                   <div className="sm:col-span-2 sbdn-subcard p-4" style={{ borderColor: '#1F5C4D' }}>
                     <p className="text-xs font-semibold uppercase" style={{ color: '#1F5C4D' }}>
-                      Next Eligible Donation Date
+                      {tr('nextEligibleDateLabel', 'Next Eligible Donation Date')}
                     </p>
-                    <p className="notranslate text-base font-semibold mt-1" style={{ color: '#1E2421' }}>
+                    <p className="text-base font-semibold mt-1" style={{ color: '#1E2421' }}>
                       {new Date(user.next_eligible_date).toLocaleDateString([], { dateStyle: 'full' })}
                     </p>
                   </div>

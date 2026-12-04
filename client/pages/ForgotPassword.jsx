@@ -1,7 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import API from '../services/api';
+import { useLanguage } from '../context/LanguageContext';
 
 export default function ForgotPassword() {
   const [step, setStep] = useState(1);
@@ -10,43 +11,21 @@ export default function ForgotPassword() {
   const [newPassword, setNewPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  const [selectedLang, setSelectedLang] = useState('en');
+  const { lang, setLang, t } = useLanguage();
   const navigate = useNavigate();
 
-  useEffect(() => {
-    const match = document.cookie.match(/googtrans=\/en\/([a-z]{2})/);
-    if (match && match[1]) {
-      setSelectedLang(match[1]);
-    }
-  }, []);
+  const tr = (key, fallback) => {
+    const val = t(key);
+    return val === key ? fallback : val;
+  };
 
   const handleLanguageChange = (e) => {
-    const lang = e.target.value;
-    setSelectedLang(lang);
-
-    if (lang === 'en') {
-      document.cookie = 'googtrans=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;';
-      document.cookie = 'googtrans=; expires=Thu, 01 Jan 1970 00:00:00 UTC; domain=' + document.domain + '; path=/;';
-      window.location.reload();
-      return;
-    }
-
-    const applyGoogleTranslate = () => {
-      const googleSelect = document.querySelector('.goog-te-combo');
-      if (googleSelect) {
-        googleSelect.value = lang;
-        googleSelect.dispatchEvent(new Event('change'));
-        return true;
-      }
-      return false;
-    };
-
-    if (!applyGoogleTranslate()) {
-      const interval = setInterval(() => {
-        if (applyGoogleTranslate()) {
-          clearInterval(interval);
-        }
-      }, 30);
+    const nextLang = e.target.value;
+    setLang(nextLang);
+    localStorage.setItem('lang', nextLang);
+    document.cookie = `googtrans=/en/${nextLang}; path=/;`;
+    if (window.location.hostname && window.location.hostname !== 'localhost') {
+      document.cookie = `googtrans=/en/${nextLang}; domain=${window.location.hostname}; path=/;`;
     }
   };
 
@@ -60,7 +39,10 @@ export default function ForgotPassword() {
     if (isPhone) {
       const ethPhoneRegex = /^(07|09)\d{8}$/;
       if (!ethPhoneRegex.test(trimmedInput)) {
-        const errorMsg = 'Phone number must be exactly 10 digits and start with 07 or 09.';
+        const errorMsg = tr(
+          'ethPhoneValidationError',
+          'Phone number must be exactly 10 digits and start with 07 or 09.'
+        );
         setError(errorMsg);
         toast.error(errorMsg);
         return;
@@ -68,7 +50,7 @@ export default function ForgotPassword() {
     }
 
     setLoading(true);
-    const loadingToast = toast.loading('Sending verification OTP...');
+    const loadingToast = toast.loading(tr('sendingOtpLoadingToast', 'Sending verification OTP...'));
 
     try {
       const res = await API.post('/auth/forgot-password', {
@@ -77,11 +59,11 @@ export default function ForgotPassword() {
         identifier: trimmedInput,
       });
       toast.dismiss(loadingToast);
-      toast.success(res.data.message || 'OTP code sent successfully!');
+      toast.success(res.data.message || tr('otpSentSuccessToast', 'OTP code sent successfully!'));
       setStep(2);
     } catch (err) {
       toast.dismiss(loadingToast);
-      const errMsg = err.response?.data?.error || 'Failed to send OTP code.';
+      const errMsg = err.response?.data?.error || tr('otpSendErrorToast', 'Failed to send OTP code.');
       setError(errMsg);
       toast.error(errMsg);
     } finally {
@@ -93,7 +75,7 @@ export default function ForgotPassword() {
     e.preventDefault();
     setError('');
     setLoading(true);
-    const loadingToast = toast.loading('Verifying OTP & updating password...');
+    const loadingToast = toast.loading(tr('verifyingOtpResetToast', 'Verifying OTP & updating password...'));
 
     try {
       const trimmedInput = identifier.trim();
@@ -107,13 +89,14 @@ export default function ForgotPassword() {
         newPassword,
       });
       toast.dismiss(loadingToast);
-      toast.success(res.data.message || 'Password successfully reset!');
+      toast.success(res.data.message || tr('passwordResetSuccessToast', 'Password successfully reset!'));
       setTimeout(() => {
         navigate('/login');
       }, 2000);
     } catch (err) {
       toast.dismiss(loadingToast);
-      const errMsg = err.response?.data?.error || 'Invalid OTP or failed to reset password.';
+      const errMsg =
+        err.response?.data?.error || tr('verifyOtpErrorToast', 'Invalid OTP or failed to reset password.');
       setError(errMsg);
       toast.error(errMsg);
     } finally {
@@ -166,12 +149,14 @@ export default function ForgotPassword() {
               <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" />
             </svg>
           </span>
-          <span className="sbdn-serif font-bold text-lg" style={{ color: '#1E2421' }}>SBDN Enterprise</span>
+          <span className="sbdn-serif font-bold text-lg" style={{ color: '#1E2421' }}>
+            {tr('brandEnterpriseTitle', 'SBDN Enterprise')}
+          </span>
         </Link>
 
         <select
           aria-label="Select language"
-          value={selectedLang}
+          value={lang}
           onChange={handleLanguageChange}
           className="notranslate cursor-pointer text-sm font-medium px-4 py-2 rounded-full"
           style={{
@@ -206,12 +191,12 @@ export default function ForgotPassword() {
             </svg>
           </div>
           <h2 className="sbdn-serif text-2xl sm:text-3xl font-semibold pt-1" style={{ color: '#1E2421' }}>
-            Password Recovery
+            {tr('passwordRecoveryHeading', 'Password Recovery')}
           </h2>
           <p className="text-sm" style={{ color: '#55605B' }}>
             {step === 1
-              ? 'Enter your registered email or 10-digit phone number.'
-              : 'Enter the 6-digit OTP code and your new password.'}
+              ? tr('recoveryStep1Desc', 'Enter your registered email or 10-digit phone number.')
+              : tr('recoveryStep2Desc', 'Enter the 6-digit OTP code and your new password.')}
           </p>
         </div>
 
@@ -232,7 +217,7 @@ export default function ForgotPassword() {
           <form className="space-y-5" onSubmit={handleRequestOTP}>
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wider mb-1.5" style={{ color: '#55605B' }}>
-                Email Address or Phone Number
+                {tr('emailOrPhoneLabel', 'Email Address or Phone Number')}
               </label>
               <input
                 type="text"
@@ -240,7 +225,7 @@ export default function ForgotPassword() {
                 value={identifier}
                 onChange={(e) => setIdentifier(e.target.value)}
                 className="sbdn-input"
-                placeholder="name@example.com or +251901072272"
+                placeholder={tr('emailOrPhonePlaceholder', 'name@example.com or +251901072272')}
               />
             </div>
 
@@ -250,14 +235,16 @@ export default function ForgotPassword() {
               className="w-full h-14 px-6 font-semibold text-base rounded-[12px] transition cursor-pointer"
               style={{ backgroundColor: '#1F5C4D', color: '#F5EEE2' }}
             >
-              {loading ? 'Sending OTP...' : 'Send Verification OTP →'}
+              {loading
+                ? tr('sendingOtpBtnLoading', 'Sending OTP...')
+                : tr('sendVerificationOtpBtn', 'Send Verification OTP →')}
             </button>
           </form>
         ) : (
           <form className="space-y-5" onSubmit={handleVerifyAndReset}>
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wider mb-1.5" style={{ color: '#55605B' }}>
-                6-Digit OTP Code
+                {tr('sixDigitOtpLabel', '6-Digit OTP Code')}
               </label>
               <input
                 type="text"
@@ -265,14 +252,14 @@ export default function ForgotPassword() {
                 maxLength="6"
                 value={otp}
                 onChange={(e) => setOtp(e.target.value)}
-                className="notranslate sbdn-input font-semibold tracking-widest text-center text-lg"
+                className="sbdn-input font-semibold tracking-widest text-center text-lg"
                 placeholder="123456"
               />
             </div>
 
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wider mb-1.5" style={{ color: '#55605B' }}>
-                New Password
+                {tr('newPasswordLabel', 'New Password')}
               </label>
               <input
                 type="password"
@@ -290,20 +277,22 @@ export default function ForgotPassword() {
               className="w-full h-14 px-6 font-semibold text-base rounded-[12px] transition cursor-pointer"
               style={{ backgroundColor: '#1F5C4D', color: '#F5EEE2' }}
             >
-              {loading ? 'Verifying...' : 'Verify & Reset Password →'}
+              {loading
+                ? tr('verifyingBtnLoading', 'Verifying...')
+                : tr('verifyAndResetPasswordBtn', 'Verify & Reset Password →')}
             </button>
           </form>
         )}
 
         <div className="text-center pt-3" style={{ borderTop: '1px solid #DDD5C5' }}>
           <Link to="/login" className="text-sm font-medium" style={{ color: '#55605B' }}>
-            ← Back to Sign In
+            {tr('backToSignInLink', '← Back to Sign In')}
           </Link>
         </div>
       </div>
 
       <div className="max-w-md w-full mx-auto mt-6 text-center text-xs" style={{ color: '#55605B' }}>
-        © 2026 SBDN Ethiopia. All rights reserved.
+        {tr('copyrightSbdn2026', '© 2026 SBDN Ethiopia. All rights reserved.')}
       </div>
     </div>
   );

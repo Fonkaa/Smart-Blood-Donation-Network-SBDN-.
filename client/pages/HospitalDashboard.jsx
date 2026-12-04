@@ -4,6 +4,7 @@ import toast from 'react-hot-toast';
 import API from '../services/api';
 import DashboardLayout from '../components/DashboardLayout';
 import { socket } from '../services/socket';
+import { useLanguage } from '../context/LanguageContext';
 import {
   BarChart,
   Bar,
@@ -31,14 +32,14 @@ function haversineMeters(lat1, lon1, lat2, lon2) {
   return R * c;
 }
 
-async function resolveLocationCoords(keyword, fallbackLat, fallbackLng) {
+async function resolveLocationCoords(keyword, fallbackLat, fallbackLng, fallbackLabel = 'Hospital Coordinates') {
   const latNum = parseFloat(fallbackLat);
   const lngNum = parseFloat(fallbackLng);
   const hasFallback = !Number.isNaN(latNum) && !Number.isNaN(lngNum);
 
   const cleaned = (keyword || '').trim();
   if (!cleaned) {
-    return hasFallback ? { lat: latNum, lng: lngNum, displayName: 'Hospital Coordinates' } : null;
+    return hasFallback ? { lat: latNum, lng: lngNum, displayName: fallbackLabel } : null;
   }
 
   try {
@@ -92,7 +93,13 @@ export default function HospitalDashboard() {
   });
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('inventory');
+  const { t } = useLanguage();
   const navigate = useNavigate();
+
+  const tr = (key, fallback) => {
+    const val = t(key);
+    return val === key ? fallback : val;
+  };
 
   useEffect(() => {
     const storedUser = JSON.parse(localStorage.getItem('user'));
@@ -191,20 +198,25 @@ export default function HospitalDashboard() {
       // Fallback to socket broadcast if directory lookup is restricted
     }
 
+    const reqBg = createdRequest?.blood_group || formData.blood_group;
+    const reqUnits = createdRequest?.units_needed || formData.units_needed;
+    const reqLoc = createdRequest?.location || formData.location;
+    const hospName = user?.hospital_name || user?.name || tr('hospitalFallbackName', 'Hospital');
+
     const alertPayload = {
       requestId: createdRequest?.id,
-      blood_group: createdRequest?.blood_group || formData.blood_group,
-      units_needed: createdRequest?.units_needed || formData.units_needed,
+      blood_group: reqBg,
+      units_needed: reqUnits,
       urgency_level: createdRequest?.urgency_level || formData.urgency_level,
-      location: createdRequest?.location || formData.location,
+      location: reqLoc,
       radiusMeters: PROXIMITY_RADIUS_METERS,
       targetDonorIds: nearbyDonorIds,
-      title: `Urgent ${createdRequest?.blood_group || formData.blood_group} Request Within 100m`,
-      message: `${user?.hospital_name || user?.name || 'Hospital'} needs ${
-        createdRequest?.units_needed || formData.units_needed
-      } unit(s) of ${createdRequest?.blood_group || formData.blood_group} at ${
-        createdRequest?.location || formData.location
-      }.`,
+      title: tr('alertTitle100m', 'Urgent {bg} Request Within 100m').replace('{bg}', reqBg),
+      message: tr('alertMessage100m', '{hospital} needs {units} unit(s) of {bg} at {location}.')
+        .replace('{hospital}', hospName)
+        .replace('{units}', reqUnits)
+        .replace('{bg}', reqBg)
+        .replace('{location}', reqLoc),
     };
 
     socket.emit('broadcast_100m_alert', alertPayload);
@@ -221,9 +233,14 @@ export default function HospitalDashboard() {
 
   const handleCreateRequest = async (e) => {
     e.preventDefault();
-    const loadingToast = toast.loading('Locating area & broadcasting 100m alert...');
+    const loadingToast = toast.loading(tr('locatingBroadcastingToast', 'Locating area & broadcasting 100m alert...'));
     try {
-      const coords = await resolveLocationCoords(formData.location, user?.latitude, user?.longitude);
+      const coords = await resolveLocationCoords(
+        formData.location,
+        user?.latitude,
+        user?.longitude,
+        tr('hospitalCoordsFallback', 'Hospital Coordinates')
+      );
       const payload = {
         ...formData,
         ...(coords ? { latitude: coords.lat, longitude: coords.lng } : {}),
@@ -236,8 +253,11 @@ export default function HospitalDashboard() {
       toast.dismiss(loadingToast);
       toast.success(
         nearbyCount > 0
-          ? `Emergency broadcasted! Notified ${nearbyCount} matching donor(s) within 100m.`
-          : 'Emergency blood request broadcasted to donors within 100m of the location!'
+          ? tr('broadcastNotifiedCountToast', 'Emergency broadcasted! Notified {count} matching donor(s) within 100m.').replace(
+              '{count}',
+              nearbyCount
+            )
+          : tr('broadcastDefaultSuccessToast', 'Emergency blood request broadcasted to donors within 100m of the location!')
       );
 
       await fetchHospitalData();
@@ -245,22 +265,22 @@ export default function HospitalDashboard() {
       setActiveTab('tracker');
     } catch (err) {
       toast.dismiss(loadingToast);
-      toast.error(err.response?.data?.error || 'Failed to broadcast request.');
+      toast.error(err.response?.data?.error || tr('broadcastErrorToast', 'Failed to broadcast request.'));
     }
   };
 
   const handleUpdateInventory = async (e) => {
     e.preventDefault();
-    const loadingToast = toast.loading('Updating inventory...');
+    const loadingToast = toast.loading(tr('updatingInventoryToast', 'Updating inventory...'));
     try {
       await API.post('/hospital/inventory', inventoryForm);
       toast.dismiss(loadingToast);
-      toast.success('Blood inventory stock updated successfully!');
+      toast.success(tr('inventoryUpdatedToast', 'Blood inventory stock updated successfully!'));
       fetchHospitalData();
       fetchNetworkInventory();
     } catch (err) {
       toast.dismiss(loadingToast);
-      toast.error('Failed to update inventory stock.');
+      toast.error(tr('inventoryUpdateErrorToast', 'Failed to update inventory stock.'));
     }
   };
 
@@ -319,13 +339,16 @@ export default function HospitalDashboard() {
 
   const handleCompleteDonation = async (appointmentId) => {
     if (!appointmentId) {
-      toast.error('No active appointment found. Please schedule first.');
+      toast.error(tr('noActiveApptToCompleteToast', 'No active appointment found. Please schedule first.'));
       return;
     }
 
     if (
       !window.confirm(
-        'Mark this donation as successfully completed? This will award +50 reward points, mark the request Fulfilled, and hide it from other donors with this blood type.'
+        tr(
+          'confirmCompleteDonationMsg',
+          'Mark this donation as successfully completed? This will award +50 reward points, mark the request Fulfilled, and hide it from other donors with this blood type.'
+        )
       )
     )
       return;
@@ -339,7 +362,7 @@ export default function HospitalDashboard() {
       (d) => String(d.appointment_id) === String(appointmentId)
     );
 
-    const loadingToast = toast.loading('Completing donation & awarding +50 points...');
+    const loadingToast = toast.loading(tr('completingDonationToast', 'Completing donation & awarding +50 points...'));
     try {
       let res;
       try {
@@ -362,7 +385,7 @@ export default function HospitalDashboard() {
 
       toast.dismiss(loadingToast);
       toast.custom(
-        (t) => (
+        (toastObj) => (
           <div
             style={{
               backgroundColor: '#121212',
@@ -375,7 +398,7 @@ export default function HospitalDashboard() {
               alignItems: 'center',
               gap: '10px',
               boxShadow: '0 10px 25px rgba(0, 0, 0, 0.45)',
-              opacity: t.visible ? 1 : 0,
+              opacity: toastObj.visible ? 1 : 0,
               transition: 'opacity 150ms ease',
             }}
           >
@@ -389,7 +412,7 @@ export default function HospitalDashboard() {
               }}
             />
             <span style={{ fontSize: '13px', fontWeight: 600 }}>
-              Donation is successful
+              {tr('donationSuccessfulBanner', 'Donation is successful')}
             </span>
           </div>
         ),
@@ -398,7 +421,7 @@ export default function HospitalDashboard() {
       await fetchHospitalData();
     } catch (err) {
       toast.dismiss(loadingToast);
-      toast.error(err.response?.data?.error || 'Failed to complete donation process.');
+      toast.error(err.response?.data?.error || tr('completeDonationErrorToast', 'Failed to complete donation process.'));
     }
   };
 
@@ -413,14 +436,14 @@ export default function HospitalDashboard() {
       };
     });
 
-    (Array.isArray(transfers) ? transfers : []).forEach((tr) => {
-      const bg = String(tr.blood_group || '').trim().toUpperCase();
-      const units = Number(tr.units_requested ?? tr.units ?? 0) || 0;
-      const status = String(tr.status || '').toLowerCase();
+    (Array.isArray(transfers) ? transfers : []).forEach((trItem) => {
+      const bg = String(trItem.blood_group || '').trim().toUpperCase();
+      const units = Number(trItem.units_requested ?? trItem.units ?? 0) || 0;
+      const status = String(trItem.status || '').toLowerCase();
 
       if (!map[bg]) {
         map[bg] = {
-          bloodGroup: bg || 'Other',
+          bloodGroup: bg || tr('otherGroupLabel', 'Other'),
           acceptedTransferredUnits: 0,
           requestedUnits: 0,
           pendingUnits: 0,
@@ -449,16 +472,17 @@ export default function HospitalDashboard() {
 
   const handlePrintPDFReport = () => {
     const generatedAt = new Date().toLocaleString();
-    const hospitalLabel = user?.hospital_name || user?.name || 'Network Hospital';
+    const hospitalLabel = user?.hospital_name || user?.name || tr('networkHospitalDefault', 'Network Hospital');
+    const naText = tr('notApplicableShort', 'N/A');
 
     const inventoryRows = inventory
       .map(
         (i) => `
         <tr>
           <td><b>${i.blood_group}</b></td>
-          <td>${i.component_type || 'Whole Blood'}</td>
+          <td>${i.component_type || tr('compWholeBlood', 'Whole Blood')}</td>
           <td>${i.units_available ?? 0}</td>
-          <td>${(i.units_available ?? 0) <= 2 ? 'Low Stock' : 'Stable'}</td>
+          <td>${(i.units_available ?? 0) <= 2 ? tr('stockLow', 'Low Stock') : tr('stockStable', 'Stable')}</td>
         </tr>
       `
       )
@@ -470,22 +494,26 @@ export default function HospitalDashboard() {
         const donorsList = Array.isArray(req.responses) ? req.responses : [];
         const donorsSummary =
           donorsList.length === 0
-            ? 'No responding donors'
+            ? tr('pdfNoRespondingDonors', 'No responding donors')
             : donorsList
                 .map(
                   (d) =>
-                    `${d.name || 'Donor'} (${d.blood_group || req.blood_group}) - ${
-                      d.appointment_status || 'Responded'
-                    } - ${d.phone || 'N/A'}`
+                    `${d.name || tr('donorDefaultLabel', 'Donor')} (${d.blood_group || req.blood_group}) - ${
+                      d.appointment_status || tr('statusRespondedDefault', 'Responded')
+                    } - ${d.phone || naText}`
                 )
                 .join('<br/>');
 
         return `
           <tr>
-            <td><b>${req.blood_group}</b> (${req.units_needed} Unit(s))</td>
-            <td>${req.urgency_level || 'High'}</td>
-            <td>${req.location || 'Main Ward'}</td>
-            <td>${fulfilled ? 'Fulfilled (Hidden from other donors)' : req.status || 'Active'}</td>
+            <td><b>${req.blood_group}</b> (${req.units_needed} ${tr('unitSingularSuffix', 'Unit(s)')})</td>
+            <td>${req.urgency_level || tr('urgencyHighDefault', 'High')}</td>
+            <td>${req.location || tr('mainWardDefault', 'Main Ward')}</td>
+            <td>${
+              fulfilled
+                ? tr('pdfFulfilledHiddenStatus', 'Fulfilled (Hidden from other donors)')
+                : req.status || tr('statusActiveDefault', 'Active')
+            }</td>
             <td>${donorsSummary}</td>
           </tr>
         `;
@@ -493,9 +521,9 @@ export default function HospitalDashboard() {
       .join('');
 
     const transferRows = transfers
-      .map((tr) => {
-        const isProvider = tr.provider_hospital_id === user?.id;
-        const statusLower = String(tr.status || '').toLowerCase();
+      .map((trItem) => {
+        const isProvider = trItem.provider_hospital_id === user?.id;
+        const statusLower = String(trItem.status || '').toLowerCase();
         const isAcceptedTransferred =
           statusLower === 'approved' ||
           statusLower === 'accepted' ||
@@ -504,12 +532,16 @@ export default function HospitalDashboard() {
 
         return `
           <tr>
-            <td><b>${tr.blood_group}</b></td>
-            <td>${tr.units_requested ?? 0}</td>
-            <td>${isAcceptedTransferred ? tr.units_requested ?? 0 : 0}</td>
-            <td>${tr.status || 'Pending'}</td>
-            <td>${isProvider ? `Requested BY: ${tr.requester_name}` : `Requested FROM: ${tr.provider_name}`}</td>
-            <td>${tr.created_at ? new Date(tr.created_at).toLocaleString() : 'N/A'}</td>
+            <td><b>${trItem.blood_group}</b></td>
+            <td>${trItem.units_requested ?? 0}</td>
+            <td>${isAcceptedTransferred ? trItem.units_requested ?? 0 : 0}</td>
+            <td>${trItem.status || tr('statusPendingDefault', 'Pending')}</td>
+            <td>${
+              isProvider
+                ? `${tr('requestedByPrefix', 'Requested BY')}: ${trItem.requester_name}`
+                : `${tr('requestedFromPrefix', 'Requested FROM')}: ${trItem.provider_name}`
+            }</td>
+            <td>${trItem.created_at ? new Date(trItem.created_at).toLocaleString() : naText}</td>
           </tr>
         `;
       })
@@ -517,14 +549,14 @@ export default function HospitalDashboard() {
 
     const printWindow = window.open('', '_blank');
     if (!printWindow) {
-      toast.error('Pop-up blocked. Please allow pop-ups to export the PDF report.');
+      toast.error(tr('pdfPopupBlockedToast', 'Pop-up blocked. Please allow pop-ups to export the PDF report.'));
       return;
     }
 
     printWindow.document.write(`
       <html>
         <head>
-          <title>Hospital Blood Bank &amp; Exchange PDF Report</title>
+          <title>${tr('hospPdfTitle', 'Hospital Blood Bank & Exchange PDF Report')}</title>
           <style>
             body { font-family: Arial, sans-serif; color: #1E2421; padding: 28px; line-height: 1.45; }
             h1 { color: #1F5C4D; text-align: center; font-size: 21px; margin-bottom: 4px; }
@@ -537,30 +569,30 @@ export default function HospitalDashboard() {
           </style>
         </head>
         <body>
-          <h1>HOSPITAL BLOOD BANK &amp; EXCHANGE REPORT (PDF)</h1>
-          <h2>${hospitalLabel} — Smart Blood Donation Network (SBDN)</h2>
+          <h1>${tr('hospPdfHeading', 'HOSPITAL BLOOD BANK & EXCHANGE REPORT (PDF)')}</h1>
+          <h2>${hospitalLabel} — ${t('appName')}</h2>
           <div class="meta">
-            <strong>Generated On:</strong> ${generatedAt} &nbsp;|&nbsp;
-            <strong>Proximity Radius:</strong> ${PROXIMITY_RADIUS_METERS}m &nbsp;|&nbsp;
-            <strong>Total Units Accepted &amp; Transferred:</strong> ${totalAcceptedAndTransferredUnits}
+            <strong>${tr('pdfGeneratedOn', 'Generated On')}:</strong> ${generatedAt} &nbsp;|&nbsp;
+            <strong>${tr('pdfProximityRadiusLabel', 'Proximity Radius')}:</strong> ${PROXIMITY_RADIUS_METERS}m &nbsp;|&nbsp;
+            <strong>${tr('pdfTotalAcceptedTransferredLabel', 'Total Units Accepted & Transferred')}:</strong> ${totalAcceptedAndTransferredUnits}
           </div>
 
-          <div class="section-title">1. Hospital Blood Bank Inventory &amp; Component Stock</div>
+          <div class="section-title">1. ${tr('hospPdfSec1', 'Hospital Blood Bank Inventory & Component Stock')}</div>
           <table>
-            <tr><th>Blood Group</th><th>Component Type</th><th>Units Available</th><th>Status</th></tr>
-            ${inventoryRows || '<tr><td colspan="4">No inventory records available.</td></tr>'}
+            <tr><th>${t('bloodGroup')}</th><th>${tr('componentTypeLabel', 'Component Type')}</th><th>${tr('unitsAvailableLabel', 'Units Available')}</th><th>${t('status')}</th></tr>
+            ${inventoryRows || `<tr><td colspan="4">${tr('hospPdfNoInventory', 'No inventory records available.')}</td></tr>`}
           </table>
 
-          <div class="section-title">2. Emergency Broadcasts &amp; Donor Responses</div>
+          <div class="section-title">2. ${tr('hospPdfSec2', 'Emergency Broadcasts & Donor Responses')}</div>
           <table>
-            <tr><th>Target</th><th>Urgency</th><th>Location</th><th>Request Status</th><th>Responding Donors</th></tr>
-            ${broadcastRows || '<tr><td colspan="5">No broadcasts recorded.</td></tr>'}
+            <tr><th>${tr('hospPdfTargetCol', 'Target')}</th><th>${tr('urgencyLabelPrefix', 'Urgency')}</th><th>${tr('locationLabel', 'Location')}</th><th>${tr('hospPdfReqStatusCol', 'Request Status')}</th><th>${tr('hospPdfRespondingDonorsCol', 'Responding Donors')}</th></tr>
+            ${broadcastRows || `<tr><td colspan="5">${tr('hospPdfNoBroadcasts', 'No broadcasts recorded.')}</td></tr>`}
           </table>
 
-          <div class="section-title">3. Inter-Hospital Blood Exchange &amp; Transferred Units</div>
+          <div class="section-title">3. ${tr('hospPdfSec3', 'Inter-Hospital Blood Exchange & Transferred Units')}</div>
           <table>
-            <tr><th>Blood Group</th><th>Units Requested</th><th>Units Accepted &amp; Transferred</th><th>Status</th><th>Counterparty</th><th>Date</th></tr>
-            ${transferRows || '<tr><td colspan="6">No transfer records available.</td></tr>'}
+            <tr><th>${t('bloodGroup')}</th><th>${tr('hospPdfUnitsReqCol', 'Units Requested')}</th><th>${tr('hospPdfUnitsAccCol', 'Units Accepted & Transferred')}</th><th>${t('status')}</th><th>${tr('hospPdfCounterpartyCol', 'Counterparty')}</th><th>${tr('hospPdfDateCol', 'Date')}</th></tr>
+            ${transferRows || `<tr><td colspan="6">${tr('hospPdfNoTransfers', 'No transfer records available.')}</td></tr>`}
           </table>
         </body>
       </html>
@@ -570,14 +602,14 @@ export default function HospitalDashboard() {
     setTimeout(() => {
       printWindow.print();
     }, 400);
-    toast.success('PDF report view opened—choose "Save as PDF" in the print dialog.');
+    toast.success(tr('pdfViewOpenedToast', 'PDF report view opened—choose "Save as PDF" in the print dialog.'));
   };
 
   const navItems = [
-    { id: 'inventory', label: 'Blood Bank Inventory', icon: '🩸' },
-    { id: 'broadcast', label: 'Broadcast Emergency', icon: '📢' },
-    { id: 'tracker', label: `Active Tracker (${myRequests.length})`, icon: '📋' },
-    { id: 'transfers', label: `Blood Exchange (${transfers.length})`, icon: '🔄' },
+    { id: 'inventory', label: tr('hospNavInventory', 'Blood Bank Inventory'), icon: '🩸' },
+    { id: 'broadcast', label: tr('hospNavBroadcast', 'Broadcast Emergency'), icon: '📢' },
+    { id: 'tracker', label: `${tr('hospNavTracker', 'Active Tracker')} (${myRequests.length})`, icon: '📋' },
+    { id: 'transfers', label: `${tr('hospNavTransfers', 'Blood Exchange')} (${transfers.length})`, icon: '🔄' },
   ];
 
   if (!user) return null;
@@ -630,10 +662,10 @@ export default function HospitalDashboard() {
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
               <div className="min-w-0">
                 <h2 className="sbdn-serif text-lg sm:text-xl font-semibold" style={{ color: '#1E2421' }}>
-                  Hospital Blood Bank Inventory &amp; Stock
+                  {tr('hospInventoryHeading', 'Hospital Blood Bank Inventory & Stock')}
                 </h2>
                 <p className="text-xs" style={{ color: '#55605B' }}>
-                  Units available per blood group and component type.
+                  {tr('hospInventorySub', 'Units available per blood group and component type.')}
                 </p>
               </div>
               <button
@@ -642,23 +674,23 @@ export default function HospitalDashboard() {
                 className="w-full sm:w-auto px-4 py-2.5 rounded-[12px] text-xs font-semibold transition cursor-pointer text-center shrink-0"
                 style={{ backgroundColor: '#1F5C4D', color: '#F5EEE2' }}
               >
-                Export PDF Report
+                {tr('exportPdfReportBtn', 'Export PDF Report')}
               </button>
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
               <form onSubmit={handleUpdateInventory} className="sbdn-subcard p-5 space-y-4">
                 <h3 className="sbdn-serif font-semibold text-base" style={{ color: '#1E2421' }}>
-                  Update Stock Units
+                  {tr('updateStockUnitsTitle', 'Update Stock Units')}
                 </h3>
                 <div>
                   <label className="block text-xs font-semibold uppercase tracking-wider mb-1" style={{ color: '#55605B' }}>
-                    Blood Group
+                    {t('bloodGroup')}
                   </label>
                   <select
                     value={inventoryForm.blood_group}
                     onChange={(e) => setInventoryForm({ ...inventoryForm, blood_group: e.target.value })}
-                    className="notranslate sbdn-field cursor-pointer"
+                    className="sbdn-field cursor-pointer"
                   >
                     {BLOOD_GROUPS.map((bg) => (
                       <option key={bg} value={bg}>
@@ -670,7 +702,7 @@ export default function HospitalDashboard() {
 
                 <div>
                   <label className="block text-xs font-semibold uppercase tracking-wider mb-1" style={{ color: '#55605B' }}>
-                    Component Type
+                    {tr('componentTypeLabel', 'Component Type')}
                   </label>
                   <select
                     value={inventoryForm.component_type}
@@ -679,7 +711,13 @@ export default function HospitalDashboard() {
                   >
                     {COMPONENT_TYPES.map((comp) => (
                       <option key={comp} value={comp}>
-                        {comp}
+                        {comp === 'Whole Blood'
+                          ? tr('compWholeBlood', 'Whole Blood')
+                          : comp === 'Red Blood Cells'
+                          ? tr('compRbc', 'Red Blood Cells')
+                          : comp === 'Plasma'
+                          ? tr('compPlasma', 'Plasma')
+                          : tr('compPlatelets', 'Platelets')}
                       </option>
                     ))}
                   </select>
@@ -687,7 +725,7 @@ export default function HospitalDashboard() {
 
                 <div>
                   <label className="block text-xs font-semibold uppercase tracking-wider mb-1" style={{ color: '#55605B' }}>
-                    Units Available
+                    {tr('unitsAvailableLabel', 'Units Available')}
                   </label>
                   <input
                     type="number"
@@ -696,7 +734,7 @@ export default function HospitalDashboard() {
                     onChange={(e) =>
                       setInventoryForm({ ...inventoryForm, units_available: parseInt(e.target.value, 10) || 0 })
                     }
-                    className="notranslate sbdn-field"
+                    className="sbdn-field"
                     required
                   />
                 </div>
@@ -706,7 +744,7 @@ export default function HospitalDashboard() {
                   className="w-full py-2.5 rounded-[12px] font-semibold text-xs transition cursor-pointer"
                   style={{ backgroundColor: '#1F5C4D', color: '#F5EEE2' }}
                 >
-                  Save Stock Level
+                  {tr('saveStockLevelBtn', 'Save Stock Level')}
                 </button>
               </form>
 
@@ -726,7 +764,7 @@ export default function HospitalDashboard() {
                     >
                       <div>
                         <div className="flex justify-between items-center gap-1">
-                          <span className="notranslate sbdn-serif font-semibold text-lg" style={{ color: '#1E2421' }}>
+                          <span className="sbdn-serif font-semibold text-lg" style={{ color: '#1E2421' }}>
                             {group}
                           </span>
                           <span
@@ -737,16 +775,16 @@ export default function HospitalDashboard() {
                                 : { backgroundColor: '#EDE5D5', color: '#1F5C4D' }
                             }
                           >
-                            {totalUnits <= 2 ? 'Low Stock' : 'Stable'}
+                            {totalUnits <= 2 ? tr('stockLow', 'Low Stock') : tr('stockStable', 'Stable')}
                           </span>
                         </div>
 
                         <div className="mt-2">
-                          <p className="notranslate sbdn-serif text-2xl font-semibold" style={{ color: '#1F5C4D' }}>
+                          <p className="sbdn-serif text-2xl font-semibold" style={{ color: '#1F5C4D' }}>
                             {totalUnits}
                           </p>
                           <p className="text-xs uppercase font-medium" style={{ color: '#55605B' }}>
-                            Total Units
+                            {tr('totalUnitsLabel', 'Total Units')}
                           </p>
                         </div>
                       </div>
@@ -755,11 +793,19 @@ export default function HospitalDashboard() {
                         {COMPONENT_TYPES.map((comp) => {
                           const found = groupItems.find((i) => i.component_type === comp);
                           const compUnits = found ? Number(found.units_available) || 0 : 0;
+                          const compLabel =
+                            comp === 'Whole Blood'
+                              ? tr('compWholeBlood', 'Whole Blood')
+                              : comp === 'Red Blood Cells'
+                              ? tr('compRbc', 'Red Blood Cells')
+                              : comp === 'Plasma'
+                              ? tr('compPlasma', 'Plasma')
+                              : tr('compPlatelets', 'Platelets');
                           return (
                             <div key={comp} className="flex justify-between items-center gap-1">
-                              <span style={{ color: '#55605B' }}>{comp}</span>
-                              <span className="notranslate font-semibold" style={{ color: '#1E2421' }}>
-                                {compUnits} units
+                              <span style={{ color: '#55605B' }}>{compLabel}</span>
+                              <span className="font-semibold" style={{ color: '#1E2421' }}>
+                                {compUnits} {tr('unitsLowerSuffix', 'units')}
                               </span>
                             </div>
                           );
@@ -777,23 +823,28 @@ export default function HospitalDashboard() {
           <div className="sbdn-card p-5 sm:p-8 space-y-4">
             <div>
               <h2 className="sbdn-serif text-lg sm:text-xl font-semibold" style={{ color: '#1E2421' }}>
-                Broadcast Emergency Blood Request
+                {tr('broadcastHeading', 'Broadcast Emergency Blood Request')}
               </h2>
               <p className="text-xs" style={{ color: '#55605B' }}>
-                Targets donors with the selected blood group within <span className="notranslate">{PROXIMITY_RADIUS_METERS}</span> meters of the specified location and sends an alert notification.
+                {tr(
+                  'broadcastSubPrefix',
+                  'Targets donors with the selected blood group within'
+                )}{' '}
+                <span>{PROXIMITY_RADIUS_METERS}</span>{' '}
+                {tr('broadcastSubSuffix', 'meters of the specified location and sends an alert notification.')}
               </p>
             </div>
 
             <form onSubmit={handleCreateRequest} className="grid grid-cols-1 md:grid-cols-2 gap-5">
               <div className="min-w-0">
                 <label className="block text-xs font-semibold uppercase tracking-wider mb-1.5" style={{ color: '#55605B' }}>
-                  Blood Group Needed
+                  {tr('bloodGroupNeededLabel', 'Blood Group Needed')}
                 </label>
                 <select
                   name="blood_group"
                   value={formData.blood_group}
                   onChange={handleChange}
-                  className="notranslate sbdn-field cursor-pointer"
+                  className="sbdn-field cursor-pointer"
                 >
                   {BLOOD_GROUPS.map((bg) => (
                     <option key={bg} value={bg}>
@@ -805,7 +856,7 @@ export default function HospitalDashboard() {
 
               <div className="min-w-0">
                 <label className="block text-xs font-semibold uppercase tracking-wider mb-1.5" style={{ color: '#55605B' }}>
-                  Units Needed
+                  {tr('unitsNeededLabel', 'Units Needed')}
                 </label>
                 <input
                   name="units_needed"
@@ -814,13 +865,13 @@ export default function HospitalDashboard() {
                   value={formData.units_needed}
                   onChange={handleChange}
                   required
-                  className="notranslate sbdn-field"
+                  className="sbdn-field"
                 />
               </div>
 
               <div className="min-w-0">
                 <label className="block text-xs font-semibold uppercase tracking-wider mb-1.5" style={{ color: '#55605B' }}>
-                  Urgency Level
+                  {tr('urgencyLevelLabel', 'Urgency Level')}
                 </label>
                 <select
                   name="urgency_level"
@@ -828,22 +879,23 @@ export default function HospitalDashboard() {
                   onChange={handleChange}
                   className="sbdn-field cursor-pointer"
                 >
-                  <option value="Critical">Critical</option>
-                  <option value="High">High</option>
-                  <option value="Medium">Medium</option>
+                  <option value="Critical">{tr('urgencyCritical', 'Critical')}</option>
+                  <option value="High">{tr('urgencyHigh', 'High')}</option>
+                  <option value="Medium">{tr('urgencyMedium', 'Medium')}</option>
                 </select>
               </div>
 
               <div className="min-w-0">
                 <label className="block text-xs font-semibold uppercase tracking-wider mb-1.5" style={{ color: '#55605B' }}>
-                  Location (<span className="notranslate">100m</span> Radius Target)
+                  {tr('locationRadiusLabelPrefix', 'Location')} (<span>100m</span>{' '}
+                  {tr('radiusTargetSuffix', 'Radius Target')})
                 </label>
                 <input
                   name="location"
                   type="text"
                   value={formData.location}
                   onChange={handleChange}
-                  placeholder="e.g., Addis Ababa or Emergency Ward 3"
+                  placeholder={tr('locationPlaceholderExample', 'e.g., Addis Ababa or Emergency Ward 3')}
                   required
                   className="sbdn-field"
                 />
@@ -855,7 +907,8 @@ export default function HospitalDashboard() {
                   className="w-full h-12 px-6 rounded-[12px] font-semibold text-sm transition cursor-pointer"
                   style={{ backgroundColor: '#1F5C4D', color: '#F5EEE2' }}
                 >
-                  Broadcast <span className="notranslate">100m</span> Alert to Nearby Donors Now →
+                  {tr('broadcastBtnPrefix', 'Broadcast')} <span>100m</span>{' '}
+                  {tr('broadcastBtnSuffix', 'Alert to Nearby Donors Now →')}
                 </button>
               </div>
             </form>
@@ -867,10 +920,13 @@ export default function HospitalDashboard() {
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-6">
               <div className="min-w-0">
                 <h2 className="sbdn-serif text-lg sm:text-xl font-semibold" style={{ color: '#1E2421' }}>
-                  Active Broadcasts &amp; Donor Responses
+                  {tr('activeTrackerHeading', 'Active Broadcasts & Donor Responses')}
                 </h2>
                 <p className="text-xs" style={{ color: '#55605B' }}>
-                  Once a donation is completed, <span className="notranslate">+50</span> reward points are awarded and the request is marked Fulfilled and hidden from other donors with that blood type.
+                  {tr(
+                    'activeTrackerSub',
+                    'Once a donation is completed, +50 reward points are awarded and the request is marked Fulfilled and hidden from other donors with that blood type.'
+                  )}
                 </p>
               </div>
               <button
@@ -879,23 +935,25 @@ export default function HospitalDashboard() {
                 className="px-4 py-2 rounded-[12px] text-xs font-semibold transition cursor-pointer shrink-0"
                 style={{ backgroundColor: '#1F5C4D', color: '#F5EEE2' }}
               >
-                Export PDF Report
+                {tr('exportPdfReportBtn', 'Export PDF Report')}
               </button>
             </div>
 
             {loading ? (
               <div className="py-12 text-center text-sm" style={{ color: '#55605B' }}>
-                Loading broadcasts...
+                {tr('loadingBroadcasts', 'Loading broadcasts...')}
               </div>
             ) : myRequests.length === 0 ? (
               <div className="sbdn-subcard border-dashed p-10 text-center text-sm" style={{ color: '#55605B' }}>
-                No emergency requests broadcasted yet. Use the broadcast tab to send an alert.
+                {tr('noBroadcastsYet', 'No emergency requests broadcasted yet. Use the broadcast tab to send an alert.')}
               </div>
             ) : (
               <div className="space-y-4">
                 {myRequests.map((req) => {
                   const fulfilled = isRequestFulfilledOrCompleted(req);
-                  const displayStatus = fulfilled ? 'Fulfilled' : req.status || 'Active';
+                  const displayStatus = fulfilled
+                    ? tr('statusFulfilledLabel', 'Fulfilled')
+                    : req.status || tr('statusActiveDefault', 'Active');
 
                   return (
                     <div key={req.id} className="sbdn-subcard p-4 sm:p-5 space-y-4">
@@ -912,18 +970,23 @@ export default function HospitalDashboard() {
                               {req.urgency_level}
                             </span>
                             <h3 className="font-semibold text-base break-words" style={{ color: '#1E2421' }}>
-                              Target: <span className="notranslate font-bold" style={{ color: '#1F5C4D' }}>{req.blood_group}</span> (
-                              <span className="notranslate">{req.units_needed}</span> Units)
+                              {tr('targetPrefix', 'Target')}:{' '}
+                              <span className="font-bold" style={{ color: '#1F5C4D' }}>
+                                {req.blood_group}
+                              </span>{' '}
+                              (<span>{req.units_needed}</span> {tr('unitsCapSuffix', 'Units')})
                             </h3>
                           </div>
                           <p className="text-xs mt-1 break-words" style={{ color: '#55605B' }}>
-                            Location: {req.location || 'Main Ward'} • Status:{' '}
+                            {tr('locationLabel', 'Location')}: {req.location || tr('mainWardDefault', 'Main Ward')} •{' '}
+                            {t('status')}:{' '}
                             <span className="font-semibold" style={{ color: '#1F5C4D' }}>
                               {displayStatus}
                             </span>
                             {fulfilled && (
                               <span className="ml-2 font-semibold" style={{ color: '#1E2421' }}>
-                                - Hidden from other <span className="notranslate">{req.blood_group}</span> donors
+                                — {tr('hiddenFromOtherDonorsPrefix', 'Hidden from other')}{' '}
+                                <span>{req.blood_group}</span> {tr('donorsLowerSuffix', 'donors')}
                               </span>
                             )}
                           </p>
@@ -932,12 +995,13 @@ export default function HospitalDashboard() {
 
                       <div>
                         <h4 className="text-xs font-semibold uppercase tracking-wider mb-2" style={{ color: '#55605B' }}>
-                          Responding Donors (<span className="notranslate">{req.responses?.length || 0}</span>)
+                          {tr('respondingDonorsHeading', 'Responding Donors')} (<span>{req.responses?.length || 0}</span>)
                         </h4>
 
                         {!req.responses || req.responses.length === 0 ? (
                           <p className="text-xs italic p-3 rounded-[12px]" style={{ backgroundColor: '#EDE5D5', color: '#55605B' }}>
-                            Waiting for donors to respond... Donors within <span className="notranslate">100m</span> are being notified.
+                            {tr('waitingForDonorsPrefix', 'Waiting for donors to respond... Donors within')}{' '}
+                            <span>100m</span> {tr('waitingForDonorsSuffix', 'are being notified.')}
                           </p>
                         ) : (
                           <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
@@ -956,14 +1020,14 @@ export default function HospitalDashboard() {
                                       {donor.name}
                                     </p>
                                     <p className="text-xs" style={{ color: '#55605B' }}>
-                                      Blood Group:{' '}
-                                      <span className="notranslate font-semibold" style={{ color: '#1F5C4D' }}>
+                                      {t('bloodGroup')}:{' '}
+                                      <span className="font-semibold" style={{ color: '#1F5C4D' }}>
                                         {donor.blood_group}
                                       </span>
                                     </p>
                                     {donor.appointment_status && (
                                       <p className="text-xs font-semibold mt-0.5" style={{ color: '#1F5C4D' }}>
-                                        Appt Status: {donor.appointment_status}
+                                        {tr('apptStatusPrefix', 'Appt Status')}: {donor.appointment_status}
                                       </p>
                                     )}
                                   </div>
@@ -974,7 +1038,7 @@ export default function HospitalDashboard() {
                                       className="px-3 py-2 rounded-[10px] text-xs font-semibold transition"
                                       style={{ backgroundColor: '#F5EEE2', color: '#1F5C4D', border: '1px solid #DDD5C5' }}
                                     >
-                                      <span className="notranslate">{donor.phone || 'Call'}</span>
+                                      <span>{donor.phone || tr('callBtnDefault', 'Call')}</span>
                                     </a>
 
                                     {isDonorCompleted ? (
@@ -982,14 +1046,14 @@ export default function HospitalDashboard() {
                                         className="px-3.5 py-2 rounded-[10px] text-xs font-semibold"
                                         style={{ backgroundColor: '#1F5C4D', color: '#F5EEE2' }}
                                       >
-                                        Donation is successful
+                                        {tr('donationSuccessfulBanner', 'Donation is successful')}
                                       </span>
                                     ) : (
                                       <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-1.5 w-full sm:w-auto mt-2 sm:mt-0 min-w-0">
                                         <input
                                           type="datetime-local"
                                           id={`appt-input-${donor.id}`}
-                                          className="notranslate px-2.5 py-1.5 rounded-[10px] text-xs font-medium w-full sm:w-auto min-w-0"
+                                          className="px-2.5 py-1.5 rounded-[10px] text-xs font-medium w-full sm:w-auto min-w-0"
                                           style={{ backgroundColor: '#F5EEE2', border: '1px solid #DDD5C5', color: '#1E2421' }}
                                         />
                                         <div className="flex items-center gap-1.5">
@@ -998,7 +1062,7 @@ export default function HospitalDashboard() {
                                             onClick={async () => {
                                               const dateVal = document.getElementById(`appt-input-${donor.id}`).value;
                                               if (!dateVal) {
-                                                toast.error('Please select a valid date and time.');
+                                                toast.error(tr('selectValidDateTimeToast', 'Please select a valid date and time.'));
                                                 return;
                                               }
                                               try {
@@ -1007,23 +1071,30 @@ export default function HospitalDashboard() {
                                                   donor_id: donor.id,
                                                   appointment_date: dateVal,
                                                 });
-                                                toast.success('Appointment successfully scheduled and sent to donor!');
+                                                toast.success(
+                                                  tr('apptScheduledSuccessToast', 'Appointment successfully scheduled and sent to donor!')
+                                                );
                                                 fetchHospitalData();
                                               } catch (err) {
-                                                toast.error('Failed to schedule appointment.');
+                                                toast.error(tr('apptScheduleErrorToast', 'Failed to schedule appointment.'));
                                               }
                                             }}
                                             className="flex-1 sm:flex-none px-3.5 py-2 rounded-[10px] text-xs font-semibold transition cursor-pointer"
                                             style={{ backgroundColor: '#F5EEE2', color: '#1E2421', border: '1px solid #DDD5C5' }}
                                           >
-                                            Schedule
+                                            {tr('scheduleBtn', 'Schedule')}
                                           </button>
 
                                           <button
                                             type="button"
                                             onClick={() => {
                                               if (!donor.appointment_id) {
-                                                toast.error("Error: No appointment record linked yet. Click 'Schedule' first.");
+                                                toast.error(
+                                                  tr(
+                                                    'noApptLinkedErrorToast',
+                                                    "Error: No appointment record linked yet. Click 'Schedule' first."
+                                                  )
+                                                );
                                                 return;
                                               }
                                               handleCompleteDonation(donor.appointment_id);
@@ -1035,7 +1106,7 @@ export default function HospitalDashboard() {
                                                 : { backgroundColor: '#DDD5C5', color: '#55605B', cursor: 'not-allowed' }
                                             }
                                           >
-                                            Complete
+                                            {tr('completeBtn', 'Complete')}
                                           </button>
                                         </div>
                                       </div>
@@ -1061,10 +1132,13 @@ export default function HospitalDashboard() {
               <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
                 <div className="min-w-0">
                   <h2 className="sbdn-serif text-lg sm:text-xl font-semibold" style={{ color: '#1E2421' }}>
-                    Inter-Hospital Exchange &amp; Transferred Units Chart
+                    {tr('exchangeChartHeading', 'Inter-Hospital Exchange & Transferred Units Chart')}
                   </h2>
                   <p className="text-xs" style={{ color: '#55605B' }}>
-                    Compares units accepted &amp; transferred across hospitals against total requested units by blood group.
+                    {tr(
+                      'exchangeChartSub',
+                      'Compares units accepted & transferred across hospitals against total requested units by blood group.'
+                    )}
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-3 shrink-0">
@@ -1072,8 +1146,8 @@ export default function HospitalDashboard() {
                     className="px-4 py-2 rounded-[12px] text-xs font-semibold"
                     style={{ backgroundColor: '#F5EEE2', border: '1px solid #DDD5C5', color: '#1F5C4D' }}
                   >
-                    Units Accepted &amp; Transferred:{' '}
-                    <span className="notranslate font-bold">{totalAcceptedAndTransferredUnits}</span>
+                    {tr('unitsAcceptedTransferredBadgePrefix', 'Units Accepted & Transferred')}:{' '}
+                    <span className="font-bold">{totalAcceptedAndTransferredUnits}</span>
                   </div>
                   <button
                     type="button"
@@ -1081,7 +1155,7 @@ export default function HospitalDashboard() {
                     className="px-4 py-2 rounded-[12px] text-xs font-semibold transition cursor-pointer"
                     style={{ backgroundColor: '#1F5C4D', color: '#F5EEE2' }}
                   >
-                    Export PDF Report
+                    {tr('exportPdfReportBtn', 'Export PDF Report')}
                   </button>
                 </div>
               </div>
@@ -1103,13 +1177,13 @@ export default function HospitalDashboard() {
                     <Legend wrapperStyle={{ fontSize: '12px' }} />
                     <Bar
                       dataKey="acceptedTransferredUnits"
-                      name="Units Accepted & Transferred"
+                      name={tr('chartSeriesAcceptedTransferred', 'Units Accepted & Transferred')}
                       fill="#1F5C4D"
                       radius={[6, 6, 0, 0]}
                     />
                     <Bar
                       dataKey="requestedUnits"
-                      name="Total Units Requested"
+                      name={tr('chartSeriesTotalRequested', 'Total Units Requested')}
                       fill="#9CA89E"
                       radius={[6, 6, 0, 0]}
                     />
@@ -1121,16 +1195,19 @@ export default function HospitalDashboard() {
             <div className="sbdn-card p-5 sm:p-8 space-y-6">
               <div>
                 <h2 className="sbdn-serif text-lg sm:text-xl font-semibold" style={{ color: '#1E2421' }}>
-                  Network Surplus Inventory (Inter-Hospital Exchange)
+                  {tr('networkSurplusHeading', 'Network Surplus Inventory (Inter-Hospital Exchange)')}
                 </h2>
                 <p className="text-xs" style={{ color: '#55605B' }}>
-                  Browse surplus blood units available across verified network hospitals and request transfers before broadcasting emergencies.
+                  {tr(
+                    'networkSurplusSub',
+                    'Browse surplus blood units available across verified network hospitals and request transfers before broadcasting emergencies.'
+                  )}
                 </p>
               </div>
 
               {networkInventory.length === 0 ? (
                 <div className="sbdn-subcard border-dashed p-8 text-center text-sm" style={{ color: '#55605B' }}>
-                  No surplus inventory currently available across other network hospitals.
+                  {tr('noNetworkSurplus', 'No surplus inventory currently available across other network hospitals.')}
                 </div>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -1139,29 +1216,35 @@ export default function HospitalDashboard() {
                       <div className="min-w-0">
                         <div className="flex justify-between items-center gap-2">
                           <span
-                            className="notranslate font-semibold text-xs px-2.5 py-1 rounded-full"
+                            className="font-semibold text-xs px-2.5 py-1 rounded-full"
                             style={{ backgroundColor: '#EDE5D5', color: '#1F5C4D', border: '1px solid #DDD5C5' }}
                           >
                             {item.blood_group} ({item.component_type})
                           </span>
-                          <span className="notranslate font-semibold text-sm shrink-0" style={{ color: '#1F5C4D' }}>
-                            {item.units_available} Units
+                          <span className="font-semibold text-sm shrink-0" style={{ color: '#1F5C4D' }}>
+                            {item.units_available} {tr('unitsCapSuffix', 'Units')}
                           </span>
                         </div>
                         <h4 className="font-semibold mt-2 break-words" style={{ color: '#1E2421' }}>
                           {item.hospital_name}
                         </h4>
                         <p className="text-xs break-words" style={{ color: '#55605B' }}>
-                          Address: {item.address || 'Network Location'}
+                          {tr('addressPrefix', 'Address')}: {item.address || tr('networkLocationDefault', 'Network Location')}
                         </p>
-                        <p className="notranslate text-xs" style={{ color: '#55605B' }}>
-                          Phone: {item.phone || 'Contact via network'}
+                        <p className="text-xs" style={{ color: '#55605B' }}>
+                          {tr('phonePrefix', 'Phone')}: {item.phone || tr('contactViaNetworkDefault', 'Contact via network')}
                         </p>
                       </div>
                       <button
                         type="button"
                         onClick={async () => {
-                          const units = prompt(`Enter number of units to request from ${item.hospital_name}:`, '1');
+                          const units = prompt(
+                            tr('requestUnitsPrompt', 'Enter number of units to request from {hospital}:').replace(
+                              '{hospital}',
+                              item.hospital_name
+                            ),
+                            '1'
+                          );
                           if (!units || isNaN(units)) return;
                           try {
                             await API.post('/transfers/request', {
@@ -1169,16 +1252,18 @@ export default function HospitalDashboard() {
                               blood_group: item.blood_group,
                               units_requested: parseInt(units, 10),
                             });
-                            toast.success('Transfer request submitted successfully!');
+                            toast.success(tr('transferRequestSubmittedToast', 'Transfer request submitted successfully!'));
                             fetchTransfers();
                           } catch (err) {
-                            toast.error(err.response?.data?.error || 'Failed to submit request.');
+                            toast.error(
+                              err.response?.data?.error || tr('transferRequestErrorToast', 'Failed to submit request.')
+                            );
                           }
                         }}
                         className="w-full py-2 rounded-[12px] text-xs font-semibold transition cursor-pointer"
                         style={{ backgroundColor: '#1F5C4D', color: '#F5EEE2' }}
                       >
-                        Request Transfer
+                        {tr('requestTransferBtn', 'Request Transfer')}
                       </button>
                     </div>
                   ))}
@@ -1188,21 +1273,24 @@ export default function HospitalDashboard() {
 
             <div className="sbdn-card p-5 sm:p-8 space-y-4">
               <h2 className="sbdn-serif text-lg sm:text-xl font-semibold" style={{ color: '#1E2421' }}>
-                Transfer Requests Activity
+                {tr('transferActivityHeading', 'Transfer Requests Activity')}
               </h2>
               <p className="text-xs" style={{ color: '#55605B' }}>
-                Incoming requests from other hospitals and outgoing requests you have made, including accepted &amp; transferred unit counts.
+                {tr(
+                  'transferActivitySub',
+                  'Incoming requests from other hospitals and outgoing requests you have made, including accepted & transferred unit counts.'
+                )}
               </p>
 
               {transfers.length === 0 ? (
                 <div className="sbdn-subcard border-dashed p-8 text-center text-sm" style={{ color: '#55605B' }}>
-                  No transfer requests recorded yet.
+                  {tr('noTransfersRecorded', 'No transfer requests recorded yet.')}
                 </div>
               ) : (
                 <div className="space-y-3">
-                  {transfers.map((tr) => {
-                    const isProvider = tr.provider_hospital_id === user.id;
-                    const statusLower = String(tr.status || '').toLowerCase();
+                  {transfers.map((trItem) => {
+                    const isProvider = trItem.provider_hospital_id === user.id;
+                    const statusLower = String(trItem.status || '').toLowerCase();
                     const isAcceptedTransferred =
                       statusLower === 'approved' ||
                       statusLower === 'accepted' ||
@@ -1211,7 +1299,7 @@ export default function HospitalDashboard() {
 
                     return (
                       <div
-                        key={tr.id}
+                        key={trItem.id}
                         className="sbdn-subcard p-4 flex flex-col md:flex-row justify-between items-start md:items-center gap-4"
                       >
                         <div className="min-w-0">
@@ -1220,67 +1308,70 @@ export default function HospitalDashboard() {
                               className="text-xs font-semibold px-2.5 py-0.5 rounded-full uppercase"
                               style={{ backgroundColor: '#EDE5D5', color: '#1F5C4D', border: '1px solid #DDD5C5' }}
                             >
-                              {tr.status}
+                              {trItem.status}
                             </span>
                             <span className="font-semibold text-sm" style={{ color: '#1E2421' }}>
-                              <span className="notranslate">{tr.units_requested}</span> Unit(s) of{' '}
-                              <span className="notranslate font-bold" style={{ color: '#1F5C4D' }}>
-                                {tr.blood_group}
+                              <span>{trItem.units_requested}</span> {tr('unitSingularSuffix', 'Unit(s)')}{' '}
+                              {tr('ofPreposition', 'of')}{' '}
+                              <span className="font-bold" style={{ color: '#1F5C4D' }}>
+                                {trItem.blood_group}
                               </span>
                             </span>
                             <span
                               className="text-xs font-semibold px-2.5 py-0.5 rounded-full"
                               style={{ backgroundColor: '#EDE5D5', color: '#1F5C4D' }}
                             >
-                              Accepted &amp; Transferred:{' '}
-                              <span className="notranslate">
-                                {isAcceptedTransferred ? tr.units_requested : 0}
-                              </span>{' '}
-                              Unit(s)
+                              {tr('acceptedTransferredShort', 'Accepted & Transferred')}:{' '}
+                              <span>{isAcceptedTransferred ? trItem.units_requested : 0}</span>{' '}
+                              {tr('unitSingularSuffix', 'Unit(s)')}
                             </span>
                           </div>
                           <p className="text-xs mt-1 break-words" style={{ color: '#55605B' }}>
-                            {isProvider ? `Requested BY: ${tr.requester_name}` : `Requested FROM: ${tr.provider_name}`}
+                            {isProvider
+                              ? `${tr('requestedByPrefix', 'Requested BY')}: ${trItem.requester_name}`
+                              : `${tr('requestedFromPrefix', 'Requested FROM')}: ${trItem.provider_name}`}
                           </p>
-                          <p className="notranslate text-xs" style={{ color: '#55605B' }}>
-                            Date: {new Date(tr.created_at).toLocaleString()}
+                          <p className="text-xs" style={{ color: '#55605B' }}>
+                            {tr('dateLabelPrefix', 'Date')}: {new Date(trItem.created_at).toLocaleString()}
                           </p>
                         </div>
 
-                        {isProvider && tr.status === 'Pending' && (
+                        {isProvider && trItem.status === 'Pending' && (
                           <div className="flex items-center gap-2 w-full md:w-auto shrink-0">
                             <button
                               type="button"
                               onClick={async () => {
                                 try {
-                                  await API.put(`/transfers/${tr.id}`, { status: 'Approved' });
-                                  toast.success('Transfer approved! Stock deducted and transferred.');
+                                  await API.put(`/transfers/${trItem.id}`, { status: 'Approved' });
+                                  toast.success(tr('transferApprovedToast', 'Transfer approved! Stock deducted and transferred.'));
                                   fetchTransfers();
                                   fetchHospitalData();
                                 } catch (err) {
-                                  toast.error(err.response?.data?.error || 'Failed to approve transfer.');
+                                  toast.error(
+                                    err.response?.data?.error || tr('transferApproveErrorToast', 'Failed to approve transfer.')
+                                  );
                                 }
                               }}
                               className="flex-1 md:flex-none px-3 py-2 rounded-[10px] text-xs font-semibold transition cursor-pointer text-center"
                               style={{ backgroundColor: '#1F5C4D', color: '#F5EEE2' }}
                             >
-                              Approve &amp; Send
+                              {tr('approveAndSendBtn', 'Approve & Send')}
                             </button>
                             <button
                               type="button"
                               onClick={async () => {
                                 try {
-                                  await API.put(`/transfers/${tr.id}`, { status: 'Rejected' });
-                                  toast.error('Transfer rejected.');
+                                  await API.put(`/transfers/${trItem.id}`, { status: 'Rejected' });
+                                  toast.error(tr('transferRejectedToast', 'Transfer rejected.'));
                                   fetchTransfers();
                                 } catch (err) {
-                                  toast.error('Failed to reject transfer.');
+                                  toast.error(tr('transferRejectErrorToast', 'Failed to reject transfer.'));
                                 }
                               }}
                               className="flex-1 md:flex-none px-3 py-2 rounded-[10px] text-xs font-semibold transition cursor-pointer text-center"
                               style={{ backgroundColor: '#EDE5D5', color: '#1E2421', border: '1px solid #DDD5C5' }}
                             >
-                              Reject
+                              {tr('rejectBtn', 'Reject')}
                             </button>
                           </div>
                         )}

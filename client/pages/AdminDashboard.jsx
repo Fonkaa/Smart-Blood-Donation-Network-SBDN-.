@@ -4,6 +4,7 @@ import toast from 'react-hot-toast';
 import API from '../services/api';
 import DashboardLayout from '../components/DashboardLayout';
 import { socket } from '../services/socket';
+import { useLanguage } from '../context/LanguageContext';
 import {
   AreaChart,
   Area,
@@ -166,7 +167,13 @@ export default function AdminDashboard() {
   const [activeTab, setActiveTab] = useState('overview');
   const [roleFilter, setRoleFilter] = useState('all');
   const [dateRange, setDateRange] = useState('7');
+  const { t } = useLanguage();
   const navigate = useNavigate();
+
+  const tr = (key, fallback) => {
+    const val = t(key);
+    return val === key ? fallback : val;
+  };
 
   useEffect(() => {
     const storedUser = JSON.parse(localStorage.getItem('user'));
@@ -280,7 +287,7 @@ export default function AdminDashboard() {
       }
     } catch (err) {
       console.error('Failed to load admin dashboard data', err);
-      toast.error('Failed to load live dashboard data from database.');
+      toast.error(tr('adminLoadErrorToast', 'Failed to load live dashboard data from database.'));
     } finally {
       setLoading(false);
     }
@@ -311,13 +318,13 @@ export default function AdminDashboard() {
   }, [users, roleFilter]);
 
   const handleDeleteUser = async (id) => {
-    if (!window.confirm('Are you sure you want to delete this user?')) return;
+    if (!window.confirm(tr('confirmDeleteUser', 'Are you sure you want to delete this user?'))) return;
     try {
       await API.delete(`/admin/users/${id}`);
       setUsers((prev) => prev.filter((u) => u.id !== id));
-      toast.success('User deleted successfully.');
+      toast.success(tr('userDeletedToast', 'User deleted successfully.'));
     } catch (err) {
-      toast.error('Failed to delete user.');
+      toast.error(tr('userDeleteErrorToast', 'Failed to delete user.'));
     }
   };
 
@@ -327,9 +334,9 @@ export default function AdminDashboard() {
       setUsers((prev) =>
         prev.map((u) => (u.id === id ? { ...u, is_verified: !currentStatus } : u))
       );
-      toast.success('Hospital verification status updated successfully.');
+      toast.success(tr('hospitalVerificationUpdatedToast', 'Hospital verification status updated successfully.'));
     } catch (err) {
-      toast.error('Failed to update hospital verification status.');
+      toast.error(tr('hospitalVerificationErrorToast', 'Failed to update hospital verification status.'));
     }
   };
 
@@ -378,18 +385,20 @@ export default function AdminDashboard() {
           const statusCell =
             u.role === 'hospital'
               ? u.is_verified
-                ? 'Verified Active'
-                : 'Pending Verification'
+                ? tr('verifiedActive', 'Verified Active')
+                : t('pendingVerification')
               : u.role === 'donor'
-              ? donorState
-              : 'N/A';
+              ? donorState === 'Active'
+                ? tr('statusActiveShort', 'Active')
+                : tr('statusInRestShort', 'In Rest')
+              : tr('notApplicableShort', 'N/A');
 
           return `
           <tr>
-            <td>${u.hospital_name || u.name || 'N/A'}</td>
-            <td style="text-transform: capitalize;">${u.role || 'N/A'}</td>
-            <td>${u.email || 'N/A'}</td>
-            <td>${u.role === 'donor' ? (u.blood_group || 'N/A') : `License: ${u.license_number || 'N/A'}`}</td>
+            <td>${u.hospital_name || u.name || tr('notApplicableShort', 'N/A')}</td>
+            <td style="text-transform: capitalize;">${u.role || tr('notApplicableShort', 'N/A')}</td>
+            <td>${u.email || tr('notApplicableShort', 'N/A')}</td>
+            <td>${u.role === 'donor' ? (u.blood_group || tr('notApplicableShort', 'N/A')) : `${tr('licensePrefix', 'License')}: ${u.license_number || tr('notApplicableShort', 'N/A')}`}</td>
             <td>${statusCell}</td>
           </tr>
         `;
@@ -401,9 +410,9 @@ export default function AdminDashboard() {
           (d, idx) => `
           <tr>
             <td>#${d.rank ?? idx + 1}</td>
-            <td>${d.name || 'N/A'}</td>
-            <td>${d.blood_group || 'N/A'}</td>
-            <td>${d.statusTitle || d.current_badge || 'N/A'}</td>
+            <td>${d.name || tr('notApplicableShort', 'N/A')}</td>
+            <td>${d.blood_group || tr('notApplicableShort', 'N/A')}</td>
+            <td>${d.statusTitle || d.current_badge || tr('notApplicableShort', 'N/A')}</td>
             <td>${d.reward_points ?? 0}</td>
             <td>${d.total_donations ?? 0}</td>
           </tr>
@@ -413,14 +422,19 @@ export default function AdminDashboard() {
 
       const printWindow = window.open('', '_blank');
       if (!printWindow) {
-        toast.error('Pop-up blocked. Please allow pop-ups to print the report.');
+        toast.error(tr('popupBlockedToast', 'Pop-up blocked. Please allow pop-ups to print the report.'));
         return;
       }
+
+      const rangeLabel =
+        dateRange === 'all'
+          ? tr('allRecordedDates', 'All Dates')
+          : tr('lastNDaysLabel', 'Last {days} Days').replace('{days}', dateRange);
 
       printWindow.document.write(`
         <html>
           <head>
-            <title>SBDN Full System Audit Report</title>
+            <title>${tr('pdfReportTitle', 'SBDN Full System Audit Report')}</title>
             <style>
               body { font-family: Arial, sans-serif; color: #1E2421; padding: 28px; line-height: 1.45; }
               h1 { color: #1F5C4D; text-align: center; font-size: 22px; margin-bottom: 4px; }
@@ -433,42 +447,42 @@ export default function AdminDashboard() {
             </style>
           </head>
           <body>
-            <h1>SMART BLOOD DONATION NETWORK (SBDN)</h1>
-            <h2>Complete Dashboard System Audit &amp; Analytics Report</h2>
-            <div class="meta"><strong>Generated On:</strong> ${generatedAt}</div>
+            <h1>${t('appName').toUpperCase()}</h1>
+            <h2>${tr('pdfReportSubtitle', 'Complete Dashboard System Audit & Analytics Report')}</h2>
+            <div class="meta"><strong>${tr('pdfGeneratedOn', 'Generated On')}:</strong> ${generatedAt}</div>
 
-            <div class="section-title">1. Dashboard Overview Metrics</div>
+            <div class="section-title">1. ${tr('pdfSection1', 'Dashboard Overview Metrics')}</div>
             <table>
-              <tr><th>Metric</th><th>Value</th></tr>
-              <tr><td>Total Registered Donors</td><td>${totalDonorsReport}</td></tr>
-              <tr><td>Registered Hospitals</td><td>${totalHospitalsReport}</td></tr>
-              <tr><td>Total Emergency Requests</td><td>${totalRequestsReport}</td></tr>
-              <tr><td>Active Emergency Broadcasts</td><td>${stats.activeRequests}</td></tr>
-              <tr><td>Total Donor Commitments / Fulfillments</td><td>${totalCommitmentsReport}</td></tr>
+              <tr><th>${tr('pdfMetricCol', 'Metric')}</th><th>${tr('pdfValueCol', 'Value')}</th></tr>
+              <tr><td>${tr('pdfTotalDonors', 'Total Registered Donors')}</td><td>${totalDonorsReport}</td></tr>
+              <tr><td>${tr('pdfTotalHospitals', 'Registered Hospitals')}</td><td>${totalHospitalsReport}</td></tr>
+              <tr><td>${tr('pdfTotalRequests', 'Total Emergency Requests')}</td><td>${totalRequestsReport}</td></tr>
+              <tr><td>${tr('pdfActiveBroadcasts', 'Active Emergency Broadcasts')}</td><td>${stats.activeRequests}</td></tr>
+              <tr><td>${tr('pdfTotalCommitments', 'Total Donor Commitments / Fulfillments')}</td><td>${totalCommitmentsReport}</td></tr>
             </table>
 
-            <div class="section-title">2. Emergency Requests by Date (${dateRange === 'all' ? 'All Dates' : `Last ${dateRange} Days`})</div>
+            <div class="section-title">2. ${tr('pdfSection2', 'Emergency Requests by Date')} (${rangeLabel})</div>
             <table>
-              <tr><th>Date</th><th>Emergency Requests</th></tr>
-              ${dateRowsHtml || '<tr><td colspan="2">No emergency requests recorded.</td></tr>'}
+              <tr><th>${tr('pdfDateCol', 'Date')}</th><th>${tr('pdfRequestsCol', 'Emergency Requests')}</th></tr>
+              ${dateRowsHtml || `<tr><td colspan="2">${tr('pdfNoRequests', 'No emergency requests recorded.')}</td></tr>`}
             </table>
 
-            <div class="section-title">3. Registered Blood Type Distribution</div>
+            <div class="section-title">3. ${tr('pdfSection3', 'Registered Blood Type Distribution')}</div>
             <table>
-              <tr><th>Blood Group</th><th>Registered Donors</th></tr>
+              <tr><th>${t('bloodGroup')}</th><th>${tr('pdfRegisteredDonorsCol', 'Registered Donors')}</th></tr>
               ${bloodRowsHtml}
             </table>
 
-            <div class="section-title">4. User Directory &amp; Hospital Verification (${users.length} Accounts)</div>
+            <div class="section-title">4. ${tr('pdfSection4', 'User Directory & Hospital Verification')} (${users.length} ${tr('pdfAccountsSuffix', 'Accounts')})</div>
             <table>
-              <tr><th>Name / Entity</th><th>Role</th><th>Email</th><th>Blood Group / License</th><th>Status (Active / In Rest / Verification)</th></tr>
-              ${usersRowsHtml || '<tr><td colspan="5">No users found.</td></tr>'}
+              <tr><th>${tr('pdfNameEntityCol', 'Name / Entity')}</th><th>${t('role')}</th><th>${t('email')}</th><th>${tr('pdfBloodLicenseCol', 'Blood Group / License')}</th><th>${tr('pdfStatusCol', 'Status (Active / In Rest / Verification)')}</th></tr>
+              ${usersRowsHtml || `<tr><td colspan="5">${tr('pdfNoUsers', 'No users found.')}</td></tr>`}
             </table>
 
-            <div class="section-title">5. Donor Impact Leaderboard (${leaderboard.length} Entries)</div>
+            <div class="section-title">5. ${tr('pdfSection5', 'Donor Impact Leaderboard')} (${leaderboard.length} ${tr('pdfEntriesSuffix', 'Entries')})</div>
             <table>
-              <tr><th>Rank</th><th>Donor Name</th><th>Blood Group</th><th>Standing / Badge</th><th>Points</th><th>Donations</th></tr>
-              ${leaderboardRowsHtml || '<tr><td colspan="6">No leaderboard entries available.</td></tr>'}
+              <tr><th>${tr('pdfRankCol', 'Rank')}</th><th>${tr('pdfDonorNameCol', 'Donor Name')}</th><th>${t('bloodGroup')}</th><th>${tr('pdfStandingBadgeCol', 'Standing / Badge')}</th><th>${tr('pdfPointsCol', 'Points')}</th><th>${t('totalDonations')}</th></tr>
+              ${leaderboardRowsHtml || `<tr><td colspan="6">${tr('pdfNoLeaderboard', 'No leaderboard entries available.')}</td></tr>`}
             </table>
           </body>
         </html>
@@ -476,18 +490,18 @@ export default function AdminDashboard() {
       printWindow.document.close();
       printWindow.focus();
       setTimeout(() => printWindow.print(), 400);
-      toast.success('Full dashboard report prepared for printing!');
+      toast.success(tr('reportPreparedToast', 'Full dashboard report prepared for printing!'));
     } catch (err) {
       console.error('Failed to generate PDF report:', err);
-      toast.error('Failed to generate full dashboard report.');
+      toast.error(tr('reportErrorToast', 'Failed to generate full dashboard report.'));
     }
   };
 
   const navItems = [
-    { id: 'overview', label: 'Dashboard Overview & Charts', icon: '📊' },
-    { id: 'users', label: `User Directory (${users.length})`, icon: '👥' },
-    { id: 'leaderboard', label: 'Donor Leaderboard', icon: '🏆' },
-    { id: 'reports', label: 'System Audit Reports', icon: '📥' },
+    { id: 'overview', label: tr('adminNavOverview', 'Dashboard Overview & Charts'), icon: '📊' },
+    { id: 'users', label: `${t('userDirectory')} (${users.length})`, icon: '👥' },
+    { id: 'leaderboard', label: t('donorLeaderboard'), icon: '🏆' },
+    { id: 'reports', label: t('systemAuditReports'), icon: '📥' },
   ];
 
   if (!user) return null;
@@ -529,49 +543,49 @@ export default function AdminDashboard() {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
               <div className="sbdn-card p-5 sm:p-6 space-y-2">
                 <p className="text-xs font-semibold uppercase tracking-wider" style={{ color: '#55605B' }}>
-                  Total Donors
+                  {tr('statTotalDonors', 'Total Donors')}
                 </p>
-                <p className="notranslate sbdn-serif text-2xl sm:text-3xl font-semibold" style={{ color: '#1F5C4D' }}>
+                <p className="sbdn-serif text-2xl sm:text-3xl font-semibold" style={{ color: '#1F5C4D' }}>
                   {stats.totalDonors}
                 </p>
                 <p className="text-xs font-medium" style={{ color: '#55605B' }}>
-                  Registered Donors in Database
+                  {tr('statTotalDonorsSub', 'Registered Donors in Database')}
                 </p>
               </div>
 
               <div className="sbdn-card p-5 sm:p-6 space-y-2">
                 <p className="text-xs font-semibold uppercase tracking-wider" style={{ color: '#55605B' }}>
-                  Hospitals
+                  {tr('statHospitalsTitle', 'Hospitals')}
                 </p>
-                <p className="notranslate sbdn-serif text-2xl sm:text-3xl font-semibold" style={{ color: '#1F5C4D' }}>
+                <p className="sbdn-serif text-2xl sm:text-3xl font-semibold" style={{ color: '#1F5C4D' }}>
                   {stats.totalHospitals}
                 </p>
                 <p className="text-xs font-medium" style={{ color: '#55605B' }}>
-                  Registered Hospital Nodes
+                  {tr('statHospitalsNodeSub', 'Registered Hospital Nodes')}
                 </p>
               </div>
 
               <div className="sbdn-card p-5 sm:p-6 space-y-2">
                 <p className="text-xs font-semibold uppercase tracking-wider" style={{ color: '#55605B' }}>
-                  Active Broadcasts
+                  {t('activeBroadcasts')}
                 </p>
-                <p className="notranslate sbdn-serif text-2xl sm:text-3xl font-semibold" style={{ color: '#1F5C4D' }}>
+                <p className="sbdn-serif text-2xl sm:text-3xl font-semibold" style={{ color: '#1F5C4D' }}>
                   {stats.activeRequests}
                 </p>
                 <p className="text-xs font-medium" style={{ color: '#55605B' }}>
-                  Live Urgent Calls
+                  {tr('statActiveBroadcastsSub', 'Live Urgent Calls')}
                 </p>
               </div>
 
               <div className="sbdn-card p-5 sm:p-6 space-y-2">
                 <p className="text-xs font-semibold uppercase tracking-wider" style={{ color: '#55605B' }}>
-                  Commitments
+                  {tr('statCommitmentsTitle', 'Commitments')}
                 </p>
-                <p className="notranslate sbdn-serif text-2xl sm:text-3xl font-semibold" style={{ color: '#1F5C4D' }}>
+                <p className="sbdn-serif text-2xl sm:text-3xl font-semibold" style={{ color: '#1F5C4D' }}>
                   {stats.totalDonationsCompleted}
                 </p>
                 <p className="text-xs font-medium" style={{ color: '#55605B' }}>
-                  Completed Donations
+                  {tr('statCommitmentsSub', 'Completed Donations')}
                 </p>
               </div>
             </div>
@@ -581,29 +595,29 @@ export default function AdminDashboard() {
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div className="min-w-0">
                     <h3 className="sbdn-serif font-semibold text-base sm:text-lg" style={{ color: '#1E2421' }}>
-                      Emergency Requests by Date
+                      {tr('requestsByDateTitle', 'Emergency Requests by Date')}
                     </h3>
                     <p className="text-xs" style={{ color: '#55605B' }}>
-                      Live database counts per date (0 when no requests exist on a date).
+                      {tr('requestsByDateSub', 'Live database counts per date (0 when no requests exist on a date).')}
                     </p>
                   </div>
                   <select
                     aria-label="Date range filter"
                     value={dateRange}
                     onChange={(e) => setDateRange(e.target.value)}
-                    className="notranslate px-3 py-1.5 rounded-[10px] text-xs font-semibold cursor-pointer self-start sm:self-auto shrink-0"
+                    className="px-3 py-1.5 rounded-[10px] text-xs font-semibold cursor-pointer self-start sm:self-auto shrink-0"
                     style={{ backgroundColor: '#F5EEE2', color: '#1E2421', border: '1px solid #DDD5C5' }}
                   >
-                    <option value="7">Last 7 Days</option>
-                    <option value="14">Last 14 Days</option>
-                    <option value="all">All Recorded Dates</option>
+                    <option value="7">{tr('rangeLast7Days', 'Last 7 Days')}</option>
+                    <option value="14">{tr('rangeLast14Days', 'Last 14 Days')}</option>
+                    <option value="all">{tr('rangeAllDates', 'All Recorded Dates')}</option>
                   </select>
                 </div>
 
                 <div className="h-64 sm:h-72 w-full min-w-0 pt-3">
                   {dailyRequestChartData.length === 0 ? (
                     <div className="h-full flex items-center justify-center text-xs" style={{ color: '#55605B' }}>
-                      No emergency request records in the database yet (0).
+                      {tr('noRequestsChartEmpty', 'No emergency request records in the database yet (0).')}
                     </div>
                   ) : (
                     <ResponsiveContainer width="100%" height="100%">
@@ -628,7 +642,7 @@ export default function AdminDashboard() {
                         <Area
                           type="monotone"
                           dataKey="requests"
-                          name="Requests"
+                          name={tr('chartRequestsSeries', 'Requests')}
                           stroke="#1F5C4D"
                           strokeWidth={3}
                           fillOpacity={1}
@@ -643,10 +657,10 @@ export default function AdminDashboard() {
               <div className="sbdn-card p-5 sm:p-6 space-y-4">
                 <div className="min-w-0">
                   <h3 className="sbdn-serif font-semibold text-base sm:text-lg" style={{ color: '#1E2421' }}>
-                    Registered Blood Type Counts
+                    {tr('bloodTypeCountsTitle', 'Registered Blood Type Counts')}
                   </h3>
                   <p className="text-xs" style={{ color: '#55605B' }}>
-                    Live count of registered donors per blood group from the database.
+                    {tr('bloodTypeCountsSub', 'Live count of registered donors per blood group from the database.')}
                   </p>
                 </div>
                 <div className="h-64 sm:h-72 w-full min-w-0 pt-3">
@@ -663,7 +677,7 @@ export default function AdminDashboard() {
                           color: '#1E2421',
                         }}
                       />
-                      <Bar dataKey="count" name="Registered Donors" fill="#1F5C4D" radius={[8, 8, 0, 0]} />
+                      <Bar dataKey="count" name={tr('chartRegisteredDonorsSeries', 'Registered Donors')} fill="#1F5C4D" radius={[8, 8, 0, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
@@ -677,19 +691,19 @@ export default function AdminDashboard() {
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div className="min-w-0">
                 <h2 className="sbdn-serif text-lg sm:text-xl font-semibold" style={{ color: '#1E2421' }}>
-                  User Directory &amp; Hospital Verification
+                  {tr('userDirectoryHeading', 'User Directory & Hospital Verification')}
                 </h2>
                 <p className="text-xs" style={{ color: '#55605B' }}>
-                  Filter directory accounts by role. Donors display whether they are Active or In Rest.
+                  {tr('userDirectorySub', 'Filter directory accounts by role. Donors display whether they are Active or In Rest.')}
                 </p>
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
                 {[
-                  { key: 'all', label: `All (${roleCounts.all})` },
-                  { key: 'donor', label: `Donor (${roleCounts.donor})` },
-                  { key: 'hospital', label: `Hospital (${roleCounts.hospital})` },
-                  { key: 'admin', label: `Admin (${roleCounts.admin})` },
+                  { key: 'all', label: `${tr('filterAll', 'All')} (${roleCounts.all})` },
+                  { key: 'donor', label: `${tr('roleDonor', 'Donor')} (${roleCounts.donor})` },
+                  { key: 'hospital', label: `${tr('roleHospital', 'Hospital')} (${roleCounts.hospital})` },
+                  { key: 'admin', label: `${tr('roleAdmin', 'Admin')} (${roleCounts.admin})` },
                 ].map((tab) => {
                   const active = roleFilter === tab.key;
                   return (
@@ -713,11 +727,11 @@ export default function AdminDashboard() {
 
             {loading ? (
               <div className="py-8 text-center text-sm" style={{ color: '#55605B' }}>
-                Loading user accounts...
+                {tr('loadingUserAccounts', 'Loading user accounts...')}
               </div>
             ) : filteredUsers.length === 0 ? (
               <div className="sbdn-subcard p-8 text-center text-sm" style={{ color: '#55605B' }}>
-                No {roleFilter === 'all' ? '' : `${roleFilter} `}accounts found in the database.
+                {tr('noFilteredAccountsFound', 'No matching accounts found in the database.')}
               </div>
             ) : (
               <div className="sbdn-scroll-x">
@@ -727,12 +741,12 @@ export default function AdminDashboard() {
                       className="text-xs font-semibold uppercase tracking-wider"
                       style={{ borderBottom: '1px solid #DDD5C5', color: '#55605B' }}
                     >
-                      <th className="py-3 px-4">Name / Entity</th>
-                      <th className="py-3 px-4">Role</th>
-                      <th className="py-3 px-4">Email</th>
-                      <th className="py-3 px-4">Blood / Details</th>
-                      <th className="py-3 px-4">Status / Verification</th>
-                      <th className="py-3 px-4 text-right">Actions</th>
+                      <th className="py-3 px-4">{tr('colNameEntity', 'Name / Entity')}</th>
+                      <th className="py-3 px-4">{t('role')}</th>
+                      <th className="py-3 px-4">{t('email')}</th>
+                      <th className="py-3 px-4">{tr('colBloodDetails', 'Blood / Details')}</th>
+                      <th className="py-3 px-4">{tr('colStatusVerification', 'Status / Verification')}</th>
+                      <th className="py-3 px-4 text-right">{t('actions')}</th>
                     </tr>
                   </thead>
                   <tbody className="text-sm">
@@ -752,16 +766,18 @@ export default function AdminDashboard() {
                               {u.role}
                             </span>
                           </td>
-                          <td className="notranslate py-3.5 px-4 truncate max-w-[200px]" style={{ color: '#55605B' }}>
+                          <td className="py-3.5 px-4 truncate max-w-[200px]" style={{ color: '#55605B' }}>
                             {u.email}
                           </td>
                           <td className="py-3.5 px-4" style={{ color: '#1E2421' }}>
                             {u.role === 'donor' ? (
-                              <span className="notranslate font-semibold" style={{ color: '#1F5C4D' }}>
-                                {u.blood_group || 'N/A'}
+                              <span className="font-semibold" style={{ color: '#1F5C4D' }}>
+                                {u.blood_group || tr('notApplicableShort', 'N/A')}
                               </span>
                             ) : (
-                              <span className="notranslate">License: {u.license_number || 'N/A'}</span>
+                              <span>
+                                {tr('licensePrefix', 'License')}: {u.license_number || tr('notApplicableShort', 'N/A')}
+                              </span>
                             )}
                           </td>
                           <td className="py-3.5 px-4">
@@ -774,7 +790,7 @@ export default function AdminDashboard() {
                                     : { backgroundColor: '#F5EEE2', color: '#55605B', border: '1px solid #DDD5C5' }
                                 }
                               >
-                                {u.is_verified ? 'Verified Active' : 'Pending Verification'}
+                                {u.is_verified ? tr('verifiedActive', 'Verified Active') : t('pendingVerification')}
                               </span>
                             ) : u.role === 'donor' ? (
                               <span
@@ -785,11 +801,11 @@ export default function AdminDashboard() {
                                     : { backgroundColor: '#F5EEE2', color: '#55605B', border: '1px solid #DDD5C5' }
                                 }
                               >
-                                {donorState}
+                                {donorState === 'Active' ? tr('statusActiveShort', 'Active') : tr('statusInRestShort', 'In Rest')}
                               </span>
                             ) : (
                               <span className="text-xs" style={{ color: '#55605B' }}>
-                                N/A
+                                {tr('notApplicableShort', 'N/A')}
                               </span>
                             )}
                           </td>
@@ -805,7 +821,7 @@ export default function AdminDashboard() {
                                     : { backgroundColor: '#1F5C4D', color: '#F5EEE2' }
                                 }
                               >
-                                {u.is_verified ? 'Revoke' : 'Verify'}
+                                {u.is_verified ? tr('revokeAction', 'Revoke') : t('verify')}
                               </button>
                             )}
                             {u.role !== 'admin' && (
@@ -815,7 +831,7 @@ export default function AdminDashboard() {
                                 className="px-3 py-1.5 rounded-[10px] text-xs font-semibold transition cursor-pointer"
                                 style={{ backgroundColor: '#F5EEE2', color: '#17463A', border: '1px solid #DDD5C5' }}
                               >
-                                Delete
+                                {t('delete')}
                               </button>
                             )}
                           </td>
@@ -832,11 +848,11 @@ export default function AdminDashboard() {
         {activeTab === 'leaderboard' && (
           <div className="sbdn-card p-5 sm:p-8 space-y-6">
             <h2 className="sbdn-serif text-lg sm:text-xl font-semibold" style={{ color: '#1E2421' }}>
-              Donor Impact Leaderboard
+              {tr('donorImpactLeaderboardHeading', 'Donor Impact Leaderboard')}
             </h2>
             {leaderboard.length === 0 ? (
               <div className="py-12 text-center text-sm" style={{ color: '#55605B' }}>
-                No donor records available for leaderboard ranking.
+                {tr('noLeaderboardRecords', 'No donor records available for leaderboard ranking.')}
               </div>
             ) : (
               <div className="space-y-3">
@@ -847,7 +863,7 @@ export default function AdminDashboard() {
                   >
                     <div className="flex items-center gap-4 min-w-0">
                       <div
-                        className="notranslate sbdn-serif w-10 h-10 rounded-[12px] flex items-center justify-center font-semibold text-sm shrink-0"
+                        className="sbdn-serif w-10 h-10 rounded-[12px] flex items-center justify-center font-semibold text-sm shrink-0"
                         style={{ backgroundColor: '#EDE5D5', color: '#1F5C4D', border: '1px solid #DDD5C5' }}
                       >
                         #{donor.rank}
@@ -858,7 +874,7 @@ export default function AdminDashboard() {
                             {donor.name}
                           </h4>
                           <span
-                            className="notranslate font-semibold text-xs px-2.5 py-0.5 rounded-full"
+                            className="font-semibold text-xs px-2.5 py-0.5 rounded-full"
                             style={{ backgroundColor: '#1F5C4D', color: '#F5EEE2' }}
                           >
                             {donor.blood_group}
@@ -879,11 +895,11 @@ export default function AdminDashboard() {
                       className="text-left sm:text-right w-full sm:w-auto flex sm:flex-col justify-between pt-2 sm:pt-0 shrink-0"
                       style={{ borderTop: '1px solid #DDD5C5' }}
                     >
-                      <p className="notranslate text-sm font-semibold" style={{ color: '#1F5C4D' }}>
-                        {donor.reward_points} pts
+                      <p className="text-sm font-semibold" style={{ color: '#1F5C4D' }}>
+                        {donor.reward_points} {tr('ptsSuffix', 'pts')}
                       </p>
-                      <p className="notranslate text-xs font-medium" style={{ color: '#55605B' }}>
-                        {donor.total_donations} Donations
+                      <p className="text-xs font-medium" style={{ color: '#55605B' }}>
+                        {donor.total_donations} {tr('donationsSuffix', 'Donations')}
                       </p>
                     </div>
                   </div>
@@ -906,10 +922,13 @@ export default function AdminDashboard() {
               </svg>
             </div>
             <h2 className="sbdn-serif text-lg sm:text-xl font-semibold" style={{ color: '#1E2421' }}>
-              Download Official System Audit &amp; Analytics Report
+              {tr('downloadReportHeading', 'Download Official System Audit & Analytics Report')}
             </h2>
             <p className="text-xs max-w-md mx-auto leading-relaxed" style={{ color: '#55605B' }}>
-              Prints all information found on the dashboard: overview metrics, date-based emergency requests, registered blood type counts, user directory (including donor Active / In Rest status) &amp; hospital verification status, and donor leaderboard.
+              {tr(
+                'downloadReportDesc',
+                'Prints all information found on the dashboard: overview metrics, date-based emergency requests, registered blood type counts, user directory (including donor Active / In Rest status) & hospital verification status, and donor leaderboard.'
+              )}
             </p>
             <button
               type="button"
@@ -917,11 +936,11 @@ export default function AdminDashboard() {
               className="w-full sm:w-auto px-6 py-3 rounded-[12px] text-xs font-semibold transition cursor-pointer inline-block"
               style={{ backgroundColor: '#1F5C4D', color: '#F5EEE2' }}
             >
-              Download / Print Full Dashboard Report
+              {tr('downloadPrintReportBtn', 'Download / Print Full Dashboard Report')}
             </button>
           </div>
         )}
       </div>
     </DashboardLayout>
   );
-}``
+}

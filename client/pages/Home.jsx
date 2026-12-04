@@ -1,12 +1,18 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import API from '../services/api';
+import { useLanguage } from '../context/LanguageContext';
 
 export default function Home() {
   const [stats, setStats] = useState({ totalDonors: 120, totalHospitals: 15, totalRequests: 45 });
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [selectedLang, setSelectedLang] = useState('en');
+  const { lang, changeLanguage, t } = useLanguage();
   const navigate = useNavigate();
+
+  const tr = (key, fallback) => {
+    const val = t(key);
+    return val === key ? fallback : val;
+  };
 
   useEffect(() => {
     const token = localStorage.getItem('token');
@@ -16,12 +22,6 @@ export default function Home() {
       if (user.role === 'hospital') navigate('/hospital-dashboard');
       else if (user.role === 'donor') navigate('/donor-dashboard');
       else if (user.role === 'admin') navigate('/admin-dashboard');
-    }
-
-    // Sync select state if googtrans cookie is already active
-    const match = document.cookie.match(/googtrans=\/en\/([a-z]{2})/);
-    if (match && match[1]) {
-      setSelectedLang(match[1]);
     }
 
     fetchPublicStats();
@@ -58,33 +58,7 @@ export default function Home() {
   };
 
   const handleLanguageChange = (e) => {
-    const lang = e.target.value;
-    setSelectedLang(lang);
-
-    if (lang === 'en') {
-      document.cookie = 'googtrans=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;';
-      document.cookie = 'googtrans=; expires=Thu, 01 Jan 1970 00:00:00 UTC; domain=' + document.domain + '; path=/;';
-      window.location.reload();
-      return;
-    }
-
-    const applyGoogleTranslate = () => {
-      const googleSelect = document.querySelector('.goog-te-combo');
-      if (googleSelect) {
-        googleSelect.value = lang;
-        googleSelect.dispatchEvent(new Event('change'));
-        return true;
-      }
-      return false;
-    };
-
-    if (!applyGoogleTranslate()) {
-      const interval = setInterval(() => {
-        if (applyGoogleTranslate()) {
-          clearInterval(interval);
-        }
-      }, 30);
-    }
+    changeLanguage(e.target.value);
   };
 
   return (
@@ -114,11 +88,6 @@ export default function Home() {
           scroll-behavior: smooth;
         }
 
-        /* Keep Google Translate top banner from pushing layout down */
-        .goog-te-banner-frame.skiptranslate,
-        body > .skiptranslate {
-          display: none !important;
-        }
         body {
           top: 0px !important;
         }
@@ -321,26 +290,26 @@ export default function Home() {
             </div>
             <div className="min-w-0">
               <span className="sbdn-serif block font-bold text-xl leading-tight truncate" style={{ color: 'var(--sbdn-text)' }}>
-                SBDN Enterprise
+                {t('sbdnEnterprise')}
               </span>
               <span className="block text-xs font-medium tracking-wide truncate" style={{ color: 'var(--sbdn-muted)' }}>
-                Ethiopian National Health Grid
+                {tr('navSubtitle', 'Ethiopian National Health Grid')}
               </span>
             </div>
           </Link>
 
           <nav aria-label="Main Navigation" className="hidden lg:flex items-center gap-8 text-base font-medium">
             <a href="#importance" className="sbdn-focus transition-opacity hover:opacity-75" style={{ color: 'var(--sbdn-text)' }}>
-              Why donate
+              {tr('navWhyDonate', 'Why donate')}
             </a>
             <a href="#history" className="sbdn-focus transition-opacity hover:opacity-75" style={{ color: 'var(--sbdn-text)' }}>
-              Ethiopian legacy
+              {tr('navLegacy', 'Ethiopian legacy')}
             </a>
             <a href="#donor-welfare" className="sbdn-focus transition-opacity hover:opacity-75" style={{ color: 'var(--sbdn-text)' }}>
-              Donor welfare
+              {tr('navWelfare', 'Donor welfare')}
             </a>
             <a href="#how-it-works" className="sbdn-focus transition-opacity hover:opacity-75" style={{ color: 'var(--sbdn-text)' }}>
-              Operations
+              {tr('navOperations', 'Operations')}
             </a>
           </nav>
 
@@ -349,9 +318,9 @@ export default function Home() {
             <div className="relative hidden md:inline-flex items-center">
               <select
                 aria-label="Select language"
-                value={selectedLang}
+                value={lang}
                 onChange={handleLanguageChange}
-                className="notranslate sbdn-focus appearance-none cursor-pointer text-sm font-medium pl-4 pr-9 py-2.5 rounded-full"
+                className="sbdn-focus appearance-none cursor-pointer text-sm font-medium pl-4 pr-9 py-2.5 rounded-full"
                 style={{
                   backgroundColor: 'var(--sbdn-bg-alt)',
                   color: 'var(--sbdn-text)',
@@ -384,19 +353,19 @@ export default function Home() {
               className="sbdn-focus hidden md:inline-block text-base font-medium px-3 py-2 transition-opacity hover:opacity-75"
               style={{ color: 'var(--sbdn-text)' }}
             >
-              Sign in
+              {t('signIn')}
             </Link>
 
             <Link
               to="/register"
               className="sbdn-btn-green sbdn-focus !h-12 sm:!h-14 !px-4 sm:!px-6 !text-sm sm:!text-base"
             >
-              Become a donor
+              {tr('becomeDonor', 'Become a donor')}
             </Link>
 
             <button
               type="button"
-              aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
+              aria-label={mobileMenuOpen ? t('close') : 'Open menu'}
               aria-expanded={mobileMenuOpen}
               onClick={() => setMobileMenuOpen((prev) => !prev)}
               className="sbdn-focus lg:hidden w-12 h-12 flex items-center justify-center rounded-xl cursor-pointer shrink-0"
@@ -432,16 +401,16 @@ export default function Home() {
           >
             <nav aria-label="Mobile Navigation" className="flex flex-col space-y-3 text-base font-medium">
               <a href="#importance" onClick={() => setMobileMenuOpen(false)} className="py-1" style={{ color: 'var(--sbdn-text)' }}>
-                Why donate
+                {tr('navWhyDonate', 'Why donate')}
               </a>
               <a href="#history" onClick={() => setMobileMenuOpen(false)} className="py-1" style={{ color: 'var(--sbdn-text)' }}>
-                Ethiopian legacy
+                {tr('navLegacy', 'Ethiopian legacy')}
               </a>
               <a href="#donor-welfare" onClick={() => setMobileMenuOpen(false)} className="py-1" style={{ color: 'var(--sbdn-text)' }}>
-                Donor welfare
+                {tr('navWelfare', 'Donor welfare')}
               </a>
               <a href="#how-it-works" onClick={() => setMobileMenuOpen(false)} className="py-1" style={{ color: 'var(--sbdn-text)' }}>
-                Operations
+                {tr('navOperations', 'Operations')}
               </a>
             </nav>
 
@@ -449,9 +418,9 @@ export default function Home() {
               <div className="relative inline-flex items-center">
                 <select
                   aria-label="Select language"
-                  value={selectedLang}
+                  value={lang}
                   onChange={handleLanguageChange}
-                  className="notranslate sbdn-focus appearance-none cursor-pointer text-sm font-medium pl-4 pr-9 py-2.5 rounded-full"
+                  className="sbdn-focus appearance-none cursor-pointer text-sm font-medium pl-4 pr-9 py-2.5 rounded-full"
                   style={{
                     backgroundColor: 'var(--sbdn-bg-alt)',
                     color: 'var(--sbdn-text)',
@@ -485,7 +454,7 @@ export default function Home() {
                 className="text-base font-semibold"
                 style={{ color: 'var(--sbdn-primary)' }}
               >
-                Sign in →
+                {t('signIn')} →
               </Link>
             </div>
           </div>
@@ -502,20 +471,23 @@ export default function Home() {
                   <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
                   <path d="M3.22 12H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27" />
                 </svg>
-                <span>National blood and emergency coordination grid</span>
+                <span>{tr('heroEyebrow', 'National blood and emergency coordination grid')}</span>
               </div>
 
               <h1 className="sbdn-h1">
-                When a hospital runs short, a verified donor nearby is already on standby.
+                {tr('heroTitle', 'When a hospital runs short, a verified donor nearby is already on standby.')}
               </h1>
 
               <p className="sbdn-prose">
-                The Smart Blood Donation Network (SBDN) connects regional hospitals with verified standby donors across Ethiopia. Requests reach the right people in moments, so surgery, trauma care and maternal emergencies don&apos;t wait on a phone tree.
+                {tr(
+                  'heroDesc',
+                  "The Smart Blood Donation Network (SBDN) connects regional hospitals with verified standby donors across Ethiopia. Requests reach the right people in moments, so surgery, trauma care and maternal emergencies don't wait on a phone tree."
+                )}
               </p>
 
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4 pt-2">
                 <Link to="/register" className="sbdn-btn-green sbdn-focus">
-                  <span>Register as donor</span>
+                  <span>{tr('registerAsDonorShort', 'Register as donor')}</span>
                   <span aria-hidden="true">→</span>
                 </Link>
                 <Link to="/login" className="sbdn-btn-cream-outline sbdn-focus">
@@ -523,7 +495,7 @@ export default function Home() {
                     <rect width="16" height="20" x="4" y="2" rx="2" ry="2" />
                     <path d="M9 22v-4h6v4M8 6h.01M16 6h.01M12 6h.01M12 10h.01M12 14h.01M16 10h.01M16 14h.01M8 10h.01M8 14h.01" />
                   </svg>
-                  <span>Hospital portal access</span>
+                  <span>{tr('hospitalPortalAccess', 'Hospital portal access')}</span>
                 </Link>
               </div>
             </div>
@@ -552,10 +524,10 @@ export default function Home() {
                   </span>
                   <div className="min-w-0">
                     <p className="text-xs font-medium uppercase tracking-wider truncate" style={{ color: 'var(--sbdn-muted)' }}>
-                      Example emergency request
+                      {tr('exampleEmergencyRequest', 'Example emergency request')}
                     </p>
                     <p className="sbdn-serif text-lg font-semibold truncate" style={{ color: 'var(--sbdn-text)' }}>
-                      Blood group O-negative
+                      {tr('bloodGroupONegative', 'Blood group O-negative')}
                     </p>
                   </div>
                 </div>
@@ -576,10 +548,10 @@ export default function Home() {
             <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-[#DDD5C5]">
               <div className="py-10 md:py-12 md:pr-10 space-y-2 sbdn-fade-up">
                 <p className="text-base font-medium" style={{ color: 'var(--sbdn-muted)' }}>
-                  Active standby donors
+                  {tr('statDonorsLabel', 'Active standby donors')}
                 </p>
                 <h3
-                  className="notranslate sbdn-serif font-semibold leading-none"
+                  className="sbdn-serif font-semibold leading-none"
                   style={{ fontSize: 'clamp(2.75rem, 4vw, 3.75rem)', color: 'var(--sbdn-primary)' }}
                 >
                   {stats.totalDonors || 120}+
@@ -589,16 +561,16 @@ export default function Home() {
                     <circle cx="12" cy="12" r="10" />
                     <path d="m9 12 2 2 4-4" />
                   </svg>
-                  <span>Verified and ready to respond</span>
+                  <span>{tr('statDonorsSub', 'Verified and ready to respond')}</span>
                 </div>
               </div>
 
               <div className="py-10 md:py-12 md:px-10 space-y-2 sbdn-fade-up">
                 <p className="text-base font-medium" style={{ color: 'var(--sbdn-muted)' }}>
-                  Partner hospitals
+                  {tr('statHospitalsLabel', 'Partner hospitals')}
                 </p>
                 <h3
-                  className="notranslate sbdn-serif font-semibold leading-none"
+                  className="sbdn-serif font-semibold leading-none"
                   style={{ fontSize: 'clamp(2.75rem, 4vw, 3.75rem)', color: 'var(--sbdn-primary)' }}
                 >
                   {stats.totalHospitals || 15}+
@@ -607,16 +579,16 @@ export default function Home() {
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <path d="M8 3 4 7l4 4M4 7h16M16 21l4-4-4-4M20 17H4" />
                   </svg>
-                  <span>Inter-hospital blood exchange</span>
+                  <span>{tr('statHospitalsSub', 'Inter-hospital blood exchange')}</span>
                 </div>
               </div>
 
               <div className="py-10 md:py-12 md:pl-10 space-y-2 sbdn-fade-up">
                 <p className="text-base font-medium" style={{ color: 'var(--sbdn-muted)' }}>
-                  Emergencies handled
+                  {tr('statEmergenciesLabel', 'Emergencies handled')}
                 </p>
                 <h3
-                  className="notranslate sbdn-serif font-semibold leading-none"
+                  className="sbdn-serif font-semibold leading-none"
                   style={{ fontSize: 'clamp(2.75rem, 4vw, 3.75rem)', color: 'var(--sbdn-primary)' }}
                 >
                   {stats.totalRequests || 45}+
@@ -626,7 +598,7 @@ export default function Home() {
                     <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
                     <path d="M3.22 12H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27" />
                   </svg>
-                  <span>Lives saved and stock replenished</span>
+                  <span>{tr('statEmergenciesSub', 'Lives saved and stock replenished')}</span>
                 </div>
               </div>
             </div>
@@ -641,17 +613,23 @@ export default function Home() {
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" />
                 </svg>
-                <span>National health priority</span>
+                <span>{tr('importanceEyebrow', 'National health priority')}</span>
               </div>
 
-              <h2 className="sbdn-h2">Why blood donation matters in Ethiopia</h2>
+              <h2 className="sbdn-h2">{tr('importanceTitle', 'Why blood donation matters in Ethiopia')}</h2>
 
               <p className="sbdn-prose">
-                Blood is an irreplaceable medical lifeline. Across Addis Ababa and regional healthcare centers, constant blood supplies are urgently needed to treat surgical trauma, postpartum hemorrhage, childhood anemia, and chronic hematological disorders.
+                {tr(
+                  'importanceP1',
+                  'Blood is an irreplaceable medical lifeline. Across Addis Ababa and regional healthcare centers, constant blood supplies are urgently needed to treat surgical trauma, postpartum hemorrhage, childhood anemia, and chronic hematological disorders.'
+                )}
               </p>
 
               <p className="sbdn-prose">
-                Because whole blood has a limited shelf life (typically 35 to 42 days), maintaining a steady, uninterrupted reserve requires continuous voluntary mobilization rather than relying solely on emergency replacement during crises.
+                {tr(
+                  'importanceP2',
+                  'Because whole blood has a limited shelf life (typically 35 to 42 days), maintaining a steady, uninterrupted reserve requires continuous voluntary mobilization rather than relying solely on emergency replacement during crises.'
+                )}
               </p>
 
               <div className="divide-y divide-[#DDD5C5]" style={{ borderTop: '1px solid var(--sbdn-border)', borderBottom: '1px solid var(--sbdn-border)' }}>
@@ -662,7 +640,7 @@ export default function Home() {
                     </svg>
                   </span>
                   <span className="text-base font-medium" style={{ color: 'var(--sbdn-text)' }}>
-                    Immediate availability for emergency trauma and major surgery units.
+                    {tr('importanceBullet1', 'Immediate availability for emergency trauma and major surgery units.')}
                   </span>
                 </div>
 
@@ -673,7 +651,7 @@ export default function Home() {
                     </svg>
                   </span>
                   <span className="text-base font-medium" style={{ color: 'var(--sbdn-text)' }}>
-                    Lower maternal mortality risk when childbirth complications arise.
+                    {tr('importanceBullet2', 'Lower maternal mortality risk when childbirth complications arise.')}
                   </span>
                 </div>
 
@@ -684,7 +662,7 @@ export default function Home() {
                     </svg>
                   </span>
                   <span className="text-base font-medium" style={{ color: 'var(--sbdn-text)' }}>
-                    Platelets and plasma components for cancer and oncology patients.
+                    {tr('importanceBullet3', 'Platelets and plasma components for cancer and oncology patients.')}
                   </span>
                 </div>
               </div>
@@ -698,10 +676,10 @@ export default function Home() {
               />
               <figcaption className="text-base">
                 <strong className="font-semibold" style={{ color: 'var(--sbdn-text)' }}>
-                  Voluntary solidarity.
+                  {tr('importanceCaptionTitle', 'Voluntary solidarity.')}
                 </strong>{' '}
                 <span style={{ color: 'var(--sbdn-muted)' }}>
-                  Community blood drives are the cornerstone of a safe national health system.
+                  {tr('importanceCaptionBody', 'Community blood drives are the cornerstone of a safe national health system.')}
                 </span>
               </figcaption>
             </figure>
@@ -730,23 +708,29 @@ export default function Home() {
                     <line x1="18" x2="18" y1="18" y2="11" />
                     <polygon points="12 2 20 7 4 7" />
                   </svg>
-                  <span>Ethiopian humanitarian legacy</span>
+                  <span>{tr('historyEyebrow', 'Ethiopian humanitarian legacy')}</span>
                 </div>
                 <p
-                  className="notranslate sbdn-serif font-semibold leading-none pt-1"
+                  className="sbdn-serif font-semibold leading-none pt-1"
                   style={{ fontSize: 'clamp(3.25rem, 6vw, 5.5rem)', color: 'var(--sbdn-primary)' }}
                 >
                   1969
                 </p>
-                <h2 className="sbdn-h2 pt-2">Building on decades of blood banking history</h2>
+                <h2 className="sbdn-h2 pt-2">{tr('historyTitle', 'Building on decades of blood banking history')}</h2>
               </div>
 
               <div className="lg:col-span-7 space-y-6 lg:pt-8">
                 <p className="sbdn-prose">
-                  Blood banking in Ethiopia traces its roots to 1969, when services were first established under the Ethiopian Red Cross Society (ERCS), and humanitarian organizations and government health bureaus have since worked side by side to widen collection and awareness.
+                  {tr(
+                    'historyP1',
+                    'Blood banking in Ethiopia traces its roots to 1969, when services were first established under the Ethiopian Red Cross Society (ERCS), and humanitarian organizations and government health bureaus have since worked side by side to widen collection and awareness.'
+                  )}
                 </p>
                 <p className="sbdn-prose">
-                  SBDN builds on that heritage with real-time web sockets, automated inventory synchronization and direct donor-to-hospital coordination.
+                  {tr(
+                    'historyP2',
+                    'SBDN builds on that heritage with real-time web sockets, automated inventory synchronization and direct donor dispatch.'
+                  )}
                 </p>
               </div>
             </div>
@@ -765,9 +749,9 @@ export default function Home() {
                     </svg>
                   </span>
                   <div className="space-y-1">
-                    <h3 className="sbdn-h3">Institutional growth</h3>
+                    <h3 className="sbdn-h3">{tr('legacy1Title', 'Institutional growth')}</h3>
                     <p className="text-base" style={{ color: 'var(--sbdn-muted)' }}>
-                      Expanding from centralized clinics to nationwide regional networks.
+                      {tr('legacy1Desc', 'Expanding from centralized clinics to nationwide regional networks.')}
                     </p>
                   </div>
                 </div>
@@ -779,9 +763,9 @@ export default function Home() {
                     </svg>
                   </span>
                   <div className="space-y-1">
-                    <h3 className="sbdn-h3">Digital modernization</h3>
+                    <h3 className="sbdn-h3">{tr('legacy2Title', 'Digital modernization')}</h3>
                     <p className="text-base" style={{ color: 'var(--sbdn-muted)' }}>
-                      Replacing manual phone trees with instant WebSocket emergency pings.
+                      {tr('legacy2Desc', 'Replacing manual phone trees with instant WebSocket emergency pings.')}
                     </p>
                   </div>
                 </div>
@@ -793,9 +777,9 @@ export default function Home() {
                     </svg>
                   </span>
                   <div className="space-y-1">
-                    <h3 className="sbdn-h3">Laboratory screening</h3>
+                    <h3 className="sbdn-h3">{tr('legacy3Title', 'Laboratory screening')}</h3>
                     <p className="text-base" style={{ color: 'var(--sbdn-muted)' }}>
-                      Every unit goes through strict serological testing before it is used for transfusion.
+                      {tr('legacy3Desc', 'Every unit goes through strict serological testing before it is used for transfusion.')}
                     </p>
                   </div>
                 </div>
@@ -820,23 +804,23 @@ export default function Home() {
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" />
                 </svg>
-                <span>Donor welfare &amp; safety protocols</span>
+                <span>{tr('welfareEyebrow', 'Donor welfare & safety protocols')}</span>
               </div>
 
-              <h2 className="sbdn-h2">Protecting donors with a scientific cooldown</h2>
+              <h2 className="sbdn-h2">{tr('welfareTitle', 'Protecting donors with a scientific cooldown')}</h2>
 
               <p className="sbdn-prose">
-                Donor health and recovery come first. Donating whole blood is safe, and SBDN enforces a strict{' '}
+                {tr('welfareP1Lead', 'Donor health and recovery come first. Donating whole blood is safe, and SBDN enforces a strict')}{' '}
                 <strong className="font-semibold" style={{ color: 'var(--sbdn-text)' }}>
-                  56-day recovery cooldown
+                  {tr('welfare56Days', '56-day recovery cooldown')}
                 </strong>{' '}
-                automatically after each successful donation.
+                {tr('welfareP1End', 'automatically after each successful donation.')}
               </p>
 
               <div className="pt-3 space-y-3">
                 <div className="flex items-center justify-between text-sm font-semibold">
-                  <span style={{ color: 'var(--sbdn-text)' }}>Day 0 · Donation</span>
-                  <span style={{ color: 'var(--sbdn-primary)' }}>Day 56 · Eligible again</span>
+                  <span style={{ color: 'var(--sbdn-text)' }}>{tr('day0Donation', 'Day 0 · Donation')}</span>
+                  <span style={{ color: 'var(--sbdn-primary)' }}>{tr('day56Eligible', 'Day 56 · Eligible again')}</span>
                 </div>
                 <div
                   role="progressbar"
@@ -853,16 +837,22 @@ export default function Home() {
                   />
                 </div>
                 <p className="text-base" style={{ color: 'var(--sbdn-muted)' }}>
-                  Your body replenishes red blood cells and iron during this window. SBDN tracks it for you with a personal countdown, and your standby status reopens on its own.
+                  {tr(
+                    'welfareP2',
+                    'Your body replenishes red blood cells and iron during this window. SBDN tracks it for you with a personal countdown, and your standby status reopens on its own.'
+                  )}
                 </p>
               </div>
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-center">
               <div className="lg:col-span-6 space-y-6 sbdn-fade-up">
-                <h3 className="sbdn-h3">Recognition that follows your commitment</h3>
+                <h3 className="sbdn-h3">{tr('recognitionTitle', 'Recognition that follows your commitment')}</h3>
                 <p className="sbdn-prose">
-                  A milestone program rewards civic dedication with points, tier badges and community recognition. Each donation earns +50 reward points and moves you up the regional impact leaderboards.
+                  {tr(
+                    'recognitionDesc',
+                    'A milestone program rewards civic dedication with points, tier badges and community recognition. Each donation earns +50 reward points and moves you up the regional impact leaderboards.'
+                  )}
                 </p>
 
                 <div className="divide-y divide-[#DDD5C5]" style={{ borderTop: '1px solid var(--sbdn-border)', borderBottom: '1px solid var(--sbdn-border)' }}>
@@ -875,11 +865,11 @@ export default function Home() {
                         </svg>
                       </span>
                       <span className="sbdn-serif text-lg font-semibold" style={{ color: 'var(--sbdn-text)' }}>
-                        Active Hero
+                        {tr('tier1Title', 'Active Hero')}
                       </span>
                     </div>
                     <span className="text-sm font-medium" style={{ color: 'var(--sbdn-muted)' }}>
-                      +50 pts per donation
+                      {tr('tier1Sub', '+50 pts per donation')}
                     </span>
                   </div>
 
@@ -891,11 +881,11 @@ export default function Home() {
                         </svg>
                       </span>
                       <span className="sbdn-serif text-lg font-semibold" style={{ color: 'var(--sbdn-text)' }}>
-                        Gold Contributor
+                        {tr('tier2Title', 'Gold Contributor')}
                       </span>
                     </div>
                     <span className="text-sm font-medium" style={{ color: 'var(--sbdn-muted)' }}>
-                      Emergency fulfillment
+                      {tr('tier2Sub', 'Emergency fulfillment')}
                     </span>
                   </div>
 
@@ -907,11 +897,11 @@ export default function Home() {
                         </svg>
                       </span>
                       <span className="sbdn-serif text-lg font-semibold" style={{ color: 'var(--sbdn-text)' }}>
-                        Elite Lifesaver
+                        {tr('tier3Title', 'Elite Lifesaver')}
                       </span>
                     </div>
                     <span className="text-sm font-medium" style={{ color: 'var(--sbdn-muted)' }}>
-                      National impact tier
+                      {tr('tier3Sub', 'National impact tier')}
                     </span>
                   </div>
                 </div>
@@ -938,47 +928,56 @@ export default function Home() {
                   <path d="M8 15v1a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6v-4" />
                   <circle cx="20" cy="10" r="2" />
                 </svg>
-                <span>Operations</span>
+                <span>{tr('navOperations', 'Operations')}</span>
               </div>
-              <h2 className="sbdn-h2">How the SBDN network works</h2>
+              <h2 className="sbdn-h2">{tr('opsTitle', 'How the SBDN network works')}</h2>
               <p className="sbdn-prose">
-                A three-step digital bridge between hospitals and donors, running in real time.
+                {tr('opsDesc', 'A three-step digital bridge between hospitals and donors, running in real time.')}
               </p>
             </div>
 
             <div className="lg:col-span-7 divide-y divide-[#DDD5C5] sbdn-fade-up" style={{ borderTop: '1px solid var(--sbdn-border)', borderBottom: '1px solid var(--sbdn-border)' }}>
               <div className="py-8 flex items-start gap-6">
-                <span className="notranslate sbdn-serif font-semibold leading-none shrink-0 w-10" style={{ fontSize: '40px', color: 'var(--sbdn-primary)' }}>
+                <span className="sbdn-serif font-semibold leading-none shrink-0 w-10" style={{ fontSize: '40px', color: 'var(--sbdn-primary)' }}>
                   1
                 </span>
                 <div className="space-y-2">
-                  <h3 className="sbdn-h3">Donors register</h3>
+                  <h3 className="sbdn-h3">{tr('step1Title', 'Donors register')}</h3>
                   <p className="text-base" style={{ color: 'var(--sbdn-muted)' }}>
-                    Sign up with your blood group, contact details and location coordinates. Switch your standby availability on or off whenever your situation changes.
+                    {tr(
+                      'step1Desc',
+                      'Sign up with your blood group, contact details and location coordinates. Switch your standby availability on or off whenever your situation changes.'
+                    )}
                   </p>
                 </div>
               </div>
 
               <div className="py-8 flex items-start gap-6">
-                <span className="notranslate sbdn-serif font-semibold leading-none shrink-0 w-10" style={{ fontSize: '40px', color: 'var(--sbdn-primary)' }}>
+                <span className="sbdn-serif font-semibold leading-none shrink-0 w-10" style={{ fontSize: '40px', color: 'var(--sbdn-primary)' }}>
                   2
                 </span>
                 <div className="space-y-2">
-                  <h3 className="sbdn-h3">Hospitals broadcast</h3>
+                  <h3 className="sbdn-h3">{tr('step2Title', 'Hospitals broadcast')}</h3>
                   <p className="text-base" style={{ color: 'var(--sbdn-muted)' }}>
-                    During a critical shortage, a hospital issues a verified emergency request stating the blood group, the units needed and the urgency level.
+                    {tr(
+                      'step2Desc',
+                      'During a critical shortage, a hospital issues a verified emergency request stating the blood group, the units needed and the urgency level.'
+                    )}
                   </p>
                 </div>
               </div>
 
               <div className="py-8 flex items-start gap-6">
-                <span className="notranslate sbdn-serif font-semibold leading-none shrink-0 w-10" style={{ fontSize: '40px', color: 'var(--sbdn-primary)' }}>
+                <span className="sbdn-serif font-semibold leading-none shrink-0 w-10" style={{ fontSize: '40px', color: 'var(--sbdn-primary)' }}>
                   3
                 </span>
                 <div className="space-y-2">
-                  <h3 className="sbdn-h3">Donors respond</h3>
+                  <h3 className="sbdn-h3">{tr('step3Title', 'Donors respond')}</h3>
                   <p className="text-base" style={{ color: 'var(--sbdn-muted)' }}>
-                    Compatible donors nearby are notified instantly. They commit to donate, schedule a drop-off time, and help save a life.
+                    {tr(
+                      'step3Desc',
+                      'Compatible donors nearby are notified instantly. They commit to donate, schedule a drop-off time, and help save a life.'
+                    )}
                   </p>
                 </div>
               </div>
@@ -997,10 +996,13 @@ export default function Home() {
                 className="sbdn-serif font-semibold leading-tight"
                 style={{ fontSize: 'clamp(1.85rem, 3.2vw, 3rem)', color: 'var(--sbdn-bg)' }}
               >
-                Your community needs you. Register today.
+                {tr('ctaTitle', 'Your community needs you. Register today.')}
               </h2>
               <p className="text-lg leading-relaxed" style={{ color: 'rgba(245, 238, 226, 0.88)' }}>
-                Join Ethiopia&apos;s national digital health network. Whether you want to donate blood or your hospital needs dependable inventory coordination, SBDN is here for you.
+                {tr(
+                  'ctaDesc',
+                  "Join Ethiopia's national digital health network. Whether you want to donate blood or your hospital needs dependable inventory coordination, SBDN is here for you."
+                )}
               </p>
             </div>
 
@@ -1010,7 +1012,7 @@ export default function Home() {
                 className="sbdn-focus inline-flex items-center justify-center gap-2 h-14 px-7 rounded-[12px] font-semibold text-base transition-colors"
                 style={{ backgroundColor: 'var(--sbdn-bg)', color: 'var(--sbdn-primary)' }}
               >
-                <span>Register as donor</span>
+                <span>{tr('registerAsDonorShort', 'Register as donor')}</span>
                 <span aria-hidden="true">→</span>
               </Link>
               <Link
@@ -1022,7 +1024,7 @@ export default function Home() {
                   border: '1px solid rgba(245, 238, 226, 0.45)',
                 }}
               >
-                <span>Staff sign in</span>
+                <span>{tr('staffSignIn', 'Staff sign in')}</span>
                 <span aria-hidden="true">→</span>
               </Link>
             </div>
@@ -1049,12 +1051,12 @@ export default function Home() {
               </svg>
             </span>
             <span className="text-sm font-medium" style={{ color: 'var(--sbdn-bg)' }}>
-              Smart Blood Donation Network (SBDN) Enterprise Infrastructure
+              {tr('footerBrand', 'Smart Blood Donation Network (SBDN) Enterprise Infrastructure')}
             </span>
           </div>
 
           <p className="text-sm" style={{ color: 'rgba(245, 238, 226, 0.78)' }}>
-            © 2026 SBDN Ethiopia. All rights reserved. Secure health communications enabled.
+            {tr('footerCopyright', '© 2026 SBDN Ethiopia. All rights reserved. Secure health communications enabled.')}
           </p>
         </div>
       </footer>

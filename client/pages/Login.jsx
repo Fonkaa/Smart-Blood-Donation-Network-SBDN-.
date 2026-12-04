@@ -1,76 +1,105 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import API from '../services/api';
+import { useLanguage } from '../context/LanguageContext';
+
+function looksLikePhoneInput(value) {
+  const trimmed = value.trim();
+  if (!trimmed) return false;
+  if (trimmed.includes('@')) return false;
+  return /^[+0-9\s()-]+$/.test(trimmed);
+}
+
+function formatPhoneWithPlus251(rawValue) {
+  const digitsOnly = rawValue.replace(/\D/g, '');
+  if (!digitsOnly) return '+251';
+
+  let subscriberDigits = digitsOnly;
+  if (subscriberDigits.startsWith('251')) {
+    subscriberDigits = subscriberDigits.slice(3);
+  } else if (subscriberDigits.startsWith('0')) {
+    subscriberDigits = subscriberDigits.slice(1);
+  }
+
+  return `+251${subscriberDigits.slice(0, 9)}`;
+}
+
+function toLocalEthPhone(plus251Phone) {
+  if (/^\+251[79]\d{8}$/.test(plus251Phone)) {
+    return `0${plus251Phone.slice(4)}`;
+  }
+  return plus251Phone;
+}
 
 export default function Login() {
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
-  const [selectedLang, setSelectedLang] = useState('en');
+  const { lang, changeLanguage, t } = useLanguage();
   const navigate = useNavigate();
 
-  useEffect(() => {
-    const match = document.cookie.match(/googtrans=\/en\/([a-z]{2})/);
-    if (match && match[1]) {
-      setSelectedLang(match[1]);
-    }
-  }, []);
+  const tr = (key, fallback) => {
+    const val = t(key);
+    return val === key ? fallback : val;
+  };
 
   const handleLanguageChange = (e) => {
-    const lang = e.target.value;
-    setSelectedLang(lang);
+    changeLanguage(e.target.value);
+  };
 
-    if (lang === 'en') {
-      document.cookie = 'googtrans=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;';
-      document.cookie = 'googtrans=; expires=Thu, 01 Jan 1970 00:00:00 UTC; domain=' + document.domain + '; path=/;';
-      window.location.reload();
+  const handleIdentifierChange = (e) => {
+    const nextVal = e.target.value;
+    if (error) setError('');
+
+    if (nextVal === '') {
+      setIdentifier('');
       return;
     }
 
-    const applyGoogleTranslate = () => {
-      const googleSelect = document.querySelector('.goog-te-combo');
-      if (googleSelect) {
-        googleSelect.value = lang;
-        googleSelect.dispatchEvent(new Event('change'));
-        return true;
-      }
-      return false;
-    };
-
-    if (!applyGoogleTranslate()) {
-      const interval = setInterval(() => {
-        if (applyGoogleTranslate()) {
-          clearInterval(interval);
-        }
-      }, 30);
+    if (looksLikePhoneInput(nextVal)) {
+      setIdentifier(formatPhoneWithPlus251(nextVal));
+    } else {
+      setIdentifier(nextVal);
     }
   };
+
+  const isPhoneMode = looksLikePhoneInput(identifier);
 
   const handleLogin = async (e) => {
     e.preventDefault();
     setError('');
 
     const trimmedInput = identifier.trim();
-    const isPhone = /^\d+$/.test(trimmedInput);
+    const isPhone = looksLikePhoneInput(trimmedInput);
+
+    let normalizedPlus251 = '';
+    let localEthPhone = '';
 
     if (isPhone) {
-      const ethPhoneRegex = /^(07|09)\d{8}$/;
-      if (!ethPhoneRegex.test(trimmedInput)) {
-        const errorMsg = 'Phone number must be exactly 10 digits and start with 07 or 09.';
+      normalizedPlus251 = formatPhoneWithPlus251(trimmedInput);
+      localEthPhone = toLocalEthPhone(normalizedPlus251);
+
+      const validPlus251Regex = /^\+251[79]\d{8}$/;
+      if (!validPlus251Regex.test(normalizedPlus251)) {
+        const errorMsg = tr(
+          'ethPhoneValidationError',
+          'Phone number must be 9 digits after +251 (starting with 7 or 9) or 10 digits starting with 07 or 09.'
+        );
         setError(errorMsg);
         toast.error(errorMsg);
         return;
       }
     }
 
-    const loadingToast = toast.loading('Authenticating secure session...');
+    const loadingToast = toast.loading(tr('authenticatingSession', 'Authenticating secure session...'));
 
     try {
       const res = await API.post('/auth/login', {
         email: isPhone ? undefined : trimmedInput,
-        phone: isPhone ? trimmedInput : undefined,
-        identifier: trimmedInput,
+        phone: isPhone ? normalizedPlus251 : undefined,
+        localPhone: isPhone ? localEthPhone : undefined,
+        identifier: isPhone ? normalizedPlus251 : trimmedInput,
         password,
       });
 
@@ -80,21 +109,21 @@ export default function Login() {
       toast.dismiss(loadingToast);
 
       if (res.data.user.role === 'donor') {
-        toast.success('Welcome back, Donor Hero!');
+        toast.success(t('welcomeDonor'));
         navigate('/donor-dashboard');
       } else if (res.data.user.role === 'hospital') {
-        toast.success('Welcome back, Hospital Representative!');
+        toast.success(t('welcomeHospital'));
         navigate('/hospital-dashboard');
       } else if (res.data.user.role === 'admin') {
-        toast.success('Welcome back, Administrator!');
+        toast.success(t('welcomeAdmin'));
         navigate('/admin-dashboard');
       } else {
-        toast.success('Login successful!');
+        toast.success(tr('loginSuccessful', 'Login successful!'));
         navigate('/');
       }
     } catch (err) {
       toast.dismiss(loadingToast);
-      const errorMsg = err.response?.data?.error || 'Invalid credentials.';
+      const errorMsg = err.response?.data?.error || tr('invalidCredentials', 'Invalid credentials.');
       setError(errorMsg);
       toast.error(errorMsg);
     }
@@ -130,7 +159,6 @@ export default function Login() {
           outline: none;
           border-color: #1F5C4D;
         }
-        .goog-te-banner-frame.skiptranslate, body > .skiptranslate { display: none !important; }
         body { top: 0px !important; }
       `}</style>
 
@@ -145,14 +173,16 @@ export default function Login() {
               <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" />
             </svg>
           </span>
-          <span className="sbdn-serif font-bold text-lg" style={{ color: '#1E2421' }}>SBDN Enterprise</span>
+          <span className="sbdn-serif font-bold text-lg" style={{ color: '#1E2421' }}>
+            {t('sbdnEnterprise')}
+          </span>
         </Link>
 
         <select
           aria-label="Select language"
-          value={selectedLang}
+          value={lang}
           onChange={handleLanguageChange}
-          className="notranslate cursor-pointer text-sm font-medium px-4 py-2 rounded-full"
+          className="cursor-pointer text-sm font-medium px-4 py-2 rounded-full"
           style={{
             backgroundColor: '#EDE5D5',
             color: '#1E2421',
@@ -184,10 +214,10 @@ export default function Login() {
             </svg>
           </div>
           <h2 className="sbdn-serif text-2xl sm:text-3xl font-semibold pt-1" style={{ color: '#1E2421' }}>
-            Sign in to SBDN
+            {tr('loginTitle', 'Sign in to SBDN')}
           </h2>
           <p className="text-sm" style={{ color: '#55605B' }}>
-            Enter your email or 10-digit phone number (<span className="notranslate">+251</span>).
+            {tr('loginSubtitlePrefix', 'Enter your email or phone number')} (<span>+251</span>).
           </p>
         </div>
 
@@ -206,26 +236,36 @@ export default function Login() {
 
         <form className="space-y-5" onSubmit={handleLogin}>
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider mb-1.5" style={{ color: '#55605B' }}>
-              Email Address or Phone Number
-            </label>
+            <div className="flex items-center justify-between mb-1.5">
+              <label className="block text-xs font-semibold uppercase tracking-wider" style={{ color: '#55605B' }}>
+                {tr('emailOrPhoneLabel', 'Email Address or Phone Number')}
+              </label>
+              {isPhoneMode && (
+                <span
+                  className="text-xs font-semibold px-2 py-0.5 rounded-full"
+                  style={{ backgroundColor: '#F5EEE2', color: '#1F5C4D', border: '1px solid #DDD5C5' }}
+                >
+                  +251
+                </span>
+              )}
+            </div>
             <input
               type="text"
               required
               value={identifier}
-              onChange={(e) => setIdentifier(e.target.value)}
+              onChange={handleIdentifierChange}
               className="sbdn-input"
-              placeholder="name@example.com or +251901072272"
+              placeholder={tr('emailOrPhonePlaceholder', 'name@example.com or +251901072272')}
             />
           </div>
 
           <div>
             <div className="flex justify-between items-center mb-1.5">
               <label className="block text-xs font-semibold uppercase tracking-wider" style={{ color: '#55605B' }}>
-                Password
+                {t('password')}
               </label>
               <Link to="/forgot-password" className="text-xs font-semibold underline" style={{ color: '#1F5C4D' }}>
-                Forgot Password?
+                {t('forgotPassword')}
               </Link>
             </div>
             <input
@@ -243,27 +283,27 @@ export default function Login() {
             className="w-full h-14 px-6 font-semibold text-base rounded-[12px] transition cursor-pointer"
             style={{ backgroundColor: '#1F5C4D', color: '#F5EEE2' }}
           >
-            Sign In Securely →
+            {t('signInSecurely')} →
           </button>
         </form>
 
         <div className="text-center pt-3 space-y-3" style={{ borderTop: '1px solid #DDD5C5' }}>
           <p className="text-sm" style={{ color: '#55605B' }}>
-            Don&apos;t have an account?{' '}
+            {tr('noAccountPrompt', "Don't have an account?")}{' '}
             <Link to="/register" className="font-semibold underline" style={{ color: '#1F5C4D' }}>
-              Register here
+              {t('registerHere')}
             </Link>
           </p>
           <div>
             <Link to="/" className="text-sm font-medium" style={{ color: '#55605B' }}>
-              ← Back to Homepage
+              ← {tr('backToHomepage', 'Back to Homepage')}
             </Link>
           </div>
         </div>
       </div>
 
       <div className="max-w-md w-full mx-auto mt-6 text-center text-xs" style={{ color: '#55605B' }}>
-        © 2026 SBDN Ethiopia. All rights reserved.
+        {tr('loginFooterCopyright', '© 2026 SBDN Ethiopia. All rights reserved.')}
       </div>
     </div>
   );

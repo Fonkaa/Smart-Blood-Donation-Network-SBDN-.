@@ -40,7 +40,16 @@ export const getActiveRequests = async (req, res) => {
     }
 
     const query = `
-      SELECT br.*, u.hospital_name, u.latitude, u.longitude
+      SELECT br.*,
+             u.hospital_name,
+             u.latitude,
+             u.longitude,
+             EXISTS (
+               SELECT 1
+               FROM emergency_responses er
+               WHERE er.request_id = br.id
+                 AND er.donor_id = $3
+             ) AS has_responded
       FROM blood_requests br
       JOIN users u ON br.hospital_id = u.id
       WHERE UPPER(TRIM(br.status)) = 'ACTIVE'
@@ -54,7 +63,7 @@ export const getActiveRequests = async (req, res) => {
         )
       ORDER BY br.created_at DESC;
     `;
-    const result = await pool.query(query, [donorBloodGroup, donorCreatedAt]);
+    const result = await pool.query(query, [donorBloodGroup, donorCreatedAt, donorId]);
     res.json(result.rows);
   } catch (err) {
     console.error('Error fetching emergency requests:', err);
@@ -62,7 +71,7 @@ export const getActiveRequests = async (req, res) => {
   }
 };
 
-// CREATE EMERGENCY REQUEST (With 100m Proximity Geo-Fencing, Phone Inclusion & Broadcast)
+// CREATE EMERGENCY REQUEST (Notifies all matching blood group donors + 100m proximity context)
 export const createRequest = async (req, res) => {
   try {
     const hospitalId = req.user.id;
@@ -109,18 +118,27 @@ export const createRequest = async (req, res) => {
       [blood_group]
     );
 
-    const nearbyDonors = matchingDonors.rows.filter((donor) => {
-      if (donor.latitude === null || donor.longitude === null || donor.latitude === undefined || donor.longitude === undefined) {
+    const isWithinRadius = (donor) => {
+      if (
+        donor.latitude === null ||
+        donor.longitude === null ||
+        donor.latitude === undefined ||
+        donor.longitude === undefined
+      ) {
         return false;
       }
       const dLat = parseFloat(donor.latitude);
       const dLon = parseFloat(donor.longitude);
       if (Number.isNaN(dLat) || Number.isNaN(dLon)) return false;
-      const distance = calculateDistance(reqLat, reqLon, dLat, dLon);
-      return distance <= PROXIMITY_RADIUS_KM;
-    });
+      return calculateDistance(reqLat, reqLon, dLat, dLon) <= PROXIMITY_RADIUS_KM;
+    };
 
-    for (const donor of nearbyDonors) {
+    const nearbyDonors = matchingDonors.rows.filter(isWithinRadius);
+
+    for (const donor of matchingDonors.rows) {
+      const isNear = isWithinRadius(donor);
+      const proximityLabel = isNear ? 'within 100m' : 'matching blood group';
+
       try {
         sendEmergencyAlertEmail(donor.email, donor.name, hospitalName, blood_group, units_needed, location);
       } catch (emailErr) {
@@ -128,12 +146,14 @@ export const createRequest = async (req, res) => {
       }
 
       if (donor.phone) {
-        const smsAlertText = `SBDN EMERGENCY! ${hospitalName} urgently needs ${units_needed} unit(s) of ${blood_group} at ${location} (within 100m). Please log in to respond.`;
+        const smsAlertText = `SBDN EMERGENCY! ${hospitalName} urgently needs ${units_needed} unit(s) of ${blood_group} at ${location} (${proximityLabel}). Please log in to respond.`;
         await sendSMS(donor.phone, smsAlertText);
       }
 
-      const alertTitle = `URGENT: ${blood_group} Needed Within 100m`;
-      const alertMsg = `${hospitalName} needs ${units_needed} unit(s) at ${location}. You are within 100m. Tap to respond.`;
+      const alertTitle = isNear
+        ? `URGENT: ${blood_group} Needed Within 100m`
+        : `URGENT: ${blood_group} Blood Needed`;
+      const alertMsg = `${hospitalName} needs ${units_needed} unit(s) of ${blood_group} at ${location} (${proximityLabel}). Tap to respond.`;
 
       await pool.query(
         `INSERT INTO notifications (user_id, title, message) VALUES ($1, $2, $3)`,
@@ -154,7 +174,7 @@ export const createRequest = async (req, res) => {
         [
           admin.id,
           `Emergency Broadcast (${blood_group})`,
-          `${hospitalName} requested ${units_needed} unit(s). Notified ${nearbyDonors.length} donor(s) within 100m via App, Email, and SMS.`,
+          `${hospitalName} requested ${units_needed} unit(s). Notified ${matchingDonors.rows.length} matching ${blood_group} donor(s) (${nearbyDonors.length} within 100m) via App, Email, and SMS.`,
         ]
       );
     }
@@ -162,9 +182,10 @@ export const createRequest = async (req, res) => {
     io.emit('new_emergency_broadcast', newRequest);
 
     res.status(201).json({
-      message: `Emergency request broadcasted! Notified ${nearbyDonors.length} matching donor(s) within 100m.`,
+      message: `Emergency request broadcasted! Notified ${matchingDonors.rows.length} matching ${blood_group} donor(s) (${nearbyDonors.length} within 100m).`,
       request: newRequest,
-      notifiedCount: nearbyDonors.length,
+      notifiedCount: matchingDonors.rows.length,
+      nearbyCount: nearbyDonors.length,
     });
   } catch (err) {
     console.error('Error creating blood request:', err);
