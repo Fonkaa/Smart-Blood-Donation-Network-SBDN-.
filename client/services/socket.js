@@ -1,25 +1,10 @@
 import { io } from 'socket.io-client';
 
-const DEFAULT_PROD_SOCKET_URL = 'https://blood-donation-ztka.onrender.com';
+// Use your Render backend URL in production, localhost for local dev
+const SOCKET_URL = import.meta.env.VITE_API_URL 
+  ? import.meta.env.VITE_API_URL.replace('/api', '') // Strips '/api' if included in the env variable
+  : 'http://localhost:5000';
 
-const getSocketUrl = () => {
-  if (import.meta.env.VITE_SOCKET_URL) {
-    return import.meta.env.VITE_SOCKET_URL.replace(/\/+$/, '');
-  }
-  if (import.meta.env.VITE_API_URL) {
-    return import.meta.env.VITE_API_URL.replace(/\/api\/?$/, '');
-  }
-  if (import.meta.env.DEV) {
-    return 'http://localhost:5000';
-  }
-  return DEFAULT_PROD_SOCKET_URL;
-};
-
-export const socket = io(getSocketUrl(), {
-  transports: ['websocket', 'polling'],
-  reconnection: true,
-  reconnectionAttempts: Infinity,
-  reconnectionDelay: 1000,
-  reconnectionDelayMax: 5000,
-  timeout: 10000,
+export const socket = io(SOCKET_URL, {
+  transports: ['websocket', 'polling']
 });
