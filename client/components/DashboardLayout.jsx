@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { io } from 'socket.io-client';
 import toast from 'react-hot-toast';
@@ -103,6 +103,15 @@ function renderNavIcon(item) {
   );
 }
 
+function ProfileIcon() {
+  return (
+    <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="12" cy="8" r="4" />
+      <path d="M20 21a8 8 0 0 0-16 0" />
+    </svg>
+  );
+}
+
 function LogoutIcon() {
   return (
     <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -117,6 +126,8 @@ export default function DashboardLayout({ role, user, children, activeTab, setAc
   const [isMobile, setIsMobile] = useState(() =>
     typeof window !== 'undefined' ? window.matchMedia('(max-width: 639px)').matches : false
   );
+  const [mobileProfileOpen, setMobileProfileOpen] = useState(false);
+  const mobileProfileRef = useRef(null);
   const { lang, changeLanguage, t } = useLanguage();
   const navigate = useNavigate();
 
@@ -146,7 +157,7 @@ export default function DashboardLayout({ role, user, children, activeTab, setAc
           position: 'top-right',
           style: {
             background: '#F5EEE2',
-            border: '1px solid #1F5C4D',
+            border: '1px solid #B91C1C',
             color: '#1E2421',
           },
         }
@@ -167,7 +178,31 @@ export default function DashboardLayout({ role, user, children, activeTab, setAc
     return () => mediaQuery.removeEventListener('change', handleMediaChange);
   }, []);
 
+  useEffect(() => {
+    if (!mobileProfileOpen) return;
+
+    const handleOutsideClick = (e) => {
+      if (mobileProfileRef.current && !mobileProfileRef.current.contains(e.target)) {
+        setMobileProfileOpen(false);
+      }
+    };
+
+    const handleEscape = (e) => {
+      if (e.key === 'Escape') {
+        setMobileProfileOpen(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handleOutsideClick);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideClick);
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, [mobileProfileOpen]);
+
   const handleLogout = () => {
+    setMobileProfileOpen(false);
     localStorage.clear();
     navigate('/login');
   };
@@ -188,7 +223,7 @@ export default function DashboardLayout({ role, user, children, activeTab, setAc
   const displayName = user?.hospital_name || user?.name || '';
   const displayEmail = user?.email || '';
   const showBloodGroup = Boolean(user?.blood_group && role !== 'hospital');
-  const totalBottomSlots = Math.max(safeNavItems.length, 1) + 1;
+  const totalBottomSlots = Math.max(safeNavItems.length, 1);
 
   return (
     <div
@@ -217,7 +252,7 @@ export default function DashboardLayout({ role, user, children, activeTab, setAc
           <div className="flex items-center gap-3 px-1">
             <div
               className="w-11 h-11 rounded-[14px] flex items-center justify-center shrink-0"
-              style={{ backgroundColor: '#1F5C4D', color: '#F5EEE2' }}
+              style={{ backgroundColor: '#B91C1C', color: '#F5EEE2' }}
             >
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" />
@@ -248,7 +283,7 @@ export default function DashboardLayout({ role, user, children, activeTab, setAc
                 <div className="pt-1">
                   <span
                     className="font-semibold text-xs px-2.5 py-0.5 rounded-full inline-block"
-                    style={{ backgroundColor: '#1F5C4D', color: '#F5EEE2' }}
+                    style={{ backgroundColor: '#B91C1C', color: '#F5EEE2' }}
                   >
                     {t('bloodGroup')}: <span>{user.blood_group}</span>
                   </span>
@@ -268,7 +303,7 @@ export default function DashboardLayout({ role, user, children, activeTab, setAc
                   className="w-full flex items-center gap-3 px-4 py-3 rounded-[12px] font-semibold text-xs transition cursor-pointer text-left"
                   style={
                     isActive
-                      ? { backgroundColor: '#1F5C4D', color: '#F5EEE2' }
+                      ? { backgroundColor: '#B91C1C', color: '#F5EEE2' }
                       : { backgroundColor: 'transparent', color: '#1E2421' }
                   }
                 >
@@ -312,24 +347,6 @@ export default function DashboardLayout({ role, user, children, activeTab, setAc
             <p className="text-xs truncate" style={{ color: '#55605B' }}>
               {t('appName')}
             </p>
-            {user && (
-              <div className="lg:hidden flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] min-w-0" style={{ color: '#55605B' }}>
-                {displayName && (
-                  <span className="font-semibold truncate" style={{ color: '#1E2421' }}>
-                    {displayName}
-                  </span>
-                )}
-                {displayEmail && <span className="truncate">{displayEmail}</span>}
-                {showBloodGroup && (
-                  <span
-                    className="font-semibold px-2 py-0.2 rounded-full inline-block shrink-0"
-                    style={{ backgroundColor: '#1F5C4D', color: '#F5EEE2' }}
-                  >
-                    {t('bloodGroup')}: <span>{user.blood_group}</span>
-                  </span>
-                )}
-              </div>
-            )}
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
@@ -351,12 +368,76 @@ export default function DashboardLayout({ role, user, children, activeTab, setAc
 
             <div
               className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold"
-              style={{ backgroundColor: '#EDE5D5', color: '#1F5C4D', border: '1px solid #DDD5C5' }}
+              style={{ backgroundColor: '#EDE5D5', color: '#B91C1C', border: '1px solid #DDD5C5' }}
             >
-              <span className="w-2 h-2 rounded-full" style={{ backgroundColor: '#1F5C4D' }} />
+              <span className="w-2 h-2 rounded-full" style={{ backgroundColor: '#B91C1C' }} />
               <span>{t('statusAvailable')}</span>
             </div>
             <NotificationBell />
+
+            {/* MOBILE ONLY: PROFILE BUTTON & DROPDOWN AT NAVBAR RIGHT SIDE */}
+            {user && (
+              <div ref={mobileProfileRef} className="relative lg:hidden shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setMobileProfileOpen((prev) => !prev)}
+                  aria-expanded={mobileProfileOpen}
+                  aria-label="User profile and account actions"
+                  className="w-9 h-9 rounded-full flex items-center justify-center transition cursor-pointer"
+                  style={
+                    mobileProfileOpen
+                      ? { backgroundColor: '#B91C1C', color: '#F5EEE2', border: '1px solid #B91C1C' }
+                      : { backgroundColor: '#EDE5D5', color: '#1E2421', border: '1px solid #DDD5C5' }
+                  }
+                >
+                  <ProfileIcon />
+                </button>
+
+                {mobileProfileOpen && (
+                  <div
+                    role="dialog"
+                    aria-label="Profile details"
+                    className="absolute right-0 mt-2 w-64 rounded-[14px] p-3.5 space-y-3 z-50 shadow-lg"
+                    style={{ backgroundColor: '#F5EEE2', border: '1px solid #DDD5C5' }}
+                  >
+                    <div className="space-y-1 min-w-0">
+                      {displayName && (
+                        <p className="text-xs font-semibold truncate" style={{ color: '#1E2421' }}>
+                          {displayName}
+                        </p>
+                      )}
+                      {displayEmail && (
+                        <p className="text-xs truncate" style={{ color: '#55605B' }}>
+                          {displayEmail}
+                        </p>
+                      )}
+                      {showBloodGroup && (
+                        <div className="pt-1">
+                          <span
+                            className="font-semibold text-xs px-2.5 py-0.5 rounded-full inline-block"
+                            style={{ backgroundColor: '#B91C1C', color: '#F5EEE2' }}
+                          >
+                            {t('bloodGroup')}: <span>{user.blood_group}</span>
+                          </span>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="pt-2.5" style={{ borderTop: '1px solid #DDD5C5' }}>
+                      <button
+                        type="button"
+                        onClick={handleLogout}
+                        className="w-full py-2 px-3 rounded-[10px] text-xs font-semibold transition cursor-pointer flex items-center justify-center gap-2"
+                        style={{ backgroundColor: '#EDE5D5', color: '#1E2421', border: '1px solid #DDD5C5' }}
+                      >
+                        <LogoutIcon />
+                        <span>{t('logoutSession')}</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </header>
 
@@ -365,7 +446,7 @@ export default function DashboardLayout({ role, user, children, activeTab, setAc
         </div>
       </main>
 
-      {/* 3. FIXED HORIZONTAL BOTTOM BAR WITH LOGOUT ON THE RIGHT (MOBILE ONLY, NO HORIZONTAL SCROLL) */}
+      {/* 3. FIXED HORIZONTAL BOTTOM BAR (MOBILE ONLY, NO HORIZONTAL SCROLL) */}
       <nav
         aria-label="Mobile Bottom Navigation"
         className="lg:hidden fixed bottom-0 inset-x-0 z-40 px-1.5 py-1.5"
@@ -391,12 +472,13 @@ export default function DashboardLayout({ role, user, children, activeTab, setAc
                 onClick={() => {
                   setActiveTab(item.id);
                   window.scrollTo({ top: 0, behavior: 'smooth' });
+                  setMobileProfileOpen(false);
                 }}
                 aria-label={item.label}
                 className="flex flex-col items-center justify-center gap-0.5 px-1 py-1.5 rounded-[10px] text-[10px] font-semibold transition cursor-pointer min-w-0"
                 style={
                   isActive
-                    ? { backgroundColor: '#1F5C4D', color: '#F5EEE2', border: '1px solid #1F5C4D' }
+                    ? { backgroundColor: '#B91C1C', color: '#F5EEE2', border: '1px solid #B91C1C' }
                     : { backgroundColor: '#F5EEE2', color: '#1E2421', border: '1px solid #DDD5C5' }
                 }
               >
@@ -405,17 +487,6 @@ export default function DashboardLayout({ role, user, children, activeTab, setAc
               </button>
             );
           })}
-
-          <button
-            type="button"
-            onClick={handleLogout}
-            aria-label={t('logoutSession')}
-            className="flex flex-col items-center justify-center gap-0.5 px-1 py-1.5 rounded-[10px] text-[10px] font-semibold transition cursor-pointer min-w-0"
-            style={{ backgroundColor: '#F5EEE2', color: '#1E2421', border: '1px solid #DDD5C5' }}
-          >
-            <LogoutIcon />
-            <span className="truncate max-w-full leading-tight">Log out</span>
-          </button>
         </div>
       </nav>
     </div>

@@ -69,7 +69,7 @@ export default function Home() {
         :root {
           --sbdn-bg: #F5EEE2;
           --sbdn-bg-alt: #EDE5D5;
-          --sbdn-primary: #1F5C4D;
+          --sbdn-primary: #B91C1C;
           --sbdn-primary-hover: #17463A;
           --sbdn-text: #1E2421;
           --sbdn-muted: #55605B;

@@ -437,10 +437,10 @@ export default function AdminDashboard() {
             <title>${tr('pdfReportTitle', 'SBDN Full System Audit Report')}</title>
             <style>
               body { font-family: Arial, sans-serif; color: #1E2421; padding: 28px; line-height: 1.45; }
-              h1 { color: #1F5C4D; text-align: center; font-size: 22px; margin-bottom: 4px; }
+              h1 { color: #B91C1C; text-align: center; font-size: 22px; margin-bottom: 4px; }
               h2 { text-align: center; font-size: 13px; color: #55605B; margin-top: 0; margin-bottom: 24px; }
               .meta { font-size: 12px; color: #55605B; margin-bottom: 20px; }
-              .section-title { font-size: 15px; font-weight: bold; color: #1E2421; margin-top: 24px; margin-bottom: 10px; border-bottom: 2px solid #1F5C4D; padding-bottom: 4px; }
+              .section-title { font-size: 15px; font-weight: bold; color: #1E2421; margin-top: 24px; margin-bottom: 10px; border-bottom: 2px solid #B91C1C; padding-bottom: 4px; }
               table { width: 100%; border-collapse: collapse; margin-bottom: 18px; font-size: 12px; }
               th, td { border: 1px solid #DDD5C5; padding: 7px 10px; text-align: left; }
               th { background-color: #EDE5D5; color: #1E2421; font-weight: bold; }
@@ -545,7 +545,7 @@ export default function AdminDashboard() {
                 <p className="text-xs font-semibold uppercase tracking-wider" style={{ color: '#55605B' }}>
                   {tr('statTotalDonors', 'Total Donors')}
                 </p>
-                <p className="sbdn-serif text-2xl sm:text-3xl font-semibold" style={{ color: '#1F5C4D' }}>
+                <p className="sbdn-serif text-2xl sm:text-3xl font-semibold" style={{ color: '#B91C1C' }}>
                   {stats.totalDonors}
                 </p>
                 <p className="text-xs font-medium" style={{ color: '#55605B' }}>
@@ -557,7 +557,7 @@ export default function AdminDashboard() {
                 <p className="text-xs font-semibold uppercase tracking-wider" style={{ color: '#55605B' }}>
                   {tr('statHospitalsTitle', 'Hospitals')}
                 </p>
-                <p className="sbdn-serif text-2xl sm:text-3xl font-semibold" style={{ color: '#1F5C4D' }}>
+                <p className="sbdn-serif text-2xl sm:text-3xl font-semibold" style={{ color: '#B91C1C' }}>
                   {stats.totalHospitals}
                 </p>
                 <p className="text-xs font-medium" style={{ color: '#55605B' }}>
@@ -569,7 +569,7 @@ export default function AdminDashboard() {
                 <p className="text-xs font-semibold uppercase tracking-wider" style={{ color: '#55605B' }}>
                   {t('activeBroadcasts')}
                 </p>
-                <p className="sbdn-serif text-2xl sm:text-3xl font-semibold" style={{ color: '#1F5C4D' }}>
+                <p className="sbdn-serif text-2xl sm:text-3xl font-semibold" style={{ color: '#B91C1C' }}>
                   {stats.activeRequests}
                 </p>
                 <p className="text-xs font-medium" style={{ color: '#55605B' }}>
@@ -581,7 +581,7 @@ export default function AdminDashboard() {
                 <p className="text-xs font-semibold uppercase tracking-wider" style={{ color: '#55605B' }}>
                   {tr('statCommitmentsTitle', 'Commitments')}
                 </p>
-                <p className="sbdn-serif text-2xl sm:text-3xl font-semibold" style={{ color: '#1F5C4D' }}>
+                <p className="sbdn-serif text-2xl sm:text-3xl font-semibold" style={{ color: '#B91C1C' }}>
                   {stats.totalDonationsCompleted}
                 </p>
                 <p className="text-xs font-medium" style={{ color: '#55605B' }}>
@@ -624,8 +624,8 @@ export default function AdminDashboard() {
                       <AreaChart data={dailyRequestChartData}>
                         <defs>
                           <linearGradient id="colorReqGreen" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="5%" stopColor="#1F5C4D" stopOpacity={0.32} />
-                            <stop offset="95%" stopColor="#1F5C4D" stopOpacity={0} />
+                            <stop offset="5%" stopColor="#B91C1C" stopOpacity={0.32} />
+                            <stop offset="95%" stopColor="#B91C1C" stopOpacity={0} />
                           </linearGradient>
                         </defs>
                         <CartesianGrid strokeDasharray="3 3" stroke="#DDD5C5" />
@@ -643,7 +643,7 @@ export default function AdminDashboard() {
                           type="monotone"
                           dataKey="requests"
                           name={tr('chartRequestsSeries', 'Requests')}
-                          stroke="#1F5C4D"
+                          stroke="#B91C1C"
                           strokeWidth={3}
                           fillOpacity={1}
                           fill="url(#colorReqGreen)"
@@ -677,7 +677,7 @@ export default function AdminDashboard() {
                           color: '#1E2421',
                         }}
                       />
-                      <Bar dataKey="count" name={tr('chartRegisteredDonorsSeries', 'Registered Donors')} fill="#1F5C4D" radius={[8, 8, 0, 0]} />
+                      <Bar dataKey="count" name={tr('chartRegisteredDonorsSeries', 'Registered Donors')} fill="#B91C1C" radius={[8, 8, 0, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
@@ -714,7 +714,7 @@ export default function AdminDashboard() {
                       className="px-3.5 py-2 rounded-[10px] text-xs font-semibold transition cursor-pointer"
                       style={
                         active
-                          ? { backgroundColor: '#1F5C4D', color: '#F5EEE2' }
+                          ? { backgroundColor: '#B91C1C', color: '#F5EEE2' }
                           : { backgroundColor: '#F5EEE2', color: '#1E2421', border: '1px solid #DDD5C5' }
                       }
                     >
@@ -761,7 +761,7 @@ export default function AdminDashboard() {
                           <td className="py-3.5 px-4">
                             <span
                               className="px-2.5 py-1 rounded-full text-xs font-semibold capitalize"
-                              style={{ backgroundColor: '#F5EEE2', color: '#1F5C4D', border: '1px solid #DDD5C5' }}
+                              style={{ backgroundColor: '#F5EEE2', color: '#B91C1C', border: '1px solid #DDD5C5' }}
                             >
                               {u.role}
                             </span>
@@ -771,7 +771,7 @@ export default function AdminDashboard() {
                           </td>
                           <td className="py-3.5 px-4" style={{ color: '#1E2421' }}>
                             {u.role === 'donor' ? (
-                              <span className="font-semibold" style={{ color: '#1F5C4D' }}>
+                              <span className="font-semibold" style={{ color: '#B91C1C' }}>
                                 {u.blood_group || tr('notApplicableShort', 'N/A')}
                               </span>
                             ) : (
@@ -786,7 +786,7 @@ export default function AdminDashboard() {
                                 className="px-2.5 py-1 rounded-full text-xs font-semibold"
                                 style={
                                   u.is_verified
-                                    ? { backgroundColor: '#1F5C4D', color: '#F5EEE2' }
+                                    ? { backgroundColor: '#B91C1C', color: '#F5EEE2' }
                                     : { backgroundColor: '#F5EEE2', color: '#55605B', border: '1px solid #DDD5C5' }
                                 }
                               >
@@ -797,7 +797,7 @@ export default function AdminDashboard() {
                                 className="px-2.5 py-1 rounded-full text-xs font-semibold"
                                 style={
                                   donorState === 'Active'
-                                    ? { backgroundColor: '#1F5C4D', color: '#F5EEE2' }
+                                    ? { backgroundColor: '#B91C1C', color: '#F5EEE2' }
                                     : { backgroundColor: '#F5EEE2', color: '#55605B', border: '1px solid #DDD5C5' }
                                 }
                               >
@@ -818,7 +818,7 @@ export default function AdminDashboard() {
                                 style={
                                   u.is_verified
                                     ? { backgroundColor: '#F5EEE2', color: '#1E2421', border: '1px solid #DDD5C5' }
-                                    : { backgroundColor: '#1F5C4D', color: '#F5EEE2' }
+                                    : { backgroundColor: '#B91C1C', color: '#F5EEE2' }
                                 }
                               >
                                 {u.is_verified ? tr('revokeAction', 'Revoke') : t('verify')}
@@ -864,7 +864,7 @@ export default function AdminDashboard() {
                     <div className="flex items-center gap-4 min-w-0">
                       <div
                         className="sbdn-serif w-10 h-10 rounded-[12px] flex items-center justify-center font-semibold text-sm shrink-0"
-                        style={{ backgroundColor: '#EDE5D5', color: '#1F5C4D', border: '1px solid #DDD5C5' }}
+                        style={{ backgroundColor: '#EDE5D5', color: '#B91C1C', border: '1px solid #DDD5C5' }}
                       >
                         #{donor.rank}
                       </div>
@@ -875,7 +875,7 @@ export default function AdminDashboard() {
                           </h4>
                           <span
                             className="font-semibold text-xs px-2.5 py-0.5 rounded-full"
-                            style={{ backgroundColor: '#1F5C4D', color: '#F5EEE2' }}
+                            style={{ backgroundColor: '#B91C1C', color: '#F5EEE2' }}
                           >
                             {donor.blood_group}
                           </span>
@@ -895,7 +895,7 @@ export default function AdminDashboard() {
                       className="text-left sm:text-right w-full sm:w-auto flex sm:flex-col justify-between pt-2 sm:pt-0 shrink-0"
                       style={{ borderTop: '1px solid #DDD5C5' }}
                     >
-                      <p className="text-sm font-semibold" style={{ color: '#1F5C4D' }}>
+                      <p className="text-sm font-semibold" style={{ color: '#B91C1C' }}>
                         {donor.reward_points} {tr('ptsSuffix', 'pts')}
                       </p>
                       <p className="text-xs font-medium" style={{ color: '#55605B' }}>
@@ -913,7 +913,7 @@ export default function AdminDashboard() {
           <div className="sbdn-card p-6 sm:p-10 text-center space-y-4 max-w-2xl mx-auto">
             <div
               className="w-14 h-14 rounded-[14px] flex items-center justify-center mx-auto"
-              style={{ backgroundColor: '#1F5C4D', color: '#F5EEE2' }}
+              style={{ backgroundColor: '#B91C1C', color: '#F5EEE2' }}
             >
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
@@ -934,7 +934,7 @@ export default function AdminDashboard() {
               type="button"
               onClick={handlePrintPDFReport}
               className="w-full sm:w-auto px-6 py-3 rounded-[12px] text-xs font-semibold transition cursor-pointer inline-block"
-              style={{ backgroundColor: '#1F5C4D', color: '#F5EEE2' }}
+              style={{ backgroundColor: '#B91C1C', color: '#F5EEE2' }}
             >
               {tr('downloadPrintReportBtn', 'Download / Print Full Dashboard Report')}
             </button>

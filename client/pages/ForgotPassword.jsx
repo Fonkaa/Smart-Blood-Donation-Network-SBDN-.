@@ -132,7 +132,7 @@ export default function ForgotPassword() {
         }
         .sbdn-input:focus {
           outline: none;
-          border-color: #1F5C4D;
+          border-color: #B91C1C;
         }
         .goog-te-banner-frame.skiptranslate, body > .skiptranslate { display: none !important; }
         body { top: 0px !important; }
@@ -140,10 +140,10 @@ export default function ForgotPassword() {
 
       {/* Top Bar */}
       <div className="max-w-md w-full mx-auto flex items-center justify-between gap-3 mb-6">
-        <Link to="/" className="inline-flex items-center gap-2.5 text-sm font-semibold" style={{ color: '#1F5C4D' }}>
+        <Link to="/" className="inline-flex items-center gap-2.5 text-sm font-semibold" style={{ color: '#B91C1C' }}>
           <span
             className="w-10 h-10 rounded-[14px] inline-flex items-center justify-center"
-            style={{ backgroundColor: '#1F5C4D', color: '#F5EEE2' }}
+            style={{ backgroundColor: '#B91C1C', color: '#F5EEE2' }}
           >
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" />
@@ -183,7 +183,7 @@ export default function ForgotPassword() {
         <div className="text-center space-y-2">
           <div
             className="w-14 h-14 rounded-[14px] flex items-center justify-center mx-auto"
-            style={{ backgroundColor: '#1F5C4D', color: '#F5EEE2' }}
+            style={{ backgroundColor: '#B91C1C', color: '#F5EEE2' }}
           >
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <rect width="20" height="16" x="2" y="4" rx="2" />
@@ -205,7 +205,7 @@ export default function ForgotPassword() {
             className="p-4 rounded-[12px] text-sm font-medium"
             style={{
               backgroundColor: '#F5EEE2',
-              border: '1px solid #1F5C4D',
+              border: '1px solid #B91C1C',
               color: '#17463A',
             }}
           >
@@ -233,7 +233,7 @@ export default function ForgotPassword() {
               type="submit"
               disabled={loading}
               className="w-full h-14 px-6 font-semibold text-base rounded-[12px] transition cursor-pointer"
-              style={{ backgroundColor: '#1F5C4D', color: '#F5EEE2' }}
+              style={{ backgroundColor: '#B91C1C', color: '#F5EEE2' }}
             >
               {loading
                 ? tr('sendingOtpBtnLoading', 'Sending OTP...')
@@ -275,7 +275,7 @@ export default function ForgotPassword() {
               type="submit"
               disabled={loading}
               className="w-full h-14 px-6 font-semibold text-base rounded-[12px] transition cursor-pointer"
-              style={{ backgroundColor: '#1F5C4D', color: '#F5EEE2' }}
+              style={{ backgroundColor: '#B91C1C', color: '#F5EEE2' }}
             >
               {loading
                 ? tr('verifyingBtnLoading', 'Verifying...')

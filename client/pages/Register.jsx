@@ -214,17 +214,17 @@ export default function Register() {
         }
         .sbdn-input:focus {
           outline: none;
-          border-color: #1F5C4D;
+          border-color: #B91C1C;
         }
         body { top: 0px !important; }
       `}</style>
 
       {/* Top Bar */}
       <div className="max-w-lg w-full mx-auto flex items-center justify-between gap-3 mb-6">
-        <Link to="/" className="inline-flex items-center gap-2.5 text-sm font-semibold" style={{ color: '#1F5C4D' }}>
+        <Link to="/" className="inline-flex items-center gap-2.5 text-sm font-semibold" style={{ color: '#B91C1C' }}>
           <span
             className="w-10 h-10 rounded-[14px] inline-flex items-center justify-center"
-            style={{ backgroundColor: '#1F5C4D', color: '#F5EEE2' }}
+            style={{ backgroundColor: '#B91C1C', color: '#F5EEE2' }}
           >
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" />
@@ -264,7 +264,7 @@ export default function Register() {
         <div className="text-center space-y-2">
           <div
             className="w-12 h-12 rounded-[14px] flex items-center justify-center mx-auto"
-            style={{ backgroundColor: '#1F5C4D', color: '#F5EEE2' }}
+            style={{ backgroundColor: '#B91C1C', color: '#F5EEE2' }}
           >
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" />
@@ -284,7 +284,7 @@ export default function Register() {
             className="p-4 rounded-[12px] text-sm font-medium"
             style={{
               backgroundColor: '#F5EEE2',
-              border: '1px solid #1F5C4D',
+              border: '1px solid #B91C1C',
               color: '#17463A',
             }}
           >
@@ -303,7 +303,7 @@ export default function Register() {
             className="py-2.5 text-sm font-semibold rounded-[10px] transition cursor-pointer"
             style={
               role === 'donor'
-                ? { backgroundColor: '#1F5C4D', color: '#F5EEE2' }
+                ? { backgroundColor: '#B91C1C', color: '#F5EEE2' }
                 : { backgroundColor: 'transparent', color: '#55605B' }
             }
           >
@@ -315,7 +315,7 @@ export default function Register() {
             className="py-2.5 text-sm font-semibold rounded-[10px] transition cursor-pointer"
             style={
               role === 'hospital'
-                ? { backgroundColor: '#1F5C4D', color: '#F5EEE2' }
+                ? { backgroundColor: '#B91C1C', color: '#F5EEE2' }
                 : { backgroundColor: 'transparent', color: '#55605B' }
             }
           >
@@ -510,7 +510,7 @@ export default function Register() {
           <button
             type="submit"
             className="w-full h-14 px-6 font-semibold text-base rounded-[12px] transition cursor-pointer mt-2"
-            style={{ backgroundColor: '#1F5C4D', color: '#F5EEE2' }}
+            style={{ backgroundColor: '#B91C1C', color: '#F5EEE2' }}
           >
             {role === 'donor'
               ? `${t('registerAsDonor')} →`
@@ -521,7 +521,7 @@ export default function Register() {
         <div className="text-center pt-3 space-y-3" style={{ borderTop: '1px solid #DDD5C5' }}>
           <p className="text-sm" style={{ color: '#55605B' }}>
             {t('alreadyHaveAccount')}{' '}
-            <Link to="/login" className="font-semibold underline" style={{ color: '#1F5C4D' }}>
+            <Link to="/login" className="font-semibold underline" style={{ color: '#B91C1C' }}>
               {t('loginHere')}
             </Link>
           </p>

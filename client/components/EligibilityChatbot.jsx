@@ -107,7 +107,7 @@ export default function EligibilityChatbot({ onClose }) {
           cursor: pointer;
         }
         .sbdn-option:hover {
-          border-color: #1F5C4D;
+          border-color: #B91C1C;
         }
       `}</style>
 
@@ -116,7 +116,7 @@ export default function EligibilityChatbot({ onClose }) {
         <div className="flex items-center gap-3">
           <div
             className="w-11 h-11 rounded-[14px] flex items-center justify-center shrink-0"
-            style={{ backgroundColor: '#1F5C4D', color: '#F5EEE2' }}
+            style={{ backgroundColor: '#B91C1C', color: '#F5EEE2' }}
           >
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M12 8V4H8" />
@@ -257,11 +257,11 @@ export default function EligibilityChatbot({ onClose }) {
               className="p-5 rounded-[14px]"
               style={{
                 backgroundColor: '#F5EEE2',
-                border: '1px solid #1F5C4D',
+                border: '1px solid #B91C1C',
                 color: '#1E2421',
               }}
             >
-              <div className="sbdn-serif font-semibold text-sm mb-1" style={{ color: '#1F5C4D' }}>
+              <div className="sbdn-serif font-semibold text-sm mb-1" style={{ color: '#B91C1C' }}>
                 {result.status === 'eligible'
                   ? tr('eligPassedTitle', 'Preliminary Screening Passed')
                   : tr('eligDeferredTitle', 'Temporary Deferral Notice')}
@@ -275,7 +275,7 @@ export default function EligibilityChatbot({ onClose }) {
               type="button"
               onClick={resetQuiz}
               className="w-full py-3 rounded-[12px] text-xs font-semibold transition cursor-pointer"
-              style={{ backgroundColor: '#1F5C4D', color: '#F5EEE2' }}
+              style={{ backgroundColor: '#B91C1C', color: '#F5EEE2' }}
             >
               {tr('eligStartOverBtn', 'Start Screening Over')}
             </button>

@@ -157,17 +157,17 @@ export default function Login() {
         }
         .sbdn-input:focus {
           outline: none;
-          border-color: #1F5C4D;
+          border-color: #B91C1C;
         }
         body { top: 0px !important; }
       `}</style>
 
       {/* Top Bar */}
       <div className="max-w-md w-full mx-auto flex items-center justify-between gap-3 mb-6">
-        <Link to="/" className="inline-flex items-center gap-2.5 text-sm font-semibold" style={{ color: '#1F5C4D' }}>
+        <Link to="/" className="inline-flex items-center gap-2.5 text-sm font-semibold" style={{ color: '#B91C1C' }}>
           <span
             className="w-10 h-10 rounded-[14px] inline-flex items-center justify-center"
-            style={{ backgroundColor: '#1F5C4D', color: '#F5EEE2' }}
+            style={{ backgroundColor: '#B91C1C', color: '#F5EEE2' }}
           >
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" />
@@ -207,7 +207,7 @@ export default function Login() {
         <div className="text-center space-y-2">
           <div
             className="w-14 h-14 rounded-[14px] flex items-center justify-center mx-auto"
-            style={{ backgroundColor: '#1F5C4D', color: '#F5EEE2' }}
+            style={{ backgroundColor: '#B91C1C', color: '#F5EEE2' }}
           >
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" />
@@ -226,7 +226,7 @@ export default function Login() {
             className="p-4 rounded-[12px] text-sm font-medium"
             style={{
               backgroundColor: '#F5EEE2',
-              border: '1px solid #1F5C4D',
+              border: '1px solid #B91C1C',
               color: '#17463A',
             }}
           >
@@ -243,7 +243,7 @@ export default function Login() {
               {isPhoneMode && (
                 <span
                   className="text-xs font-semibold px-2 py-0.5 rounded-full"
-                  style={{ backgroundColor: '#F5EEE2', color: '#1F5C4D', border: '1px solid #DDD5C5' }}
+                  style={{ backgroundColor: '#F5EEE2', color: '#B91C1C', border: '1px solid #DDD5C5' }}
                 >
                   +251
                 </span>
@@ -264,7 +264,7 @@ export default function Login() {
               <label className="block text-xs font-semibold uppercase tracking-wider" style={{ color: '#55605B' }}>
                 {t('password')}
               </label>
-              <Link to="/forgot-password" className="text-xs font-semibold underline" style={{ color: '#1F5C4D' }}>
+              <Link to="/forgot-password" className="text-xs font-semibold underline" style={{ color: '#B91C1C' }}>
                 {t('forgotPassword')}
               </Link>
             </div>
@@ -281,7 +281,7 @@ export default function Login() {
           <button
             type="submit"
             className="w-full h-14 px-6 font-semibold text-base rounded-[12px] transition cursor-pointer"
-            style={{ backgroundColor: '#1F5C4D', color: '#F5EEE2' }}
+            style={{ backgroundColor: '#B91C1C', color: '#F5EEE2' }}
           >
             {t('signInSecurely')} →
           </button>
@@ -290,7 +290,7 @@ export default function Login() {
         <div className="text-center pt-3 space-y-3" style={{ borderTop: '1px solid #DDD5C5' }}>
           <p className="text-sm" style={{ color: '#55605B' }}>
             {tr('noAccountPrompt', "Don't have an account?")}{' '}
-            <Link to="/register" className="font-semibold underline" style={{ color: '#1F5C4D' }}>
+            <Link to="/register" className="font-semibold underline" style={{ color: '#B91C1C' }}>
               {t('registerHere')}
             </Link>
           </p>

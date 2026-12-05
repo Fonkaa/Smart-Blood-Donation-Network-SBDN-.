@@ -483,11 +483,11 @@ export default function DonorDashboard() {
         {isOnCooldown && (
           <div
             className="sbdn-card p-4 px-6 flex items-center gap-3"
-            style={{ borderColor: '#1F5C4D' }}
+            style={{ borderColor: '#B91C1C' }}
           >
             <span className="text-xl shrink-0" aria-hidden="true">⏳</span>
             <div className="min-w-0">
-              <h4 className="font-semibold text-sm" style={{ color: '#1F5C4D' }}>
+              <h4 className="font-semibold text-sm" style={{ color: '#B91C1C' }}>
                 {tr('cooldownActiveTitle', 'Health Recovery Cooldown Active')}
               </h4>
               <p className="text-xs break-words" style={{ color: '#55605B' }}>
@@ -516,7 +516,7 @@ export default function DonorDashboard() {
             className="w-full sm:w-auto px-4 py-2.5 rounded-[12px] text-xs font-semibold transition cursor-pointer shrink-0"
             style={
               isAvailable
-                ? { backgroundColor: '#1F5C4D', color: '#F5EEE2' }
+                ? { backgroundColor: '#B91C1C', color: '#F5EEE2' }
                 : { backgroundColor: '#F5EEE2', color: '#1E2421', border: '1px solid #DDD5C5' }
             }
           >
@@ -531,7 +531,7 @@ export default function DonorDashboard() {
             <div
               className="p-6 md:p-8 flex flex-col lg:flex-row justify-between items-start lg:items-center gap-6 min-w-0"
               style={{
-                backgroundColor: '#1F5C4D',
+                backgroundColor: '#B91C1C',
                 color: '#F5EEE2',
                 borderRadius: '18px',
               }}
@@ -585,7 +585,7 @@ export default function DonorDashboard() {
                 </div>
                 <span
                   className="w-3 h-3 rounded-full shrink-0"
-                  style={{ backgroundColor: '#1F5C4D' }}
+                  style={{ backgroundColor: '#B91C1C' }}
                 />
               </div>
 
@@ -630,7 +630,7 @@ export default function DonorDashboard() {
                           <div className="flex flex-wrap items-center gap-2">
                             <span
                               className="text-xs font-semibold px-3 py-1 rounded-full uppercase tracking-wider"
-                              style={{ backgroundColor: '#1F5C4D', color: '#F5EEE2' }}
+                              style={{ backgroundColor: '#B91C1C', color: '#F5EEE2' }}
                             >
                               {req.urgency_level || tr('urgencyUrgentDefault', 'Urgent')}
                             </span>
@@ -640,7 +640,7 @@ export default function DonorDashboard() {
                           </div>
                           <p className="text-sm break-words" style={{ color: '#1E2421' }}>
                             {tr('bloodGroupRequiredLabel', 'Blood Group Required')}:{' '}
-                            <span className="font-semibold" style={{ color: '#1F5C4D' }}>
+                            <span className="font-semibold" style={{ color: '#B91C1C' }}>
                               {req.blood_group}
                             </span>
                             <span className="mx-2">•</span>
@@ -656,7 +656,7 @@ export default function DonorDashboard() {
                             </strong>
                           </p>
                           {distanceKm && (
-                            <p className="text-xs font-semibold mt-1" style={{ color: '#1F5C4D' }}>
+                            <p className="text-xs font-semibold mt-1" style={{ color: '#B91C1C' }}>
                               {tr('approxPrefix', 'Approx.')} <span>{distanceKm}</span> {tr('kmAwaySuffix', 'km away')}
                             </p>
                           )}
@@ -670,9 +670,9 @@ export default function DonorDashboard() {
                           className="w-full lg:w-auto px-6 py-3 rounded-[12px] font-semibold text-sm transition cursor-pointer shrink-0"
                           style={
                             isCommitted || isSubmitting
-                              ? { backgroundColor: '#EDE5D5', color: '#1F5C4D', border: '1px solid #1F5C4D', cursor: 'not-allowed' }
+                              ? { backgroundColor: '#EDE5D5', color: '#B91C1C', border: '1px solid #B91C1C', cursor: 'not-allowed' }
                               : isAvailable && !isOnCooldown
-                              ? { backgroundColor: '#1F5C4D', color: '#F5EEE2' }
+                              ? { backgroundColor: '#B91C1C', color: '#F5EEE2' }
                               : { backgroundColor: '#DDD5C5', color: '#55605B', cursor: 'not-allowed' }
                           }
                         >
@@ -721,7 +721,7 @@ export default function DonorDashboard() {
                     </div>
                     <span
                       className="font-semibold text-xs px-3 py-1 rounded-full shrink-0"
-                      style={{ backgroundColor: '#1F5C4D', color: '#F5EEE2' }}
+                      style={{ backgroundColor: '#B91C1C', color: '#F5EEE2' }}
                     >
                       {tr('confirmedCommitmentBadge', 'Confirmed Commitment')}
                     </span>
@@ -765,7 +765,7 @@ export default function DonorDashboard() {
                         <div className="space-y-1 min-w-0">
                           <span
                             className="inline-block text-xs font-semibold px-3 py-0.5 rounded-full"
-                            style={{ backgroundColor: '#EDE5D5', color: '#1F5C4D', border: '1px solid #DDD5C5' }}
+                            style={{ backgroundColor: '#EDE5D5', color: '#B91C1C', border: '1px solid #DDD5C5' }}
                           >
                             {tr('statusLabelPrefix', 'Status')}: {appt.status || tr('statusScheduledDefault', 'Scheduled')}
                           </span>
@@ -778,7 +778,7 @@ export default function DonorDashboard() {
                           <p className="text-xs" style={{ color: '#55605B' }}>
                             {tr('contactPrefix', 'Contact')}: <span>{appt.hospital_phone || tr('availableViaPortalDefault', 'Available via portal')}</span>
                           </p>
-                          <p className="text-xs font-semibold mt-2" style={{ color: '#1F5C4D' }}>
+                          <p className="text-xs font-semibold mt-2" style={{ color: '#B91C1C' }}>
                             {tr('scheduledTimePrefix', 'Scheduled Time')}:{' '}
                             <span>
                               {new Date(appt.appointment_date).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}
@@ -800,7 +800,7 @@ export default function DonorDashboard() {
                                 }
                               }}
                               className="w-full sm:w-auto px-4 py-2.5 rounded-[12px] text-xs font-semibold transition cursor-pointer"
-                              style={{ backgroundColor: '#1F5C4D', color: '#F5EEE2' }}
+                              style={{ backgroundColor: '#B91C1C', color: '#F5EEE2' }}
                             >
                               {tr('acceptAppointmentBtn', 'Accept Appointment')}
                             </button>
@@ -824,7 +824,7 @@ export default function DonorDashboard() {
                                 toast.success(tr('certificateDownloadedToast', 'Official Certificate downloaded successfully!'));
                               }}
                               className="w-full sm:w-auto px-4 py-2.5 rounded-[12px] text-xs font-semibold transition cursor-pointer"
-                              style={{ backgroundColor: '#1F5C4D', color: '#F5EEE2' }}
+                              style={{ backgroundColor: '#B91C1C', color: '#F5EEE2' }}
                             >
                               {t('downloadCertificate')}
                             </button>
@@ -867,7 +867,7 @@ export default function DonorDashboard() {
                                 <>
                                   {' '}
                                   — {tr('searchedKeywordPrefix', 'searched keyword')}:{' '}
-                                  <span style={{ color: '#1F5C4D' }}>&ldquo;{locationKeyword}&rdquo;</span>
+                                  <span style={{ color: '#B91C1C' }}>&ldquo;{locationKeyword}&rdquo;</span>
                                 </>
                               ) : null}
                             </p>
@@ -905,7 +905,7 @@ export default function DonorDashboard() {
                                 );
                               }}
                               className="px-3 py-1.5 rounded-[10px] text-xs font-semibold transition cursor-pointer shrink-0"
-                              style={{ backgroundColor: '#EDE5D5', color: '#1F5C4D', border: '1px solid #DDD5C5' }}
+                              style={{ backgroundColor: '#EDE5D5', color: '#B91C1C', border: '1px solid #DDD5C5' }}
                             >
                               {lookupState === 'searching'
                                 ? tr('searchingBtn', 'Searching...')
@@ -949,7 +949,7 @@ export default function DonorDashboard() {
                     <div className="flex items-center gap-4 min-w-0">
                       <div
                         className="sbdn-serif w-10 h-10 rounded-[12px] flex items-center justify-center font-semibold text-sm shrink-0"
-                        style={{ backgroundColor: '#EDE5D5', color: '#1F5C4D', border: '1px solid #DDD5C5' }}
+                        style={{ backgroundColor: '#EDE5D5', color: '#B91C1C', border: '1px solid #DDD5C5' }}
                       >
                         #{donor.rank}
                       </div>
@@ -960,7 +960,7 @@ export default function DonorDashboard() {
                           </h4>
                           <span
                             className="font-semibold text-xs px-2.5 py-0.5 rounded-full"
-                            style={{ backgroundColor: '#1F5C4D', color: '#F5EEE2' }}
+                            style={{ backgroundColor: '#B91C1C', color: '#F5EEE2' }}
                           >
                             {donor.blood_group}
                           </span>
@@ -980,7 +980,7 @@ export default function DonorDashboard() {
                       className="text-left sm:text-right w-full sm:w-auto flex sm:flex-col justify-between pt-2 sm:pt-0 shrink-0"
                       style={{ borderTop: '1px solid #DDD5C5' }}
                     >
-                      <p className="text-sm font-semibold" style={{ color: '#1F5C4D' }}>
+                      <p className="text-sm font-semibold" style={{ color: '#B91C1C' }}>
                         {donor.reward_points} {tr('ptsSuffix', 'pts')}
                       </p>
                       <p className="text-xs font-medium" style={{ color: '#55605B' }}>
@@ -1021,7 +1021,7 @@ export default function DonorDashboard() {
                   <p className="text-xs font-semibold uppercase" style={{ color: '#55605B' }}>
                     {tr('registeredBloodGroupLabel', 'Registered Blood Group')}
                   </p>
-                  <p className="text-base font-semibold mt-1" style={{ color: '#1F5C4D' }}>
+                  <p className="text-base font-semibold mt-1" style={{ color: '#B91C1C' }}>
                     {user.blood_group || tr('notSpecifiedDefault', 'Not Specified')}
                   </p>
                 </div>
@@ -1029,15 +1029,15 @@ export default function DonorDashboard() {
                   <p className="text-xs font-semibold uppercase" style={{ color: '#55605B' }}>
                     {tr('currentStandbyStatusLabel', 'Current Standby Status')}
                   </p>
-                  <p className="text-base font-semibold mt-1" style={{ color: '#1F5C4D' }}>
+                  <p className="text-base font-semibold mt-1" style={{ color: '#B91C1C' }}>
                     {isAvailable
                       ? tr('activeAndAvailableText', 'Active & Available')
                       : tr('restingUnavailableText', 'Resting / Unavailable')}
                   </p>
                 </div>
                 {user.next_eligible_date && (
-                  <div className="sm:col-span-2 sbdn-subcard p-4" style={{ borderColor: '#1F5C4D' }}>
-                    <p className="text-xs font-semibold uppercase" style={{ color: '#1F5C4D' }}>
+                  <div className="sm:col-span-2 sbdn-subcard p-4" style={{ borderColor: '#B91C1C' }}>
+                    <p className="text-xs font-semibold uppercase" style={{ color: '#B91C1C' }}>
                       {tr('nextEligibleDateLabel', 'Next Eligible Donation Date')}
                     </p>
                     <p className="text-base font-semibold mt-1" style={{ color: '#1E2421' }}>

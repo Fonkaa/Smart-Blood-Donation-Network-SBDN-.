@@ -49,7 +49,7 @@ export default function NotificationBell() {
         className="relative p-2.5 rounded-[12px] transition cursor-pointer inline-flex items-center justify-center"
         style={{
           backgroundColor: '#EDE5D5',
-          color: '#1F5C4D',
+          color: '#B91C1C',
           border: '1px solid #DDD5C5',
         }}
       >
@@ -60,7 +60,7 @@ export default function NotificationBell() {
         {unreadCount > 0 && (
           <span
             className="absolute -top-1 -right-1 text-xs font-semibold w-5 h-5 rounded-full flex items-center justify-center"
-            style={{ backgroundColor: '#1F5C4D', color: '#F5EEE2', border: '2px solid #F5EEE2' }}
+            style={{ backgroundColor: '#B91C1C', color: '#F5EEE2', border: '2px solid #F5EEE2' }}
           >
             {unreadCount}
           </span>
@@ -101,7 +101,7 @@ export default function NotificationBell() {
                     style={
                       n.is_read
                         ? { backgroundColor: '#F5EEE2', border: '1px solid #DDD5C5', opacity: 0.75 }
-                        : { backgroundColor: '#F5EEE2', border: '1px solid #1F5C4D' }
+                        : { backgroundColor: '#F5EEE2', border: '1px solid #B91C1C' }
                     }
                   >
                     <div className="flex justify-between items-start gap-2">
@@ -111,7 +111,7 @@ export default function NotificationBell() {
                       {!n.is_read && (
                         <span
                           className="w-2 h-2 rounded-full shrink-0 mt-1"
-                          style={{ backgroundColor: '#1F5C4D' }}
+                          style={{ backgroundColor: '#B91C1C' }}
                         />
                       )}
                     </div>

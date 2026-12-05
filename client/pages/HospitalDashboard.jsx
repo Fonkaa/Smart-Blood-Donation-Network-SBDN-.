@@ -559,10 +559,10 @@ export default function HospitalDashboard() {
           <title>${tr('hospPdfTitle', 'Hospital Blood Bank & Exchange PDF Report')}</title>
           <style>
             body { font-family: Arial, sans-serif; color: #1E2421; padding: 28px; line-height: 1.45; }
-            h1 { color: #1F5C4D; text-align: center; font-size: 21px; margin-bottom: 4px; }
+            h1 { color: #B91C1C; text-align: center; font-size: 21px; margin-bottom: 4px; }
             h2 { text-align: center; font-size: 13px; color: #55605B; margin-top: 0; margin-bottom: 20px; }
             .meta { font-size: 12px; color: #55605B; margin-bottom: 18px; }
-            .section-title { font-size: 14px; font-weight: bold; color: #1E2421; margin-top: 22px; margin-bottom: 8px; border-bottom: 2px solid #1F5C4D; padding-bottom: 4px; }
+            .section-title { font-size: 14px; font-weight: bold; color: #1E2421; margin-top: 22px; margin-bottom: 8px; border-bottom: 2px solid #B91C1C; padding-bottom: 4px; }
             table { width: 100%; border-collapse: collapse; margin-bottom: 16px; font-size: 12px; }
             th, td { border: 1px solid #DDD5C5; padding: 7px 10px; text-align: left; vertical-align: top; }
             th { background-color: #EDE5D5; color: #1E2421; font-weight: bold; }
@@ -672,7 +672,7 @@ export default function HospitalDashboard() {
                 type="button"
                 onClick={handlePrintPDFReport}
                 className="w-full sm:w-auto px-4 py-2.5 rounded-[12px] text-xs font-semibold transition cursor-pointer text-center shrink-0"
-                style={{ backgroundColor: '#1F5C4D', color: '#F5EEE2' }}
+                style={{ backgroundColor: '#B91C1C', color: '#F5EEE2' }}
               >
                 {tr('exportPdfReportBtn', 'Export PDF Report')}
               </button>
@@ -742,7 +742,7 @@ export default function HospitalDashboard() {
                 <button
                   type="submit"
                   className="w-full py-2.5 rounded-[12px] font-semibold text-xs transition cursor-pointer"
-                  style={{ backgroundColor: '#1F5C4D', color: '#F5EEE2' }}
+                  style={{ backgroundColor: '#B91C1C', color: '#F5EEE2' }}
                 >
                   {tr('saveStockLevelBtn', 'Save Stock Level')}
                 </button>
@@ -760,7 +760,7 @@ export default function HospitalDashboard() {
                     <div
                       key={group}
                       className="sbdn-subcard p-4 flex flex-col justify-between gap-3"
-                      style={totalUnits <= 2 ? { borderColor: '#1F5C4D' } : undefined}
+                      style={totalUnits <= 2 ? { borderColor: '#B91C1C' } : undefined}
                     >
                       <div>
                         <div className="flex justify-between items-center gap-1">
@@ -771,8 +771,8 @@ export default function HospitalDashboard() {
                             className="text-xs font-semibold px-2 py-0.5 rounded-full"
                             style={
                               totalUnits <= 2
-                                ? { backgroundColor: '#1F5C4D', color: '#F5EEE2' }
-                                : { backgroundColor: '#EDE5D5', color: '#1F5C4D' }
+                                ? { backgroundColor: '#B91C1C', color: '#F5EEE2' }
+                                : { backgroundColor: '#EDE5D5', color: '#B91C1C' }
                             }
                           >
                             {totalUnits <= 2 ? tr('stockLow', 'Low Stock') : tr('stockStable', 'Stable')}
@@ -780,7 +780,7 @@ export default function HospitalDashboard() {
                         </div>
 
                         <div className="mt-2">
-                          <p className="sbdn-serif text-2xl font-semibold" style={{ color: '#1F5C4D' }}>
+                          <p className="sbdn-serif text-2xl font-semibold" style={{ color: '#B91C1C' }}>
                             {totalUnits}
                           </p>
                           <p className="text-xs uppercase font-medium" style={{ color: '#55605B' }}>
@@ -905,7 +905,7 @@ export default function HospitalDashboard() {
                 <button
                   type="submit"
                   className="w-full h-12 px-6 rounded-[12px] font-semibold text-sm transition cursor-pointer"
-                  style={{ backgroundColor: '#1F5C4D', color: '#F5EEE2' }}
+                  style={{ backgroundColor: '#B91C1C', color: '#F5EEE2' }}
                 >
                   {tr('broadcastBtnPrefix', 'Broadcast')} <span>100m</span>{' '}
                   {tr('broadcastBtnSuffix', 'Alert to Nearby Donors Now →')}
@@ -933,7 +933,7 @@ export default function HospitalDashboard() {
                 type="button"
                 onClick={handlePrintPDFReport}
                 className="px-4 py-2 rounded-[12px] text-xs font-semibold transition cursor-pointer shrink-0"
-                style={{ backgroundColor: '#1F5C4D', color: '#F5EEE2' }}
+                style={{ backgroundColor: '#B91C1C', color: '#F5EEE2' }}
               >
                 {tr('exportPdfReportBtn', 'Export PDF Report')}
               </button>
@@ -965,13 +965,13 @@ export default function HospitalDashboard() {
                           <div className="flex flex-wrap items-center gap-2">
                             <span
                               className="text-xs font-semibold px-2.5 py-0.5 rounded-full uppercase"
-                              style={{ backgroundColor: '#1F5C4D', color: '#F5EEE2' }}
+                              style={{ backgroundColor: '#B91C1C', color: '#F5EEE2' }}
                             >
                               {req.urgency_level}
                             </span>
                             <h3 className="font-semibold text-base break-words" style={{ color: '#1E2421' }}>
                               {tr('targetPrefix', 'Target')}:{' '}
-                              <span className="font-bold" style={{ color: '#1F5C4D' }}>
+                              <span className="font-bold" style={{ color: '#B91C1C' }}>
                                 {req.blood_group}
                               </span>{' '}
                               (<span>{req.units_needed}</span> {tr('unitsCapSuffix', 'Units')})
@@ -980,7 +980,7 @@ export default function HospitalDashboard() {
                           <p className="text-xs mt-1 break-words" style={{ color: '#55605B' }}>
                             {tr('locationLabel', 'Location')}: {req.location || tr('mainWardDefault', 'Main Ward')} •{' '}
                             {t('status')}:{' '}
-                            <span className="font-semibold" style={{ color: '#1F5C4D' }}>
+                            <span className="font-semibold" style={{ color: '#B91C1C' }}>
                               {displayStatus}
                             </span>
                             {fulfilled && (
@@ -1021,12 +1021,12 @@ export default function HospitalDashboard() {
                                     </p>
                                     <p className="text-xs" style={{ color: '#55605B' }}>
                                       {t('bloodGroup')}:{' '}
-                                      <span className="font-semibold" style={{ color: '#1F5C4D' }}>
+                                      <span className="font-semibold" style={{ color: '#B91C1C' }}>
                                         {donor.blood_group}
                                       </span>
                                     </p>
                                     {donor.appointment_status && (
-                                      <p className="text-xs font-semibold mt-0.5" style={{ color: '#1F5C4D' }}>
+                                      <p className="text-xs font-semibold mt-0.5" style={{ color: '#B91C1C' }}>
                                         {tr('apptStatusPrefix', 'Appt Status')}: {donor.appointment_status}
                                       </p>
                                     )}
@@ -1036,7 +1036,7 @@ export default function HospitalDashboard() {
                                     <a
                                       href={`tel:${donor.phone}`}
                                       className="px-3 py-2 rounded-[10px] text-xs font-semibold transition"
-                                      style={{ backgroundColor: '#F5EEE2', color: '#1F5C4D', border: '1px solid #DDD5C5' }}
+                                      style={{ backgroundColor: '#F5EEE2', color: '#B91C1C', border: '1px solid #DDD5C5' }}
                                     >
                                       <span>{donor.phone || tr('callBtnDefault', 'Call')}</span>
                                     </a>
@@ -1044,7 +1044,7 @@ export default function HospitalDashboard() {
                                     {isDonorCompleted ? (
                                       <span
                                         className="px-3.5 py-2 rounded-[10px] text-xs font-semibold"
-                                        style={{ backgroundColor: '#1F5C4D', color: '#F5EEE2' }}
+                                        style={{ backgroundColor: '#B91C1C', color: '#F5EEE2' }}
                                       >
                                         {tr('donationSuccessfulBanner', 'Donation is successful')}
                                       </span>
@@ -1102,7 +1102,7 @@ export default function HospitalDashboard() {
                                             className="flex-1 sm:flex-none px-3.5 py-2 rounded-[10px] text-xs font-semibold transition cursor-pointer"
                                             style={
                                               donor.appointment_id
-                                                ? { backgroundColor: '#1F5C4D', color: '#F5EEE2' }
+                                                ? { backgroundColor: '#B91C1C', color: '#F5EEE2' }
                                                 : { backgroundColor: '#DDD5C5', color: '#55605B', cursor: 'not-allowed' }
                                             }
                                           >
@@ -1144,7 +1144,7 @@ export default function HospitalDashboard() {
                 <div className="flex flex-wrap items-center gap-3 shrink-0">
                   <div
                     className="px-4 py-2 rounded-[12px] text-xs font-semibold"
-                    style={{ backgroundColor: '#F5EEE2', border: '1px solid #DDD5C5', color: '#1F5C4D' }}
+                    style={{ backgroundColor: '#F5EEE2', border: '1px solid #DDD5C5', color: '#B91C1C' }}
                   >
                     {tr('unitsAcceptedTransferredBadgePrefix', 'Units Accepted & Transferred')}:{' '}
                     <span className="font-bold">{totalAcceptedAndTransferredUnits}</span>
@@ -1153,7 +1153,7 @@ export default function HospitalDashboard() {
                     type="button"
                     onClick={handlePrintPDFReport}
                     className="px-4 py-2 rounded-[12px] text-xs font-semibold transition cursor-pointer"
-                    style={{ backgroundColor: '#1F5C4D', color: '#F5EEE2' }}
+                    style={{ backgroundColor: '#B91C1C', color: '#F5EEE2' }}
                   >
                     {tr('exportPdfReportBtn', 'Export PDF Report')}
                   </button>
@@ -1178,7 +1178,7 @@ export default function HospitalDashboard() {
                     <Bar
                       dataKey="acceptedTransferredUnits"
                       name={tr('chartSeriesAcceptedTransferred', 'Units Accepted & Transferred')}
-                      fill="#1F5C4D"
+                      fill="#B91C1C"
                       radius={[6, 6, 0, 0]}
                     />
                     <Bar
@@ -1217,11 +1217,11 @@ export default function HospitalDashboard() {
                         <div className="flex justify-between items-center gap-2">
                           <span
                             className="font-semibold text-xs px-2.5 py-1 rounded-full"
-                            style={{ backgroundColor: '#EDE5D5', color: '#1F5C4D', border: '1px solid #DDD5C5' }}
+                            style={{ backgroundColor: '#EDE5D5', color: '#B91C1C', border: '1px solid #DDD5C5' }}
                           >
                             {item.blood_group} ({item.component_type})
                           </span>
-                          <span className="font-semibold text-sm shrink-0" style={{ color: '#1F5C4D' }}>
+                          <span className="font-semibold text-sm shrink-0" style={{ color: '#B91C1C' }}>
                             {item.units_available} {tr('unitsCapSuffix', 'Units')}
                           </span>
                         </div>
@@ -1261,7 +1261,7 @@ export default function HospitalDashboard() {
                           }
                         }}
                         className="w-full py-2 rounded-[12px] text-xs font-semibold transition cursor-pointer"
-                        style={{ backgroundColor: '#1F5C4D', color: '#F5EEE2' }}
+                        style={{ backgroundColor: '#B91C1C', color: '#F5EEE2' }}
                       >
                         {tr('requestTransferBtn', 'Request Transfer')}
                       </button>
@@ -1306,20 +1306,20 @@ export default function HospitalDashboard() {
                           <div className="flex flex-wrap items-center gap-2">
                             <span
                               className="text-xs font-semibold px-2.5 py-0.5 rounded-full uppercase"
-                              style={{ backgroundColor: '#EDE5D5', color: '#1F5C4D', border: '1px solid #DDD5C5' }}
+                              style={{ backgroundColor: '#EDE5D5', color: '#B91C1C', border: '1px solid #DDD5C5' }}
                             >
                               {trItem.status}
                             </span>
                             <span className="font-semibold text-sm" style={{ color: '#1E2421' }}>
                               <span>{trItem.units_requested}</span> {tr('unitSingularSuffix', 'Unit(s)')}{' '}
                               {tr('ofPreposition', 'of')}{' '}
-                              <span className="font-bold" style={{ color: '#1F5C4D' }}>
+                              <span className="font-bold" style={{ color: '#B91C1C' }}>
                                 {trItem.blood_group}
                               </span>
                             </span>
                             <span
                               className="text-xs font-semibold px-2.5 py-0.5 rounded-full"
-                              style={{ backgroundColor: '#EDE5D5', color: '#1F5C4D' }}
+                              style={{ backgroundColor: '#EDE5D5', color: '#B91C1C' }}
                             >
                               {tr('acceptedTransferredShort', 'Accepted & Transferred')}:{' '}
                               <span>{isAcceptedTransferred ? trItem.units_requested : 0}</span>{' '}
@@ -1353,7 +1353,7 @@ export default function HospitalDashboard() {
                                 }
                               }}
                               className="flex-1 md:flex-none px-3 py-2 rounded-[10px] text-xs font-semibold transition cursor-pointer text-center"
-                              style={{ backgroundColor: '#1F5C4D', color: '#F5EEE2' }}
+                              style={{ backgroundColor: '#B91C1C', color: '#F5EEE2' }}
                             >
                               {tr('approveAndSendBtn', 'Approve & Send')}
                             </button>
