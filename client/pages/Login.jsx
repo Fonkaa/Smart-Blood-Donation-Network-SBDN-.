@@ -166,10 +166,13 @@ export default function Login() {
       <div className="max-w-md w-full mx-auto flex items-center justify-between gap-3 mb-6">
         <Link to="/" className="inline-flex items-center gap-2.5 text-sm font-semibold" style={{ color: '#B91C1C' }}>
           <span
-            className="w-10 h-10 rounded-[14px] inline-flex items-center justify-center"
-            style={{ backgroundColor: '#B91C1C', color: '#F5EEE2' }}
+            className="w-11 h-11 rounded-[14px] inline-flex items-center justify-center shrink-0"
+            style={{
+              backgroundColor: '#FAF6EF',
+              color: '#B91C1C',
+            }}
           >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="#B91C1C" stroke="#B91C1C" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" />
             </svg>
           </span>
@@ -206,10 +209,13 @@ export default function Login() {
       >
         <div className="text-center space-y-2">
           <div
-            className="w-14 h-14 rounded-[14px] flex items-center justify-center mx-auto"
-            style={{ backgroundColor: '#B91C1C', color: '#F5EEE2' }}
+            className="w-[60px] h-[60px] rounded-[14px] flex items-center justify-center mx-auto shrink-0"
+            style={{
+              backgroundColor: '#FAF6EF',
+              color: '#B91C1C',
+            }}
           >
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="#B91C1C" stroke="#B91C1C" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" />
             </svg>
           </div>
@@ -227,7 +233,7 @@ export default function Login() {
             style={{
               backgroundColor: '#F5EEE2',
               border: '1px solid #B91C1C',
-              color: '#17463A',
+              color: '#B91C1C',
             }}
           >
             {error}

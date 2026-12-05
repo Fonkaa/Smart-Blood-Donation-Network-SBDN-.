@@ -51,7 +51,7 @@ function renderNavIcon(item) {
     );
   }
 
-  if (id.includes('leader') || id.includes('award') || label.includes('leader') || label.includes('trophy')) {
+  if (id.includes('leader') || id.includes('award') || id.includes('commit') || id.includes('log') || label.includes('leader') || label.includes('trophy') || label.includes('commit') || label.includes('log')) {
     return (
       <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
@@ -60,6 +60,17 @@ function renderNavIcon(item) {
         <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" />
         <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" />
         <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
+      </svg>
+    );
+  }
+
+  if (id.includes('appoint') || id.includes('sched') || id.includes('cal') || label.includes('appoint') || label.includes('sched')) {
+    return (
+      <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <rect width="18" height="18" x="3" y="4" rx="2" ry="2" />
+        <line x1="16" x2="16" y1="2" y2="6" />
+        <line x1="8" x2="8" y1="2" y2="6" />
+        <line x1="3" x2="21" y1="10" y2="10" />
       </svg>
     );
   }
@@ -76,7 +87,7 @@ function renderNavIcon(item) {
     );
   }
 
-  if (id.includes('request') || id.includes('alert') || id.includes('emerg') || label.includes('request') || label.includes('alert')) {
+  if (id.includes('request') || id.includes('alert') || id.includes('emerg') || id.includes('feed') || label.includes('request') || label.includes('alert') || label.includes('feed')) {
     return (
       <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" />
@@ -84,7 +95,7 @@ function renderNavIcon(item) {
     );
   }
 
-  if (id.includes('profile') || id.includes('account') || label.includes('profile') || label.includes('account')) {
+  if (id.includes('profile') || id.includes('account') || id.includes('health') || id.includes('assistant') || label.includes('profile') || label.includes('account') || label.includes('health')) {
     return (
       <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <circle cx="12" cy="8" r="5" />
@@ -240,7 +251,7 @@ export default function DashboardLayout({ role, user, children, activeTab, setAc
         body { top: 0px !important; }
       `}</style>
 
-      {/* 1. DESKTOP FIXED SIDEBAR (UNCHANGED ON DESKTOP) */}
+      {/* 1. DESKTOP FIXED SIDEBAR */}
       <aside
         className="hidden lg:flex w-72 p-6 flex-col justify-between fixed inset-y-0 left-0 z-30"
         style={{
@@ -251,10 +262,13 @@ export default function DashboardLayout({ role, user, children, activeTab, setAc
         <div className="space-y-8 overflow-y-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
           <div className="flex items-center gap-3 px-1">
             <div
-              className="w-11 h-11 rounded-[14px] flex items-center justify-center shrink-0"
-              style={{ backgroundColor: '#B91C1C', color: '#F5EEE2' }}
+              className="w-[52px] h-[52px] rounded-[14px] flex items-center justify-center shrink-0"
+              style={{
+                backgroundColor: '#FAF6EF',
+                color: '#B91C1C',
+              }}
             >
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="#B91C1C" stroke="#B91C1C" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" />
               </svg>
             </div>
@@ -307,7 +321,9 @@ export default function DashboardLayout({ role, user, children, activeTab, setAc
                       : { backgroundColor: 'transparent', color: '#1E2421' }
                   }
                 >
-                  <span className="text-base shrink-0" aria-hidden="true">{item.icon}</span>
+                  <span className="shrink-0 flex items-center justify-center" aria-hidden="true">
+                    {renderNavIcon(item)}
+                  </span>
                   <span className="truncate">{item.label}</span>
                 </button>
               );

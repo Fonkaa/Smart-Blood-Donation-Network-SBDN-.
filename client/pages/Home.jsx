@@ -70,7 +70,7 @@ export default function Home() {
           --sbdn-bg: #F5EEE2;
           --sbdn-bg-alt: #EDE5D5;
           --sbdn-primary: #B91C1C;
-          --sbdn-primary-hover: #17463A;
+          --sbdn-primary-hover: #991B1B;
           --sbdn-text: #1E2421;
           --sbdn-muted: #55605B;
           --sbdn-border: #DDD5C5;
@@ -275,16 +275,15 @@ export default function Home() {
         <div className="sbdn-wrap py-4 flex items-center justify-between gap-3">
           <Link to="/" className="flex items-center gap-3.5 min-w-0">
             <div
-              className="flex items-center justify-center shrink-0"
+              className="rounded-[14px] flex items-center justify-center shrink-0"
               style={{
-                width: '56px',
-                height: '56px',
-                borderRadius: '14px',
-                backgroundColor: 'var(--sbdn-primary)',
-                color: '#FFFFFF',
+                width: '64px',
+                height: '64px',
+                backgroundColor: '#FAF6EF',
+                color: '#B91C1C',
               }}
             >
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <svg width="30" height="30" viewBox="0 0 24 24" fill="#B91C1C" stroke="#B91C1C" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" />
               </svg>
             </div>
@@ -1043,10 +1042,13 @@ export default function Home() {
         <div className="sbdn-wrap py-8 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <span
-              className="w-9 h-9 rounded-xl inline-flex items-center justify-center shrink-0"
-              style={{ backgroundColor: 'var(--sbdn-bg)', color: 'var(--sbdn-primary)' }}
+              className="w-10 h-10 rounded-[14px] inline-flex items-center justify-center shrink-0"
+              style={{
+                backgroundColor: '#FAF6EF',
+                color: '#B91C1C',
+              }}
             >
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="#B91C1C" stroke="#B91C1C" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" />
               </svg>
             </span>
