@@ -22,6 +22,10 @@ const COOLDOWN_DAYS_MS = 56 * 24 * 60 * 60 * 1000;
 
 function parseValidDate(val) {
   if (!val) return null;
+  if (typeof val === 'number') {
+    const d = new Date(val < 1e12 ? val * 1000 : val);
+    return Number.isNaN(d.getTime()) ? null : d;
+  }
   const d = new Date(val);
   return Number.isNaN(d.getTime()) ? null : d;
 }
@@ -73,9 +77,52 @@ function getDonorAvailabilityStatus(donorUser) {
   return 'Active';
 }
 
+function extractRequestsArray(payload) {
+  if (Array.isArray(payload)) return payload;
+  if (!payload || typeof payload !== 'object') return [];
+  const candidateKeys = [
+    'requests',
+    'data',
+    'emergencies',
+    'items',
+    'results',
+    'bloodRequests',
+    'blood_requests',
+  ];
+  for (const key of candidateKeys) {
+    if (Array.isArray(payload[key])) {
+      return payload[key];
+    }
+  }
+  return [];
+}
+
+function getRequestDateValue(req) {
+  if (!req || typeof req !== 'object') return null;
+  const nested = req.request || req.emergency || req.data || null;
+  return (
+    req.created_at ||
+    req.createdAt ||
+    req.requested_at ||
+    req.requestedAt ||
+    req.date ||
+    req.timestamp ||
+    req.updated_at ||
+    req.updatedAt ||
+    req.submitted_at ||
+    req.posted_at ||
+    req.created ||
+    nested?.created_at ||
+    nested?.createdAt ||
+    nested?.requested_at ||
+    nested?.date ||
+    null
+  );
+}
+
 function toDateKey(dateInput) {
-  const d = new Date(dateInput);
-  if (Number.isNaN(d.getTime())) return null;
+  const d = parseValidDate(dateInput);
+  if (!d) return null;
   const year = d.getFullYear();
   const month = String(d.getMonth() + 1).padStart(2, '0');
   const day = String(d.getDate()).padStart(2, '0');
@@ -85,7 +132,7 @@ function toDateKey(dateInput) {
 function buildDateSeries(requests, rangeDays = 7) {
   const countsByDate = {};
   (Array.isArray(requests) ? requests : []).forEach((req) => {
-    const key = toDateKey(req.created_at || req.createdAt || req.date);
+    const key = toDateKey(getRequestDateValue(req));
     if (key) {
       countsByDate[key] = (countsByDate[key] || 0) + 1;
     }
@@ -244,9 +291,14 @@ export default function AdminDashboard() {
       setUsers(fetchedUsers);
 
       const fetchedRequests =
-        requestsRes.status === 'fulfilled' && Array.isArray(requestsRes.value.data)
-          ? requestsRes.value.data
+        requestsRes.status === 'fulfilled'
+          ? extractRequestsArray(requestsRes.value.data)
           : [];
+
+      if (fetchedRequests.length === 0) {
+        console.warn('[AdminDashboard] /blood/requests returned 0 items:', requestsRes);
+      }
+
       setRequests(fetchedRequests);
       setLeaderboard(fetchedLeaderboard);
 

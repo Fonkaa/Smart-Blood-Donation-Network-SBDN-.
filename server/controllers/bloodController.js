@@ -22,9 +22,23 @@ const calculateDistance = (lat1, lon1, lat2, lon2) => {
   return R * c;
 };
 
-// GET ACTIVE EMERGENCY REQUESTS (Filtered strictly by donor's exact blood type, excludes Fulfilled/Completed & pre-registration broadcasts)
+// GET ACTIVE EMERGENCY REQUESTS (Returns all requests for admin analytics; filtered strictly by donor's exact blood type for donors)
 export const getActiveRequests = async (req, res) => {
   try {
+    if (req.user?.role === 'admin') {
+      const adminQuery = `
+        SELECT br.*,
+               u.hospital_name,
+               u.latitude,
+               u.longitude
+        FROM blood_requests br
+        LEFT JOIN users u ON br.hospital_id = u.id
+        ORDER BY br.created_at DESC;
+      `;
+      const adminResult = await pool.query(adminQuery);
+      return res.json(adminResult.rows);
+    }
+
     const donorId = req.user.id;
 
     const donorRes = await pool.query(
@@ -70,7 +84,6 @@ export const getActiveRequests = async (req, res) => {
     res.status(500).json({ error: 'Failed to fetch emergency requests.' });
   }
 };
-
 // CREATE EMERGENCY REQUEST (Notifies all matching blood group donors + 100m proximity context)
 export const createRequest = async (req, res) => {
   try {
