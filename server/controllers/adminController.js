@@ -72,7 +72,7 @@ export const updateHospitalVerification = async (req, res) => {
       `INSERT INTO notifications (user_id, title, message) VALUES ($1, $2, $3)`,
       [
         id,
-        is_verified ? `ðŸŽ‰ Hospital License Verified!` : `âš ï¸ License Verification Update`,
+        is_verified ? `🎉 Hospital License Verified!` : `⚠️ License Verification Update`,
         is_verified 
           ? `Your hospital medical license has been verified by the administrator. You can now broadcast emergency requests.`
           : `Your hospital account verification status has been updated. Please contact admin support.`
@@ -104,13 +104,13 @@ export const getDonorLeaderboard = async (req, res) => {
       let motivationalComment = 'Every drop counts! Ready to make your first life-saving contribution?';
 
       if (donor.reward_points >= 500 || donor.total_donations >= 10) {
-        statusTitle = 'ðŸŒŸ Elite Lifesaver';
+        statusTitle = '🌟 Elite Lifesaver';
         motivationalComment = 'Incredible dedication! You are a pillar of our network and a true hero.';
       } else if (donor.reward_points >= 200 || donor.total_donations >= 5) {
-        statusTitle = 'ðŸ”¥ Gold Contributor';
+        statusTitle = '🔥 Gold Contributor';
         motivationalComment = 'Amazing momentum! Your consistent support is saving lives every week.';
       } else if (donor.reward_points >= 50 || donor.total_donations >= 1) {
-        statusTitle = 'â­ Active Hero';
+        statusTitle = '⭐ Active Hero';
         motivationalComment = 'Great start! You stepped up when it mattered most. Keep climbing!';
       }
 
@@ -126,5 +126,47 @@ export const getDonorLeaderboard = async (req, res) => {
   } catch (err) {
     console.error('Leaderboard error:', err);
     res.status(500).json({ error: 'Failed to fetch donor leaderboard.' });
+  }
+};
+
+// 👉 GET SYSTEM AUDIT & ANALYTICS REPORT DATA (For Admin PDF Export)
+export const getSystemAuditReport = async (req, res) => {
+  try {
+    const donorsCount = await pool.query("SELECT COUNT(*) FROM users WHERE role = 'donor'");
+    const hospitalsCount = await pool.query("SELECT COUNT(*) FROM users WHERE role = 'hospital'");
+    const requestsCount = await pool.query("SELECT COUNT(*) FROM blood_requests");
+    const commitmentsCount = await pool.query("SELECT COUNT(*) FROM emergency_responses");
+
+    const bloodGroupQuery = `
+      SELECT blood_group, COUNT(*) as request_count 
+      FROM blood_requests 
+      GROUP BY blood_group 
+      ORDER BY request_count DESC;
+    `;
+    const bloodGroupResult = await pool.query(bloodGroupQuery);
+
+    const topDonorsQuery = `
+      SELECT name, blood_group, COALESCE(total_donations, 0) as total_donations, COALESCE(current_badge, 'Newcomer') as current_badge
+      FROM users
+      WHERE role = 'donor'
+      ORDER BY total_donations DESC
+      LIMIT 5;
+    `;
+    const topDonorsResult = await pool.query(topDonorsQuery);
+
+    res.json({
+      generatedAt: new Date(),
+      summary: {
+        total_donors: parseInt(donorsCount.rows[0].count, 10),
+        total_hospitals: parseInt(hospitalsCount.rows[0].count, 10),
+        total_requests: parseInt(requestsCount.rows[0].count, 10),
+        total_commitments: parseInt(commitmentsCount.rows[0].count, 10),
+      },
+      bloodGroupBreakdown: bloodGroupResult.rows,
+      topDonors: topDonorsResult.rows,
+    });
+  } catch (err) {
+    console.error('Failed to generate system audit report:', err);
+    res.status(500).json({ error: 'Failed to generate audit report.' });
   }
 };
