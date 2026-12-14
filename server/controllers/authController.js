@@ -135,3 +135,65 @@ export const register = async (req, res) => {
     res.status(500).json({ error: 'Server error during registration.' });
   }
 };
+
+// LOGIN USER OR HOSPITAL (Supports Email or Phone with/without +251 country code)
+export const login = async (req, res) => {
+  try {
+    const { email, phone, identifier, password } = req.body;
+
+    const loginKey = (identifier || email || phone || '').trim();
+
+    if (!loginKey || !password) {
+      return res.status(400).json({ error: 'Please provide email/phone and password.' });
+    }
+
+    const phoneVariants = extractEthPhoneVariants(loginKey);
+    const isEmail = loginKey.includes('@');
+
+    if (!isEmail && !phoneVariants) {
+      return res.status(400).json({
+        error: 'Phone number must be 9 digits after +251 (starting with 7 or 9) or 10 digits starting with 07 or 09.',
+      });
+    }
+
+    const searchPhoneLocal = phoneVariants ? phoneVariants.local : loginKey;
+    const searchPhoneInternational = phoneVariants ? phoneVariants.international : loginKey;
+
+    const result = await pool.query(
+      'SELECT * FROM users WHERE LOWER(email) = LOWER($1) OR phone = $2 OR phone = $3',
+      [loginKey, searchPhoneLocal, searchPhoneInternational]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(400).json({ error: 'Invalid email/phone or account not found.' });
+    }
+
+    const user = result.rows[0];
+    const isMatch = await bcrypt.compare(password, user.password_hash);
+    if (!isMatch) {
+      return res.status(400).json({ error: 'Invalid email/phone or password.' });
+    }
+
+    const token = jwt.sign(
+      { id: user.id, role: user.role },
+      process.env.JWT_SECRET || 'super_secret_jwt_key',
+      { expiresIn: '1d' }
+    );
+
+    res.json({
+      token,
+      user: {
+        id: user.id,
+        name: user.name,
+        role: user.role,
+        blood_group: user.blood_group,
+        hospital_name: user.hospital_name,
+        email: user.email,
+        phone: user.phone,
+      },
+    });
+  } catch (err) {
+    console.error('Login error:', err);
+    res.status(500).json({ error: 'Server error during login.' });
+  }
+};
