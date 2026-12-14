@@ -197,3 +197,57 @@ export const login = async (req, res) => {
     res.status(500).json({ error: 'Server error during login.' });
   }
 };
+
+// 1. REQUEST PASSWORD RESET OTP (Supports Email or Phone with/without +251)
+export const requestPasswordResetOTP = async (req, res) => {
+  try {
+    const { email, phone, identifier } = req.body;
+    const searchKey = (identifier || email || phone || '').trim();
+
+    if (!searchKey) {
+      return res.status(400).json({ error: 'Please provide your registered email or phone number.' });
+    }
+
+    const phoneVariants = extractEthPhoneVariants(searchKey);
+    const isEmail = searchKey.includes('@');
+
+    if (!isEmail && !phoneVariants) {
+      return res.status(400).json({
+        error: 'Phone number must be 9 digits after +251 (starting with 7 or 9) or 10 digits starting with 07 or 09.',
+      });
+    }
+
+    const searchPhoneLocal = phoneVariants ? phoneVariants.local : searchKey;
+    const searchPhoneInternational = phoneVariants ? phoneVariants.international : searchKey;
+
+    const userCheck = await pool.query(
+      'SELECT id, name, email, phone FROM users WHERE LOWER(email) = LOWER($1) OR phone = $2 OR phone = $3',
+      [searchKey, searchPhoneLocal, searchPhoneInternational]
+    );
+
+    if (userCheck.rows.length === 0) {
+      return res.status(404).json({ error: 'No user account found with this email or phone number.' });
+    }
+
+    const user = userCheck.rows[0];
+    const otpCode = Math.floor(100000 + Math.random() * 900000).toString();
+    const expiryTime = new Date(Date.now() + 10 * 60 * 1000);
+
+    await pool.query(
+      'UPDATE users SET reset_otp = $1, otp_expiry = $2 WHERE id = $3',
+      [otpCode, expiryTime, user.id]
+    );
+
+    const emailPromise = user.email ? sendOTPEmail(user.email, otpCode).catch(() => {}) : Promise.resolve();
+    const smsPromise = user.phone
+      ? sendSMS(user.phone, `[SBDN Security] Your password reset code is: ${otpCode}. Valid for 10 minutes.`).catch(() => {})
+      : Promise.resolve();
+
+    await Promise.allSettled([emailPromise, smsPromise]);
+
+    res.json({ message: 'OTP verification code successfully sent to your registered email and phone!' });
+  } catch (err) {
+    console.error('Request OTP error:', err);
+    res.status(500).json({ error: 'Failed to process password reset request.' });
+  }
+};
