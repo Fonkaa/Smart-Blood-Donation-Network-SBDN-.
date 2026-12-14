@@ -111,7 +111,7 @@ export const register = async (req, res) => {
         `INSERT INTO notifications (user_id, title, message) VALUES ($1, $2, $3)`,
         [
           admin.id,
-          `ðŸ‘¤ New ${role.charAt(0).toUpperCase() + role.slice(1)} Registered`,
+          `👤 New ${role.charAt(0).toUpperCase() + role.slice(1)} Registered`,
           `${name} (${email}) has joined the SBDN network.`,
         ]
       );
@@ -272,7 +272,7 @@ export const verifyOTPAndResetPassword = async (req, res) => {
     );
 
     if (userCheck.rows.length === 0) {
-      return res.status(404).json({ error: 'á‰°áŒ á‰ƒáˆš áŠ áˆá‰°áŒˆáŠ˜áˆá¢ (User not found)' });
+      return res.status(404).json({ error: 'ተጠቃሚ አልተገኘም። (User not found)' });
     }
 
     const user = userCheck.rows[0];
@@ -297,5 +297,30 @@ export const verifyOTPAndResetPassword = async (req, res) => {
   } catch (err) {
     console.error('Verify OTP error:', err);
     res.status(500).json({ error: 'Failed to reset password using OTP.' });
+  }
+};
+
+// Update donor availability status
+export const updateAvailability = async (req, res) => {
+  try {
+    const donorId = req.user.id;
+    const { is_available } = req.body;
+
+    const query = `
+      UPDATE users
+      SET is_available = $1
+      WHERE id = $2 AND role = 'donor'
+      RETURNING id, name, is_available;
+    `;
+    const result = await pool.query(query, [is_available, donorId]);
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: 'Donor not found.' });
+    }
+
+    res.json({ message: 'Availability status updated successfully!', user: result.rows[0] });
+  } catch (err) {
+    console.error('Update availability error:', err);
+    res.status(500).json({ error: 'Failed to update availability.' });
   }
 };
