@@ -46,3 +46,42 @@ export const deleteUser = async (req, res) => {
     res.status(500).json({ error: 'Failed to delete user.' });
   }
 };
+
+// VERIFY OR REVOKE HOSPITAL LICENSE
+export const updateHospitalVerification = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { is_verified } = req.body;
+
+    const query = `
+      UPDATE users 
+      SET is_verified = $1 
+      WHERE id = $2 AND role = 'hospital' 
+      RETURNING id, hospital_name, name, email, is_verified;
+    `;
+    const result = await pool.query(query, [is_verified, id]);
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: 'Hospital not found.' });
+    }
+
+    const hospital = result.rows[0];
+
+    // Notify hospital
+    await pool.query(
+      `INSERT INTO notifications (user_id, title, message) VALUES ($1, $2, $3)`,
+      [
+        id,
+        is_verified ? `ðŸŽ‰ Hospital License Verified!` : `âš ï¸ License Verification Update`,
+        is_verified 
+          ? `Your hospital medical license has been verified by the administrator. You can now broadcast emergency requests.`
+          : `Your hospital account verification status has been updated. Please contact admin support.`
+      ]
+    );
+
+    res.json({ message: `Hospital successfully ${is_verified ? 'verified' : 'unverified'}!`, hospital });
+  } catch (err) {
+    console.error('Verification update error:', err);
+    res.status(500).json({ error: 'Failed to update hospital verification status.' });
+  }
+};
