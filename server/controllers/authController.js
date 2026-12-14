@@ -251,3 +251,51 @@ export const requestPasswordResetOTP = async (req, res) => {
     res.status(500).json({ error: 'Failed to process password reset request.' });
   }
 };
+
+// 2. VERIFY OTP & SET NEW PASSWORD (Supports Email or Phone with/without +251)
+export const verifyOTPAndResetPassword = async (req, res) => {
+  try {
+    const { email, phone, identifier, otp, newPassword } = req.body;
+    const searchKey = (identifier || email || phone || '').trim();
+
+    if (!searchKey || !otp || !newPassword) {
+      return res.status(400).json({ error: 'Please provide identifier, OTP code, and new password.' });
+    }
+
+    const phoneVariants = extractEthPhoneVariants(searchKey);
+    const searchPhoneLocal = phoneVariants ? phoneVariants.local : searchKey;
+    const searchPhoneInternational = phoneVariants ? phoneVariants.international : searchKey;
+
+    const userCheck = await pool.query(
+      'SELECT id, reset_otp, otp_expiry FROM users WHERE LOWER(email) = LOWER($1) OR phone = $2 OR phone = $3',
+      [searchKey, searchPhoneLocal, searchPhoneInternational]
+    );
+
+    if (userCheck.rows.length === 0) {
+      return res.status(404).json({ error: 'á‰°áŒ á‰ƒáˆš áŠ áˆá‰°áŒˆáŠ˜áˆá¢ (User not found)' });
+    }
+
+    const user = userCheck.rows[0];
+
+    if (!user.reset_otp || user.reset_otp !== otp.trim()) {
+      return res.status(400).json({ error: 'Invalid OTP verification code.' });
+    }
+
+    if (new Date() > new Date(user.otp_expiry)) {
+      return res.status(400).json({ error: 'OTP code has expired. Please request a new one.' });
+    }
+
+    const salt = await bcrypt.genSalt(10);
+    const hashedPassword = await bcrypt.hash(newPassword, salt);
+
+    await pool.query(
+      'UPDATE users SET password_hash = $1, reset_otp = NULL, otp_expiry = NULL WHERE id = $2',
+      [hashedPassword, user.id]
+    );
+
+    res.json({ message: 'Password successfully reset! You can now log in with your new credentials.' });
+  } catch (err) {
+    console.error('Verify OTP error:', err);
+    res.status(500).json({ error: 'Failed to reset password using OTP.' });
+  }
+};
