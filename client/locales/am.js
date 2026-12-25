@@ -591,8 +591,6 @@ export default {
   // Map View
   osmContributorsSuffix: "አስተዋጽኦ አድራጊዎች",
   interactiveMapAriaLabel: "በይነተገናኝ የቦታ ካርታ",
-<<<<<<< HEAD
-=======
     authRegisterHeadline: 'ሕይወት ለማዳን ዝግጁ ሁኑ።',
     authRegisterCopy: 'በመላው ኢትዮጵያ ካሉ የተረጋገጡ ለጋሾች እና ሆስፒታሎች ጋር በፈጣን ምዝገባ ይቀላቀሉ።',
     authVisualFooter: 'አንድ መረብ። የበለጠ ጠንካራ ማኅበረሰቦች። የበለጠ የተዳኑ ሕይወቶች።',
@@ -602,6 +600,4 @@ authLoginCopy: 'ሕይወት አድን ደም በቀላሉ እንዲገኝ ለ�
 authRegisterHeadline: 'ሕይወት ለማዳን ዝግጁ ሁኑ።',
 authRegisterCopy: 'በመላው ኢትዮጵያ ካሉ የተረጋገጡ ለጋሾች እና ሆስፒታሎች ጋር በፈጣን ምዝገባ ይቀላቀሉ።',
 authVisualFooter: 'አንድ መረብ። የበለጠ ጠንካራ ማኅበረሰቦች። የበለጠ የተዳኑ ሕይወቶች።',
-
->>>>>>> 5b9b6a4 ( new updates on UI and some functionalities)
 };

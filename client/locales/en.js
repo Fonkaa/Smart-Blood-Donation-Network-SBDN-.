@@ -591,8 +591,6 @@ export default {
   // Map View
   osmContributorsSuffix: "contributors",
   interactiveMapAriaLabel: "Interactive location map",
-<<<<<<< HEAD
-=======
    authRegisterHeadline: 'Stand ready to save lives.',
     authRegisterCopy: 'Join verified donors and hospitals across Ethiopia in one fast onboarding flow.',
     authVisualFooter: 'One network. Stronger communities. More lives saved.',
@@ -602,5 +600,4 @@ authLoginCopy: 'Connecting donors, hospitals, and communities to make lifesaving
 authRegisterHeadline: 'Stand ready to save lives.',
 authRegisterCopy: 'Join verified donors and hospitals across Ethiopia in one fast onboarding flow.',
 authVisualFooter: 'One network. Stronger communities. More lives saved.',
->>>>>>> 5b9b6a4 ( new updates on UI and some functionalities)
 };
