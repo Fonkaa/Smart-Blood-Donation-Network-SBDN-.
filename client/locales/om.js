@@ -591,4 +591,17 @@ export default {
   // Map View
   osmContributorsSuffix: "hirmattota",
   interactiveMapAriaLabel: "Kaartaa bakkaa wal-qunnamtii",
+<<<<<<< HEAD
+=======
+      authRegisterHeadline: "Lubbuu oolchuuf qophii ta'aa.",
+    authRegisterCopy: "Arjoomtota mirkanaa'anii fi hospitaalota Itoophiyaa keessa jiran wajjin galmee saffisaa tokkoon makamaa.",
+    authVisualFooter: 'Neetworkii tokko. Hawaasa jabaa. Lubbuu baay\'ee oolchuu.',
+    authEyebrow: 'NEETWORKII ARJOOMAA DHIIGAA',
+authLoginHeadline: "Xiqaan tokko illee abdii fiduu danda'a.",
+authLoginCopy: 'Dhiiga lubbuu oolchu salphaatti argachuuf arjoomtota, hospitaalotaa fi hawaasa wal qunnamsiisa.',
+authRegisterHeadline: "Lubbuu oolchuuf qophii ta'aa.",
+authRegisterCopy: "Arjoomtota mirkanaa'anii fi hospitaalota Itoophiyaa keessa jiran wajjin galmee saffisaa tokkoon makamaa.",
+authVisualFooter: 'Neetworkii tokko. Hawaasa jabaa. Lubbuu baay\'ee oolchuu.',
+
+>>>>>>> 5b9b6a4 ( new updates on UI and some functionalities)
 };

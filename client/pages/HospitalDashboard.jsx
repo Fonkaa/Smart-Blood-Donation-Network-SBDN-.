@@ -63,14 +63,130 @@ async function resolveLocationCoords(keyword, fallbackLat, fallbackLng, fallback
   return hasFallback ? { lat: latNum, lng: lngNum, displayName: cleaned } : null;
 }
 
+// One completed donation counts as one unit.
+function getRequiredUnits(req) {
+  return Math.max(parseInt(req?.units_needed, 10) || 1, 1);
+}
+
+function getDonatedUnits(req) {
+  const responses = Array.isArray(req?.responses) ? req.responses : [];
+  const completed = responses.filter(
+    (d) => String(d?.appointment_status || '').toLowerCase() === 'completed'
+  );
+  // Count each donor once, the same way the server does.
+  return new Set(completed.map((d) => String(d.id))).size;
+}
+
 function isRequestFulfilledOrCompleted(req) {
   const status = String(req?.status || '').toLowerCase();
   if (status === 'fulfilled' || status === 'completed' || status === 'closed') {
     return true;
   }
-  const responses = Array.isArray(req?.responses) ? req.responses : [];
-  return responses.some(
-    (d) => String(d?.appointment_status || '').toLowerCase() === 'completed'
+  return getDonatedUnits(req) >= getRequiredUnits(req);
+}
+
+const SBDN_CSS = `
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap');
+:root {
+  --sb-ivory: #FBF7F0; --sb-cream: #F3ECE0; --sb-paper: #FFFDF9;
+  --sb-crimson: #A3122A; --sb-crimson-2: #7C0D1F; --sb-wine: #2A070D;
+  --sb-gold: #B8924F; --sb-gold-soft: #E7D3A8;
+  --sb-ink: #1F1A19; --sb-muted: #6B605C; --sb-line: #E6DCCB;
+  --sb-serif: 'Fraunces', Georgia, serif;
+  --sb-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --sb-shadow: 0 1px 2px rgba(42,7,13,.04), 0 12px 32px -18px rgba(42,7,13,.22);
+  --sb-shadow-lg: 0 2px 4px rgba(42,7,13,.05), 0 30px 60px -28px rgba(42,7,13,.38);
+}
+.sbdn-serif { font-family: var(--sb-serif); }
+.sbdn-btn {
+  align-items: center; justify-content: center; gap: 8px; min-height: 46px;
+  border-radius: 999px; border: 1px solid transparent; font-weight: 600; font-size: 14px;
+  cursor: pointer; position: relative; overflow: hidden; isolation: isolate; text-align: center;
+  transition: transform .2s ease, box-shadow .2s ease, background-color .2s ease, border-color .2s ease;
+}
+.sbdn-btn:hover:not(:disabled) { transform: translateY(-1px); }
+.sbdn-btn:active:not(:disabled) { transform: translateY(0) scale(.98); }
+.sbdn-btn:disabled { cursor: not-allowed; }
+.sbdn-btn-primary { background: linear-gradient(135deg, #B8172F, #7C0D1F); color: #FFF8EE; box-shadow: 0 10px 22px -12px rgba(124,13,31,.75); }
+.sbdn-btn-primary::after {
+  content: ''; position: absolute; inset: 0; z-index: -1;
+  background: linear-gradient(110deg, transparent 35%, rgba(255,236,200,.28) 50%, transparent 65%);
+  transform: translateX(-110%); transition: transform .7s ease;
+}
+.sbdn-btn-primary:hover:not(:disabled)::after { transform: translateX(110%); }
+.sbdn-btn-ghost { background: var(--sb-paper); color: var(--sb-ink); border-color: var(--sb-line); }
+.sbdn-btn-ghost:hover:not(:disabled) { border-color: var(--sb-gold); }
+.sbdn-btn-ivory { background: #FBF7F0; color: var(--sb-crimson-2); }
+.sbdn-btn-outline-light { background: transparent; color: #FBF7F0; border-color: rgba(251,247,240,.4); }
+.sbdn-btn-outline-light:hover { background: rgba(251,247,240,.08); }
+.sbdn-btn-muted { background: #EBE3D5; color: var(--sb-muted); }
+.sbdn-btn:focus-visible, .sbdn-focus:focus-visible, .sbdn-field:focus-visible { outline: 2px solid var(--sb-gold); outline-offset: 3px; }
+.sbdn-pulse path { stroke-dasharray: 100; animation: sbdn-beat 3.6s linear infinite; }
+@keyframes sbdn-beat { 0% { stroke-dashoffset: 100; } 55%, 80% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: -100; } }
+.sbdn-live { width: 8px; height: 8px; border-radius: 99px; background: currentColor; display: inline-block; flex-shrink: 0; animation: sbdn-ring 1.8s ease-out infinite; }
+@keyframes sbdn-ring { 0% { box-shadow: 0 0 0 0 rgba(184,23,47,.45); } 100% { box-shadow: 0 0 0 10px rgba(184,23,47,0); } }
+@keyframes sbdn-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .sbdn-pulse path, .sbdn-live, .sbdn-in, .sbdn-in > *, .sbdn-float { animation: none !important; }
+  .sbdn-btn, .sbdn-lift { transition: none !important; }
+}
+.sbdn-dash { color: var(--sb-ink); font-family: var(--sb-sans); min-width: 0; width: 100%; }
+.sbdn-in > * { animation: sbdn-rise .5s ease both; }
+.sbdn-in > *:nth-child(2) { animation-delay: .07s; }
+.sbdn-in > *:nth-child(3) { animation-delay: .14s; }
+.sbdn-in > *:nth-child(4) { animation-delay: .21s; }
+.sbdn-hero { background: radial-gradient(120% 160% at 100% 0%, #B8172F 0%, #7C0D1F 45%, #2A070D 100%); color: #FBF7F0; border-radius: 24px; box-shadow: var(--sb-shadow-lg); border: 1px solid rgba(231,211,168,.22); }
+.sbdn-card { background: var(--sb-paper); border: 1px solid var(--sb-line); border-radius: 22px; box-shadow: var(--sb-shadow); min-width: 0; }
+.sbdn-subcard { background: var(--sb-ivory); border: 1px solid var(--sb-line); border-radius: 16px; min-width: 0; }
+.sbdn-lift { transition: transform .25s ease, box-shadow .25s ease, border-color .25s ease; }
+.sbdn-lift:hover { transform: translateY(-3px); box-shadow: var(--sb-shadow-lg); border-color: var(--sb-gold-soft); }
+.sbdn-label { display: block; font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--sb-muted); }
+.sbdn-field { width: 100%; min-width: 0; min-height: 46px; padding: 10px 14px; background: var(--sb-paper); border: 1px solid var(--sb-line); border-radius: 12px; font-weight: 500; color: var(--sb-ink); font-size: 16px; }
+.sbdn-field:focus { border-color: var(--sb-gold); }
+.sbdn-chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 11px; border-radius: 999px; font-size: 11px; font-weight: 700; letter-spacing: .04em; border: 1px solid var(--sb-line); background: var(--sb-paper); color: var(--sb-ink); }
+.sbdn-chip-solid { background: var(--sb-crimson); border-color: var(--sb-crimson); color: #FFF8EE; }
+.sbdn-chip-soft { background: #F8E9E9; border-color: #EFD0D0; color: var(--sb-crimson-2); }
+.sbdn-empty { border: 1px dashed var(--sb-gold-soft); border-radius: 16px; background: var(--sb-ivory); color: var(--sb-muted); text-align: center; }
+.sbdn-drop { width: 42px; height: 42px; flex-shrink: 0; border-radius: 50% 0 50% 50%; transform: rotate(-45deg); display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, #C21F38, #6E0A1A); color: #FFF8EE; box-shadow: 0 8px 18px -10px rgba(124,13,31,.8); }
+.sbdn-drop > span { transform: rotate(45deg); font-family: var(--sb-serif); font-weight: 700; font-size: 13px; }
+.sbdn-modal-bg { position: fixed; inset: 0; z-index: 100; background: rgba(42,7,13,.55); backdrop-filter: blur(6px); display: flex; align-items: flex-end; justify-content: center; padding: 16px; }
+@media (min-width: 640px) { .sbdn-modal-bg { align-items: center; } }
+`;
+
+function PulseLine({ className = '', color = '#E7D3A8' }) {
+  return (
+    <svg className={`sbdn-pulse ${className}`} viewBox="0 0 400 40" preserveAspectRatio="none" fill="none" aria-hidden="true">
+      <path pathLength="100" d="M0 22H120l10-6 8 6h18l8-18 12 34 10-22 8 6h40l10-8 10 8H400" stroke={color} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function ConfirmModal({ title, message, confirmLabel, cancelLabel, onConfirm, onCancel }) {
+  useEffect(() => {
+    const onKey = (e) => e.key === 'Escape' && onCancel();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onCancel]);
+
+  return (
+    <div className="sbdn-modal-bg" onClick={onCancel}>
+      <div
+        role="alertdialog"
+        aria-modal="true"
+        aria-label={title}
+        onClick={(e) => e.stopPropagation()}
+        className="sbdn-card sbdn-in w-full max-w-md p-6"
+      >
+        <div className="space-y-4">
+          <h3 className="sbdn-serif text-xl font-semibold">{title}</h3>
+          <p className="text-sm leading-relaxed" style={{ color: 'var(--sb-muted)' }}>{message}</p>
+          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+            <button type="button" onClick={onCancel} className="sbdn-btn sbdn-btn-ghost inline-flex px-5">{cancelLabel}</button>
+            <button type="button" autoFocus onClick={onConfirm} className="sbdn-btn sbdn-btn-primary inline-flex px-5">{confirmLabel}</button>
+          </div>
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -93,6 +209,7 @@ export default function HospitalDashboard() {
   });
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('inventory');
+  const [pendingComplete, setPendingComplete] = useState(null);
   const { t } = useLanguage();
   const navigate = useNavigate();
 
@@ -291,21 +408,26 @@ export default function HospitalDashboard() {
     );
 
     if (matchedRequest) {
+      const responses = (matchedRequest.responses || []).map((d) =>
+        String(d.appointment_id) === String(appointmentId)
+          ? { ...d, appointment_status: 'Completed' }
+          : d
+      );
+      const allUnitsDonated = isRequestFulfilledOrCompleted({ ...matchedRequest, responses });
+
       setMyRequests((prev) =>
         prev.map((req) => {
           if (String(req.id) !== String(matchedRequest.id)) return req;
           return {
             ...req,
-            status: 'Fulfilled',
-            is_fulfilled: true,
-            responses: (req.responses || []).map((d) =>
-              String(d.appointment_id) === String(appointmentId)
-                ? { ...d, appointment_status: 'Completed' }
-                : d
-            ),
+            ...(allUnitsDonated ? { status: 'Fulfilled', is_fulfilled: true } : {}),
+            responses,
           };
         })
       );
+
+      // More units still needed: the broadcast stays on donor dashboards.
+      if (!allUnitsDonated) return false;
 
       try {
         await API.put(`/blood/request/${matchedRequest.id}/fulfill`, {
@@ -335,6 +457,7 @@ export default function HospitalDashboard() {
         pointsAwarded: 50,
       });
     }
+    return true;
   };
 
   const handleCompleteDonation = async (appointmentId) => {
@@ -342,16 +465,6 @@ export default function HospitalDashboard() {
       toast.error(tr('noActiveApptToCompleteToast', 'No active appointment found. Please schedule first.'));
       return;
     }
-
-    if (
-      !window.confirm(
-        tr(
-          'confirmCompleteDonationMsg',
-          'Mark this donation as successfully completed? This will award +50 reward points, mark the request Fulfilled, and hide it from other donors with this blood type.'
-        )
-      )
-    )
-      return;
 
     const matchedRequest = myRequests.find(
       (req) =>
@@ -371,12 +484,13 @@ export default function HospitalDashboard() {
         res = await API.put(`/hospital/appointment/${appointmentId}/complete`);
       }
 
-      await markBroadcastFulfilledForOtherDonors(appointmentId);
+      const requestClosed = await markBroadcastFulfilledForOtherDonors(appointmentId);
 
       const resolvedDonorId = res?.data?.donorId || res?.data?.donor?.id || matchedDonor?.id || null;
       socket.emit('donation_completed', {
         appointmentId,
-        requestId: matchedRequest?.id || null,
+        // Donor dashboards remove a request when they get its id, so send it only once it is closed.
+        requestId: requestClosed ? matchedRequest?.id || null : null,
         donorId: resolvedDonorId,
         bloodGroup: matchedRequest?.blood_group || matchedDonor?.blood_group || null,
         pointsAwarded: 50,
@@ -614,6 +728,40 @@ export default function HospitalDashboard() {
 
   if (!user) return null;
 
+  const compLabelOf = (comp) =>
+    comp === 'Whole Blood'
+      ? tr('compWholeBlood', 'Whole Blood')
+      : comp === 'Red Blood Cells'
+      ? tr('compRbc', 'Red Blood Cells')
+      : comp === 'Plasma'
+      ? tr('compPlasma', 'Plasma')
+      : tr('compPlatelets', 'Platelets');
+
+  const groupTotals = BLOOD_GROUPS.map((group) => {
+    const items = inventory.filter((i) => i.blood_group === group);
+    return { group, items, total: items.reduce((s, i) => s + (Number(i.units_available) || 0), 0) };
+  });
+  const totalStock = groupTotals.reduce((s, g) => s + g.total, 0);
+  const lowGroups = groupTotals.filter((g) => g.total <= 2).length;
+  const openRequests = myRequests.filter((r) => !isRequestFulfilledOrCompleted(r)).length;
+  const responderCount = myRequests.reduce((s, r) => s + (r.responses?.length || 0), 0);
+
+  const exportButton = (
+    <button type="button" onClick={handlePrintPDFReport} className="sbdn-btn sbdn-btn-ghost inline-flex px-5 w-full sm:w-auto shrink-0">
+      {tr('exportPdfReportBtn', 'Export PDF Report')}
+    </button>
+  );
+
+  const sectionHead = (title, sub, action) => (
+    <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+      <div className="min-w-0">
+        <h2 className="sbdn-serif text-xl sm:text-2xl font-semibold">{title}</h2>
+        {sub && <p className="text-sm mt-1" style={{ color: 'var(--sb-muted)' }}>{sub}</p>}
+      </div>
+      {action}
+    </div>
+  );
+
   return (
     <DashboardLayout
       role="hospital"
@@ -622,191 +770,116 @@ export default function HospitalDashboard() {
       setActiveTab={setActiveTab}
       navItems={navItems}
     >
-      <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap');
-        .sbdn-dash {
-          color: #1E2421;
-          font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-          min-width: 0;
-          width: 100%;
-        }
-        .sbdn-serif { font-family: 'Fraunces', Georgia, serif; }
-        .sbdn-card {
-          background-color: #EDE5D5;
-          border: 1px solid #DDD5C5;
-          border-radius: 18px;
-          min-width: 0;
-        }
-        .sbdn-subcard {
-          background-color: #F5EEE2;
-          border: 1px solid #DDD5C5;
-          border-radius: 14px;
-          min-width: 0;
-        }
-        .sbdn-field {
-          width: 100%;
-          min-width: 0;
-          padding: 10px 14px;
-          background-color: #F5EEE2;
-          border: 1px solid #DDD5C5;
-          border-radius: 12px;
-          font-weight: 500;
-          color: #1E2421;
-          font-size: 14px;
-        }
-      `}</style>
+      <style>{SBDN_CSS}</style>
 
-      <div className="sbdn-dash">
-        {activeTab === 'inventory' && (
-          <div className="sbdn-card p-5 sm:p-8 space-y-6">
-            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-              <div className="min-w-0">
-                <h2 className="sbdn-serif text-lg sm:text-xl font-semibold" style={{ color: '#1E2421' }}>
-                  {tr('hospInventoryHeading', 'Hospital Blood Bank Inventory & Stock')}
-                </h2>
-                <p className="text-xs" style={{ color: '#55605B' }}>
-                  {tr('hospInventorySub', 'Units available per blood group and component type.')}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={handlePrintPDFReport}
-                className="w-full sm:w-auto px-4 py-2.5 rounded-[12px] text-xs font-semibold transition cursor-pointer text-center shrink-0"
-                style={{ backgroundColor: '#B91C1C', color: '#F5EEE2' }}
-              >
-                {tr('exportPdfReportBtn', 'Export PDF Report')}
-              </button>
+      <div className="sbdn-dash space-y-6">
+        <section className="sbdn-hero sbdn-in p-5 sm:p-8">
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+            <div className="min-w-0">
+              <p className="sbdn-label flex items-center gap-2" style={{ color: 'var(--sb-gold-soft)' }}>
+                <span className="sbdn-live" /> {tr('hospNavInventory', 'Blood Bank Inventory')}
+              </p>
+              <h1 className="sbdn-serif text-2xl sm:text-4xl font-semibold mt-2 break-words">
+                {user.hospital_name || user.name}
+              </h1>
             </div>
+            <button type="button" onClick={() => setActiveTab('broadcast')} className="sbdn-btn sbdn-btn-ivory inline-flex px-6 shrink-0">
+              📢 {tr('hospNavBroadcast', 'Broadcast Emergency')}
+            </button>
+          </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-              <form onSubmit={handleUpdateInventory} className="sbdn-subcard p-5 space-y-4">
-                <h3 className="sbdn-serif font-semibold text-base" style={{ color: '#1E2421' }}>
-                  {tr('updateStockUnitsTitle', 'Update Stock Units')}
-                </h3>
-                <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider mb-1" style={{ color: '#55605B' }}>
-                    {t('bloodGroup')}
-                  </label>
+          <PulseLine className="w-full h-8 my-3 opacity-70" />
+
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-x-4 gap-y-5">
+            {[
+              [tr('totalUnitsLabel', 'Total Units'), totalStock],
+              [tr('stockLow', 'Low Stock'), lowGroups],
+              [tr('statusActiveDefault', 'Active'), openRequests],
+              [tr('respondingDonorsHeading', 'Responding Donors'), responderCount],
+            ].map(([label, value]) => (
+              <div key={label} className="min-w-0">
+                <p className="sbdn-serif text-3xl sm:text-4xl font-semibold">{value}</p>
+                <p className="sbdn-label mt-1" style={{ color: 'rgba(251,247,240,.72)' }}>{label}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {activeTab === 'inventory' && (
+          <div className="sbdn-card sbdn-in p-5 sm:p-8 space-y-6">
+            {sectionHead(
+              tr('hospInventoryHeading', 'Hospital Blood Bank Inventory & Stock'),
+              tr('hospInventorySub', 'Units available per blood group and component type.'),
+              exportButton
+            )}
+
+            <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
+              <form onSubmit={handleUpdateInventory} className="sbdn-subcard p-5 space-y-4 self-start">
+                <h3 className="sbdn-serif font-semibold text-lg">{tr('updateStockUnitsTitle', 'Update Stock Units')}</h3>
+                <label className="block">
+                  <span className="sbdn-label mb-1.5">{t('bloodGroup')}</span>
                   <select
                     value={inventoryForm.blood_group}
                     onChange={(e) => setInventoryForm({ ...inventoryForm, blood_group: e.target.value })}
                     className="sbdn-field cursor-pointer"
                   >
-                    {BLOOD_GROUPS.map((bg) => (
-                      <option key={bg} value={bg}>
-                        {bg}
-                      </option>
-                    ))}
+                    {BLOOD_GROUPS.map((bg) => <option key={bg} value={bg}>{bg}</option>)}
                   </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider mb-1" style={{ color: '#55605B' }}>
-                    {tr('componentTypeLabel', 'Component Type')}
-                  </label>
+                </label>
+                <label className="block">
+                  <span className="sbdn-label mb-1.5">{tr('componentTypeLabel', 'Component Type')}</span>
                   <select
                     value={inventoryForm.component_type}
                     onChange={(e) => setInventoryForm({ ...inventoryForm, component_type: e.target.value })}
                     className="sbdn-field cursor-pointer"
                   >
-                    {COMPONENT_TYPES.map((comp) => (
-                      <option key={comp} value={comp}>
-                        {comp === 'Whole Blood'
-                          ? tr('compWholeBlood', 'Whole Blood')
-                          : comp === 'Red Blood Cells'
-                          ? tr('compRbc', 'Red Blood Cells')
-                          : comp === 'Plasma'
-                          ? tr('compPlasma', 'Plasma')
-                          : tr('compPlatelets', 'Platelets')}
-                      </option>
-                    ))}
+                    {COMPONENT_TYPES.map((comp) => <option key={comp} value={comp}>{compLabelOf(comp)}</option>)}
                   </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider mb-1" style={{ color: '#55605B' }}>
-                    {tr('unitsAvailableLabel', 'Units Available')}
-                  </label>
+                </label>
+                <label className="block">
+                  <span className="sbdn-label mb-1.5">{tr('unitsAvailableLabel', 'Units Available')}</span>
                   <input
                     type="number"
                     min="0"
+                    inputMode="numeric"
                     value={inventoryForm.units_available}
-                    onChange={(e) =>
-                      setInventoryForm({ ...inventoryForm, units_available: parseInt(e.target.value, 10) || 0 })
-                    }
+                    onFocus={(e) => e.target.select()}
+                    onChange={(e) => setInventoryForm({ ...inventoryForm, units_available: parseInt(e.target.value, 10) || 0 })}
                     className="sbdn-field"
                     required
                   />
-                </div>
-
-                <button
-                  type="submit"
-                  className="w-full py-2.5 rounded-[12px] font-semibold text-xs transition cursor-pointer"
-                  style={{ backgroundColor: '#B91C1C', color: '#F5EEE2' }}
-                >
+                </label>
+                <button type="submit" className="sbdn-btn sbdn-btn-primary flex w-full">
                   {tr('saveStockLevelBtn', 'Save Stock Level')}
                 </button>
               </form>
 
-              <div className="lg:col-span-2 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 min-w-0">
-                {BLOOD_GROUPS.map((group) => {
-                  const groupItems = inventory.filter((i) => i.blood_group === group);
-                  const totalUnits = groupItems.reduce(
-                    (sum, item) => sum + (Number(item.units_available) || 0),
-                    0
-                  );
-
+              <div className="xl:col-span-2 grid grid-cols-2 md:grid-cols-4 gap-3 min-w-0 self-start">
+                {groupTotals.map(({ group, items, total }) => {
+                  const low = total <= 2;
+                  const fill = total === 0 ? 0 : Math.min(100, Math.max(12, total * 5));
                   return (
-                    <div
-                      key={group}
-                      className="sbdn-subcard p-4 flex flex-col justify-between gap-3"
-                      style={totalUnits <= 2 ? { borderColor: '#B91C1C' } : undefined}
-                    >
+                    <div key={group} className="sbdn-subcard sbdn-lift p-3 sm:p-4 space-y-3" style={low ? { borderColor: '#D98A93', background: '#FDF3F2' } : undefined}>
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="sbdn-drop"><span>{group}</span></div>
+                        <span className={`sbdn-chip ${low ? 'sbdn-chip-solid' : 'sbdn-chip-soft'}`}>
+                          {low ? tr('stockLow', 'Low Stock') : tr('stockStable', 'Stable')}
+                        </span>
+                      </div>
                       <div>
-                        <div className="flex justify-between items-center gap-1">
-                          <span className="sbdn-serif font-semibold text-lg" style={{ color: '#1E2421' }}>
-                            {group}
-                          </span>
-                          <span
-                            className="text-xs font-semibold px-2 py-0.5 rounded-full"
-                            style={
-                              totalUnits <= 2
-                                ? { backgroundColor: '#B91C1C', color: '#F5EEE2' }
-                                : { backgroundColor: '#EDE5D5', color: '#B91C1C' }
-                            }
-                          >
-                            {totalUnits <= 2 ? tr('stockLow', 'Low Stock') : tr('stockStable', 'Stable')}
-                          </span>
-                        </div>
-
-                        <div className="mt-2">
-                          <p className="sbdn-serif text-2xl font-semibold" style={{ color: '#B91C1C' }}>
-                            {totalUnits}
-                          </p>
-                          <p className="text-xs uppercase font-medium" style={{ color: '#55605B' }}>
-                            {tr('totalUnitsLabel', 'Total Units')}
-                          </p>
+                        <p className="sbdn-serif text-3xl font-semibold" style={{ color: 'var(--sb-crimson)' }}>{total}</p>
+                        <p className="sbdn-label">{tr('totalUnitsLabel', 'Total Units')}</p>
+                        <div className="h-1.5 mt-2 rounded-full overflow-hidden" style={{ background: '#EADFCE' }} aria-hidden="true">
+                          <div className="h-full rounded-full transition-all duration-700" style={{ width: `${fill}%`, background: 'linear-gradient(90deg,#7C0D1F,#C21F38)' }} />
                         </div>
                       </div>
-
-                      <div className="pt-2 space-y-1 text-xs" style={{ borderTop: '1px solid #DDD5C5' }}>
+                      <div className="pt-2 space-y-1 text-xs" style={{ borderTop: '1px solid var(--sb-line)' }}>
                         {COMPONENT_TYPES.map((comp) => {
-                          const found = groupItems.find((i) => i.component_type === comp);
-                          const compUnits = found ? Number(found.units_available) || 0 : 0;
-                          const compLabel =
-                            comp === 'Whole Blood'
-                              ? tr('compWholeBlood', 'Whole Blood')
-                              : comp === 'Red Blood Cells'
-                              ? tr('compRbc', 'Red Blood Cells')
-                              : comp === 'Plasma'
-                              ? tr('compPlasma', 'Plasma')
-                              : tr('compPlatelets', 'Platelets');
+                          const found = items.find((i) => i.component_type === comp);
                           return (
-                            <div key={comp} className="flex justify-between items-center gap-1">
-                              <span style={{ color: '#55605B' }}>{compLabel}</span>
-                              <span className="font-semibold" style={{ color: '#1E2421' }}>
-                                {compUnits} {tr('unitsLowerSuffix', 'units')}
-                              </span>
+                            <div key={comp} className="flex justify-between gap-2">
+                              <span style={{ color: 'var(--sb-muted)' }}>{compLabelOf(comp)}</span>
+                              <span className="font-semibold shrink-0">{found ? Number(found.units_available) || 0 : 0}</span>
                             </div>
                           );
                         })}
@@ -820,131 +893,103 @@ export default function HospitalDashboard() {
         )}
 
         {activeTab === 'broadcast' && (
-          <div className="sbdn-card p-5 sm:p-8 space-y-4">
+          <div className="sbdn-card sbdn-in p-5 sm:p-8 space-y-6 max-w-3xl mx-auto">
             <div>
-              <h2 className="sbdn-serif text-lg sm:text-xl font-semibold" style={{ color: '#1E2421' }}>
+              <h2 className="sbdn-serif text-xl sm:text-2xl font-semibold">
                 {tr('broadcastHeading', 'Broadcast Emergency Blood Request')}
               </h2>
-              <p className="text-xs" style={{ color: '#55605B' }}>
-                {tr(
-                  'broadcastSubPrefix',
-                  'Targets donors with the selected blood group within'
-                )}{' '}
+              <p className="text-sm mt-1" style={{ color: 'var(--sb-muted)' }}>
+                {tr('broadcastSubPrefix', 'Targets donors with the selected blood group within')}{' '}
                 <span>{PROXIMITY_RADIUS_METERS}</span>{' '}
                 {tr('broadcastSubSuffix', 'meters of the specified location and sends an alert notification.')}
               </p>
             </div>
 
-            <form onSubmit={handleCreateRequest} className="grid grid-cols-1 md:grid-cols-2 gap-5">
-              <div className="min-w-0">
-                <label className="block text-xs font-semibold uppercase tracking-wider mb-1.5" style={{ color: '#55605B' }}>
-                  {tr('bloodGroupNeededLabel', 'Blood Group Needed')}
-                </label>
-                <select
-                  name="blood_group"
-                  value={formData.blood_group}
-                  onChange={handleChange}
-                  className="sbdn-field cursor-pointer"
-                >
+            <form onSubmit={handleCreateRequest} className="space-y-5">
+              <fieldset>
+                <legend className="sbdn-label mb-2">{tr('bloodGroupNeededLabel', 'Blood Group Needed')}</legend>
+                <div className="grid grid-cols-4 sm:grid-cols-8 gap-2">
                   {BLOOD_GROUPS.map((bg) => (
-                    <option key={bg} value={bg}>
+                    <button
+                      key={bg}
+                      type="button"
+                      aria-pressed={formData.blood_group === bg}
+                      onClick={() => setFormData({ ...formData, blood_group: bg })}
+                      className={`sbdn-btn flex sbdn-serif ${formData.blood_group === bg ? 'sbdn-btn-primary' : 'sbdn-btn-ghost'}`}
+                    >
                       {bg}
-                    </option>
+                    </button>
                   ))}
-                </select>
-              </div>
+                </div>
+              </fieldset>
 
-              <div className="min-w-0">
-                <label className="block text-xs font-semibold uppercase tracking-wider mb-1.5" style={{ color: '#55605B' }}>
-                  {tr('unitsNeededLabel', 'Units Needed')}
+              <fieldset>
+                <legend className="sbdn-label mb-2">{tr('urgencyLevelLabel', 'Urgency Level')}</legend>
+                <div className="grid grid-cols-3 gap-2">
+                  {[
+                    ['Critical', tr('urgencyCritical', 'Critical')],
+                    ['High', tr('urgencyHigh', 'High')],
+                    ['Medium', tr('urgencyMedium', 'Medium')],
+                  ].map(([value, label]) => (
+                    <button
+                      key={value}
+                      type="button"
+                      aria-pressed={formData.urgency_level === value}
+                      onClick={() => setFormData({ ...formData, urgency_level: value })}
+                      className={`sbdn-btn flex px-2 ${formData.urgency_level === value ? 'sbdn-btn-primary' : 'sbdn-btn-ghost'}`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </fieldset>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <label className="block min-w-0">
+                  <span className="sbdn-label mb-1.5">{tr('unitsNeededLabel', 'Units Needed')}</span>
+                  <input name="units_needed" type="number" min="1" inputMode="numeric" value={formData.units_needed} onChange={handleChange} required className="sbdn-field" />
                 </label>
-                <input
-                  name="units_needed"
-                  type="number"
-                  min="1"
-                  value={formData.units_needed}
-                  onChange={handleChange}
-                  required
-                  className="sbdn-field"
-                />
-              </div>
-
-              <div className="min-w-0">
-                <label className="block text-xs font-semibold uppercase tracking-wider mb-1.5" style={{ color: '#55605B' }}>
-                  {tr('urgencyLevelLabel', 'Urgency Level')}
+                <label className="block min-w-0 sm:col-span-2">
+                  <span className="sbdn-label mb-1.5">
+                    {tr('locationRadiusLabelPrefix', 'Location')} (<span>100m</span> {tr('radiusTargetSuffix', 'Radius Target')})
+                  </span>
+                  <input
+                    name="location"
+                    type="text"
+                    value={formData.location}
+                    onChange={handleChange}
+                    placeholder={tr('locationPlaceholderExample', 'e.g., Addis Ababa or Emergency Ward 3')}
+                    required
+                    className="sbdn-field"
+                  />
                 </label>
-                <select
-                  name="urgency_level"
-                  value={formData.urgency_level}
-                  onChange={handleChange}
-                  className="sbdn-field cursor-pointer"
-                >
-                  <option value="Critical">{tr('urgencyCritical', 'Critical')}</option>
-                  <option value="High">{tr('urgencyHigh', 'High')}</option>
-                  <option value="Medium">{tr('urgencyMedium', 'Medium')}</option>
-                </select>
               </div>
 
-              <div className="min-w-0">
-                <label className="block text-xs font-semibold uppercase tracking-wider mb-1.5" style={{ color: '#55605B' }}>
-                  {tr('locationRadiusLabelPrefix', 'Location')} (<span>100m</span>{' '}
-                  {tr('radiusTargetSuffix', 'Radius Target')})
-                </label>
-                <input
-                  name="location"
-                  type="text"
-                  value={formData.location}
-                  onChange={handleChange}
-                  placeholder={tr('locationPlaceholderExample', 'e.g., Addis Ababa or Emergency Ward 3')}
-                  required
-                  className="sbdn-field"
-                />
-              </div>
-
-              <div className="md:col-span-2 pt-2">
-                <button
-                  type="submit"
-                  className="w-full h-12 px-6 rounded-[12px] font-semibold text-sm transition cursor-pointer"
-                  style={{ backgroundColor: '#B91C1C', color: '#F5EEE2' }}
-                >
-                  {tr('broadcastBtnPrefix', 'Broadcast')} <span>100m</span>{' '}
-                  {tr('broadcastBtnSuffix', 'Alert to Nearby Donors Now →')}
-                </button>
-              </div>
+              <button type="submit" className="sbdn-btn sbdn-btn-primary flex w-full px-4 py-3" style={{ minHeight: 56, fontSize: 15 }}>
+                <span className="sbdn-live" />
+                <span>
+                  {tr('broadcastBtnPrefix', 'Broadcast')} <span>100m</span> {tr('broadcastBtnSuffix', 'Alert to Nearby Donors Now →')}
+                </span>
+              </button>
             </form>
           </div>
         )}
 
         {activeTab === 'tracker' && (
-          <div className="sbdn-card p-5 sm:p-8">
-            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-6">
-              <div className="min-w-0">
-                <h2 className="sbdn-serif text-lg sm:text-xl font-semibold" style={{ color: '#1E2421' }}>
-                  {tr('activeTrackerHeading', 'Active Broadcasts & Donor Responses')}
-                </h2>
-                <p className="text-xs" style={{ color: '#55605B' }}>
-                  {tr(
-                    'activeTrackerSub',
-                    'Once a donation is completed, +50 reward points are awarded and the request is marked Fulfilled and hidden from other donors with that blood type.'
-                  )}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={handlePrintPDFReport}
-                className="px-4 py-2 rounded-[12px] text-xs font-semibold transition cursor-pointer shrink-0"
-                style={{ backgroundColor: '#B91C1C', color: '#F5EEE2' }}
-              >
-                {tr('exportPdfReportBtn', 'Export PDF Report')}
-              </button>
-            </div>
+          <div className="sbdn-card sbdn-in p-5 sm:p-8 space-y-6">
+            {sectionHead(
+              tr('activeTrackerHeading', 'Active Broadcasts & Donor Responses'),
+              tr('activeTrackerSubUnits', 'Each completed donation awards +50 reward points. The request stays visible to donors until all requested units are donated.'),
+              exportButton
+            )}
 
             {loading ? (
-              <div className="py-12 text-center text-sm" style={{ color: '#55605B' }}>
+              <div className="py-12 text-center text-sm" style={{ color: 'var(--sb-muted)' }}>
+                <PulseLine className="w-40 h-8 mx-auto mb-2" color="#A3122A" />
                 {tr('loadingBroadcasts', 'Loading broadcasts...')}
               </div>
             ) : myRequests.length === 0 ? (
-              <div className="sbdn-subcard border-dashed p-10 text-center text-sm" style={{ color: '#55605B' }}>
+              <div className="sbdn-empty p-10 text-sm">
                 {tr('noBroadcastsYet', 'No emergency requests broadcasted yet. Use the broadcast tab to send an alert.')}
               </div>
             ) : (
@@ -956,111 +1001,83 @@ export default function HospitalDashboard() {
                     : req.status || tr('statusActiveDefault', 'Active');
 
                   return (
-                    <div key={req.id} className="sbdn-subcard p-4 sm:p-5 space-y-4">
-                      <div
-                        className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 pb-3"
-                        style={{ borderBottom: '1px solid #DDD5C5' }}
-                      >
-                        <div className="min-w-0">
+                    <article key={req.id} className="sbdn-subcard p-4 sm:p-5 space-y-4">
+                      <div className="flex items-start gap-4 pb-4" style={{ borderBottom: '1px solid var(--sb-line)' }}>
+                        <div className="sbdn-drop mt-1"><span>{req.blood_group}</span></div>
+                        <div className="min-w-0 space-y-1.5">
                           <div className="flex flex-wrap items-center gap-2">
-                            <span
-                              className="text-xs font-semibold px-2.5 py-0.5 rounded-full uppercase"
-                              style={{ backgroundColor: '#B91C1C', color: '#F5EEE2' }}
-                            >
-                              {req.urgency_level}
-                            </span>
-                            <h3 className="font-semibold text-base break-words" style={{ color: '#1E2421' }}>
-                              {tr('targetPrefix', 'Target')}:{' '}
-                              <span className="font-bold" style={{ color: '#B91C1C' }}>
-                                {req.blood_group}
-                              </span>{' '}
-                              (<span>{req.units_needed}</span> {tr('unitsCapSuffix', 'Units')})
-                            </h3>
-                          </div>
-                          <p className="text-xs mt-1 break-words" style={{ color: '#55605B' }}>
-                            {tr('locationLabel', 'Location')}: {req.location || tr('mainWardDefault', 'Main Ward')} •{' '}
-                            {t('status')}:{' '}
-                            <span className="font-semibold" style={{ color: '#B91C1C' }}>
+                            <span className="sbdn-chip sbdn-chip-solid uppercase">{req.urgency_level}</span>
+                            <span className="sbdn-chip">
+                              {!fulfilled && <span className="sbdn-live" style={{ color: 'var(--sb-crimson)' }} />}
                               {displayStatus}
                             </span>
-                            {fulfilled && (
-                              <span className="ml-2 font-semibold" style={{ color: '#1E2421' }}>
-                                — {tr('hiddenFromOtherDonorsPrefix', 'Hidden from other')}{' '}
-                                <span>{req.blood_group}</span> {tr('donorsLowerSuffix', 'donors')}
-                              </span>
-                            )}
+                          </div>
+                          <h3 className="font-semibold text-base break-words">
+                            {tr('targetPrefix', 'Target')}: <span style={{ color: 'var(--sb-crimson)' }}>{req.blood_group}</span>{' '}
+                            (<span>{req.units_needed}</span> {tr('unitsCapSuffix', 'Units')})
+                          </h3>
+                          <p className="text-xs font-semibold" style={{ color: 'var(--sb-crimson)' }}>
+                            {tr('unitsDonatedLabel', 'Units donated')}: {getDonatedUnits(req)} / {getRequiredUnits(req)}
                           </p>
+                          <p className="text-xs break-words" style={{ color: 'var(--sb-muted)' }}>
+                            📍 {tr('locationLabel', 'Location')}: {req.location || tr('mainWardDefault', 'Main Ward')}
+                          </p>
+                          {fulfilled && (
+                            <p className="text-xs font-semibold">
+                              ✓ {tr('hiddenFromOtherDonorsPrefix', 'Hidden from other')} <span>{req.blood_group}</span>{' '}
+                              {tr('donorsLowerSuffix', 'donors')}
+                            </p>
+                          )}
                         </div>
                       </div>
 
                       <div>
-                        <h4 className="text-xs font-semibold uppercase tracking-wider mb-2" style={{ color: '#55605B' }}>
+                        <h4 className="sbdn-label mb-2">
                           {tr('respondingDonorsHeading', 'Responding Donors')} (<span>{req.responses?.length || 0}</span>)
                         </h4>
 
                         {!req.responses || req.responses.length === 0 ? (
-                          <p className="text-xs italic p-3 rounded-[12px]" style={{ backgroundColor: '#EDE5D5', color: '#55605B' }}>
-                            {tr('waitingForDonorsPrefix', 'Waiting for donors to respond... Donors within')}{' '}
-                            <span>100m</span> {tr('waitingForDonorsSuffix', 'are being notified.')}
-                          </p>
+                          <div className="sbdn-empty text-xs p-4">
+                            {tr('waitingForDonorsPrefix', 'Waiting for donors to respond... Donors within')} <span>100m</span>{' '}
+                            {tr('waitingForDonorsSuffix', 'are being notified.')}
+                          </div>
                         ) : (
-                          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                          <div className="grid grid-cols-1 xl:grid-cols-2 gap-3">
                             {req.responses.map((donor, idx) => {
-                              const isDonorCompleted =
-                                String(donor?.appointment_status || '').toLowerCase() === 'completed';
+                              const isDonorCompleted = String(donor?.appointment_status || '').toLowerCase() === 'completed';
+                              // Unique per request, so one donor on two requests never shares a date field
+                              const inputId = `appt-input-${req.id}-${donor.id}`;
 
                               return (
-                                <div
-                                  key={idx}
-                                  className="p-4 rounded-[12px] flex flex-col justify-between gap-3 min-w-0"
-                                  style={{ backgroundColor: '#EDE5D5', border: '1px solid #DDD5C5' }}
-                                >
-                                  <div className="min-w-0">
-                                    <p className="font-semibold text-sm break-words" style={{ color: '#1E2421' }}>
-                                      {donor.name}
-                                    </p>
-                                    <p className="text-xs" style={{ color: '#55605B' }}>
-                                      {t('bloodGroup')}:{' '}
-                                      <span className="font-semibold" style={{ color: '#B91C1C' }}>
-                                        {donor.blood_group}
-                                      </span>
-                                    </p>
-                                    {donor.appointment_status && (
-                                      <p className="text-xs font-semibold mt-0.5" style={{ color: '#B91C1C' }}>
-                                        {tr('apptStatusPrefix', 'Appt Status')}: {donor.appointment_status}
+                                <div key={idx} className="sbdn-card p-4 flex flex-col justify-between gap-3" style={{ borderRadius: 16 }}>
+                                  <div className="flex items-start justify-between gap-3">
+                                    <div className="min-w-0">
+                                      <p className="font-semibold text-sm break-words">{donor.name}</p>
+                                      <p className="text-xs" style={{ color: 'var(--sb-muted)' }}>
+                                        {t('bloodGroup')}: <span className="font-semibold" style={{ color: 'var(--sb-crimson)' }}>{donor.blood_group}</span>
                                       </p>
-                                    )}
+                                      {donor.appointment_status && (
+                                        <p className="text-xs font-semibold mt-0.5" style={{ color: 'var(--sb-crimson)' }}>
+                                          {tr('apptStatusPrefix', 'Appt Status')}: {donor.appointment_status}
+                                        </p>
+                                      )}
+                                    </div>
+                                    <a href={`tel:${donor.phone}`} className="sbdn-btn sbdn-btn-ghost inline-flex px-4 shrink-0" style={{ minHeight: 38, fontSize: 12 }}>
+                                      📞 {donor.phone || tr('callBtnDefault', 'Call')}
+                                    </a>
                                   </div>
 
-                                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2" style={{ borderTop: '1px solid #DDD5C5' }}>
-                                    <a
-                                      href={`tel:${donor.phone}`}
-                                      className="px-3 py-2 rounded-[10px] text-xs font-semibold transition"
-                                      style={{ backgroundColor: '#F5EEE2', color: '#B91C1C', border: '1px solid #DDD5C5' }}
-                                    >
-                                      <span>{donor.phone || tr('callBtnDefault', 'Call')}</span>
-                                    </a>
-
+                                  <div className="pt-3" style={{ borderTop: '1px solid var(--sb-line)' }}>
                                     {isDonorCompleted ? (
-                                      <span
-                                        className="px-3.5 py-2 rounded-[10px] text-xs font-semibold"
-                                        style={{ backgroundColor: '#B91C1C', color: '#F5EEE2' }}
-                                      >
-                                        {tr('donationSuccessfulBanner', 'Donation is successful')}
-                                      </span>
+                                      <span className="sbdn-chip sbdn-chip-solid">✓ {tr('donationSuccessfulBanner', 'Donation is successful')}</span>
                                     ) : (
-                                      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-1.5 w-full sm:w-auto mt-2 sm:mt-0 min-w-0">
-                                        <input
-                                          type="datetime-local"
-                                          id={`appt-input-${donor.id}`}
-                                          className="px-2.5 py-1.5 rounded-[10px] text-xs font-medium w-full sm:w-auto min-w-0"
-                                          style={{ backgroundColor: '#F5EEE2', border: '1px solid #DDD5C5', color: '#1E2421' }}
-                                        />
-                                        <div className="flex items-center gap-1.5">
+                                      <div className="flex flex-col sm:flex-row gap-2">
+                                        <input type="datetime-local" id={inputId} className="sbdn-field sm:flex-1" />
+                                        <div className="flex gap-2">
                                           <button
                                             type="button"
                                             onClick={async () => {
-                                              const dateVal = document.getElementById(`appt-input-${donor.id}`).value;
+                                              const dateVal = document.getElementById(inputId).value;
                                               if (!dateVal) {
                                                 toast.error(tr('selectValidDateTimeToast', 'Please select a valid date and time.'));
                                                 return;
@@ -1071,40 +1088,26 @@ export default function HospitalDashboard() {
                                                   donor_id: donor.id,
                                                   appointment_date: dateVal,
                                                 });
-                                                toast.success(
-                                                  tr('apptScheduledSuccessToast', 'Appointment successfully scheduled and sent to donor!')
-                                                );
+                                                toast.success(tr('apptScheduledSuccessToast', 'Appointment successfully scheduled and sent to donor!'));
                                                 fetchHospitalData();
                                               } catch (err) {
                                                 toast.error(tr('apptScheduleErrorToast', 'Failed to schedule appointment.'));
                                               }
                                             }}
-                                            className="flex-1 sm:flex-none px-3.5 py-2 rounded-[10px] text-xs font-semibold transition cursor-pointer"
-                                            style={{ backgroundColor: '#F5EEE2', color: '#1E2421', border: '1px solid #DDD5C5' }}
+                                            className="sbdn-btn sbdn-btn-ghost inline-flex flex-1 px-4"
                                           >
                                             {tr('scheduleBtn', 'Schedule')}
                                           </button>
-
                                           <button
                                             type="button"
                                             onClick={() => {
                                               if (!donor.appointment_id) {
-                                                toast.error(
-                                                  tr(
-                                                    'noApptLinkedErrorToast',
-                                                    "Error: No appointment record linked yet. Click 'Schedule' first."
-                                                  )
-                                                );
+                                                toast.error(tr('noApptLinkedErrorToast', "Error: No appointment record linked yet. Click 'Schedule' first."));
                                                 return;
                                               }
-                                              handleCompleteDonation(donor.appointment_id);
+                                              setPendingComplete(donor.appointment_id);
                                             }}
-                                            className="flex-1 sm:flex-none px-3.5 py-2 rounded-[10px] text-xs font-semibold transition cursor-pointer"
-                                            style={
-                                              donor.appointment_id
-                                                ? { backgroundColor: '#B91C1C', color: '#F5EEE2' }
-                                                : { backgroundColor: '#DDD5C5', color: '#55605B', cursor: 'not-allowed' }
-                                            }
+                                            className={`sbdn-btn inline-flex flex-1 px-4 ${donor.appointment_id ? 'sbdn-btn-primary' : 'sbdn-btn-muted'}`}
                                           >
                                             {tr('completeBtn', 'Complete')}
                                           </button>
@@ -1118,7 +1121,7 @@ export default function HospitalDashboard() {
                           </div>
                         )}
                       </div>
-                    </div>
+                    </article>
                   );
                 })}
               </div>
@@ -1128,110 +1131,57 @@ export default function HospitalDashboard() {
 
         {activeTab === 'transfers' && (
           <div className="space-y-6 min-w-0">
-            <div className="sbdn-card p-5 sm:p-8 space-y-5">
-              <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
-                <div className="min-w-0">
-                  <h2 className="sbdn-serif text-lg sm:text-xl font-semibold" style={{ color: '#1E2421' }}>
-                    {tr('exchangeChartHeading', 'Inter-Hospital Exchange & Transferred Units Chart')}
-                  </h2>
-                  <p className="text-xs" style={{ color: '#55605B' }}>
-                    {tr(
-                      'exchangeChartSub',
-                      'Compares units accepted & transferred across hospitals against total requested units by blood group.'
-                    )}
-                  </p>
-                </div>
-                <div className="flex flex-wrap items-center gap-3 shrink-0">
-                  <div
-                    className="px-4 py-2 rounded-[12px] text-xs font-semibold"
-                    style={{ backgroundColor: '#F5EEE2', border: '1px solid #DDD5C5', color: '#B91C1C' }}
-                  >
-                    {tr('unitsAcceptedTransferredBadgePrefix', 'Units Accepted & Transferred')}:{' '}
-                    <span className="font-bold">{totalAcceptedAndTransferredUnits}</span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handlePrintPDFReport}
-                    className="px-4 py-2 rounded-[12px] text-xs font-semibold transition cursor-pointer"
-                    style={{ backgroundColor: '#B91C1C', color: '#F5EEE2' }}
-                  >
-                    {tr('exportPdfReportBtn', 'Export PDF Report')}
-                  </button>
-                </div>
-              </div>
-
-              <div className="sbdn-subcard p-4 h-64 sm:h-72 w-full min-w-0">
+            <div className="sbdn-card sbdn-in p-5 sm:p-8 space-y-5">
+              {sectionHead(
+                tr('exchangeChartHeading', 'Inter-Hospital Exchange & Transferred Units Chart'),
+                tr('exchangeChartSub', 'Compares units accepted & transferred across hospitals against total requested units by blood group.'),
+                exportButton
+              )}
+              <span className="sbdn-chip sbdn-chip-soft">
+                {tr('unitsAcceptedTransferredBadgePrefix', 'Units Accepted & Transferred')}: {totalAcceptedAndTransferredUnits}
+              </span>
+              <div className="sbdn-subcard p-2 sm:p-4 h-72 w-full min-w-0">
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={transferSummaryByBloodGroup}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#DDD5C5" />
-                    <XAxis dataKey="bloodGroup" stroke="#55605B" fontSize={12} />
-                    <YAxis allowDecimals={false} stroke="#55605B" fontSize={12} />
-                    <Tooltip
-                      contentStyle={{
-                        backgroundColor: '#EDE5D5',
-                        borderColor: '#DDD5C5',
-                        borderRadius: '12px',
-                        color: '#1E2421',
-                      }}
-                    />
+                  <BarChart data={transferSummaryByBloodGroup} margin={{ left: -24, right: 4, top: 8 }}>
+                    <CartesianGrid strokeDasharray="3 6" stroke="#E6DCCB" vertical={false} />
+                    <XAxis dataKey="bloodGroup" stroke="#6B605C" fontSize={11} tickLine={false} />
+                    <YAxis allowDecimals={false} stroke="#6B605C" fontSize={11} tickLine={false} axisLine={false} />
+                    <Tooltip cursor={{ fill: 'rgba(184,146,79,.12)' }} contentStyle={{ background: '#FFFDF9', borderColor: '#E6DCCB', borderRadius: 12 }} />
                     <Legend wrapperStyle={{ fontSize: '12px' }} />
-                    <Bar
-                      dataKey="acceptedTransferredUnits"
-                      name={tr('chartSeriesAcceptedTransferred', 'Units Accepted & Transferred')}
-                      fill="#B91C1C"
-                      radius={[6, 6, 0, 0]}
-                    />
-                    <Bar
-                      dataKey="requestedUnits"
-                      name={tr('chartSeriesTotalRequested', 'Total Units Requested')}
-                      fill="#9CA89E"
-                      radius={[6, 6, 0, 0]}
-                    />
+                    <Bar dataKey="acceptedTransferredUnits" name={tr('chartSeriesAcceptedTransferred', 'Units Accepted & Transferred')} fill="#A3122A" radius={[6, 6, 0, 0]} />
+                    <Bar dataKey="requestedUnits" name={tr('chartSeriesTotalRequested', 'Total Units Requested')} fill="#C9A76A" radius={[6, 6, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
             </div>
 
-            <div className="sbdn-card p-5 sm:p-8 space-y-6">
-              <div>
-                <h2 className="sbdn-serif text-lg sm:text-xl font-semibold" style={{ color: '#1E2421' }}>
-                  {tr('networkSurplusHeading', 'Network Surplus Inventory (Inter-Hospital Exchange)')}
-                </h2>
-                <p className="text-xs" style={{ color: '#55605B' }}>
-                  {tr(
-                    'networkSurplusSub',
-                    'Browse surplus blood units available across verified network hospitals and request transfers before broadcasting emergencies.'
-                  )}
-                </p>
-              </div>
-
+            <div className="sbdn-card sbdn-in p-5 sm:p-8 space-y-6">
+              {sectionHead(
+                tr('networkSurplusHeading', 'Network Surplus Inventory (Inter-Hospital Exchange)'),
+                tr('networkSurplusSub', 'Browse surplus blood units available across verified network hospitals and request transfers before broadcasting emergencies.')
+              )}
               {networkInventory.length === 0 ? (
-                <div className="sbdn-subcard border-dashed p-8 text-center text-sm" style={{ color: '#55605B' }}>
+                <div className="sbdn-empty p-8 text-sm">
                   {tr('noNetworkSurplus', 'No surplus inventory currently available across other network hospitals.')}
                 </div>
               ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
                   {networkInventory.map((item) => (
-                    <div key={item.id} className="sbdn-subcard p-4 flex flex-col justify-between gap-3">
-                      <div className="min-w-0">
-                        <div className="flex justify-between items-center gap-2">
-                          <span
-                            className="font-semibold text-xs px-2.5 py-1 rounded-full"
-                            style={{ backgroundColor: '#EDE5D5', color: '#B91C1C', border: '1px solid #DDD5C5' }}
-                          >
-                            {item.blood_group} ({item.component_type})
-                          </span>
-                          <span className="font-semibold text-sm shrink-0" style={{ color: '#B91C1C' }}>
-                            {item.units_available} {tr('unitsCapSuffix', 'Units')}
-                          </span>
+                    <div key={item.id} className="sbdn-subcard sbdn-lift p-4 flex flex-col justify-between gap-4">
+                      <div className="min-w-0 space-y-2">
+                        <div className="flex items-center gap-3">
+                          <div className="sbdn-drop"><span>{item.blood_group}</span></div>
+                          <div className="min-w-0">
+                            <h4 className="font-semibold break-words">{item.hospital_name}</h4>
+                            <p className="text-xs font-semibold" style={{ color: 'var(--sb-crimson)' }}>
+                              {item.units_available} {tr('unitsCapSuffix', 'Units')} · {compLabelOf(item.component_type)}
+                            </p>
+                          </div>
                         </div>
-                        <h4 className="font-semibold mt-2 break-words" style={{ color: '#1E2421' }}>
-                          {item.hospital_name}
-                        </h4>
-                        <p className="text-xs break-words" style={{ color: '#55605B' }}>
+                        <p className="text-xs break-words" style={{ color: 'var(--sb-muted)' }}>
                           {tr('addressPrefix', 'Address')}: {item.address || tr('networkLocationDefault', 'Network Location')}
                         </p>
-                        <p className="text-xs" style={{ color: '#55605B' }}>
+                        <p className="text-xs" style={{ color: 'var(--sb-muted)' }}>
                           {tr('phonePrefix', 'Phone')}: {item.phone || tr('contactViaNetworkDefault', 'Contact via network')}
                         </p>
                       </div>
@@ -1239,10 +1189,7 @@ export default function HospitalDashboard() {
                         type="button"
                         onClick={async () => {
                           const units = prompt(
-                            tr('requestUnitsPrompt', 'Enter number of units to request from {hospital}:').replace(
-                              '{hospital}',
-                              item.hospital_name
-                            ),
+                            tr('requestUnitsPrompt', 'Enter number of units to request from {hospital}:').replace('{hospital}', item.hospital_name),
                             '1'
                           );
                           if (!units || isNaN(units)) return;
@@ -1255,13 +1202,10 @@ export default function HospitalDashboard() {
                             toast.success(tr('transferRequestSubmittedToast', 'Transfer request submitted successfully!'));
                             fetchTransfers();
                           } catch (err) {
-                            toast.error(
-                              err.response?.data?.error || tr('transferRequestErrorToast', 'Failed to submit request.')
-                            );
+                            toast.error(err.response?.data?.error || tr('transferRequestErrorToast', 'Failed to submit request.'));
                           }
                         }}
-                        className="w-full py-2 rounded-[12px] text-xs font-semibold transition cursor-pointer"
-                        style={{ backgroundColor: '#B91C1C', color: '#F5EEE2' }}
+                        className="sbdn-btn sbdn-btn-primary flex w-full"
                       >
                         {tr('requestTransferBtn', 'Request Transfer')}
                       </button>
@@ -1271,73 +1215,47 @@ export default function HospitalDashboard() {
               )}
             </div>
 
-            <div className="sbdn-card p-5 sm:p-8 space-y-4">
-              <h2 className="sbdn-serif text-lg sm:text-xl font-semibold" style={{ color: '#1E2421' }}>
-                {tr('transferActivityHeading', 'Transfer Requests Activity')}
-              </h2>
-              <p className="text-xs" style={{ color: '#55605B' }}>
-                {tr(
-                  'transferActivitySub',
-                  'Incoming requests from other hospitals and outgoing requests you have made, including accepted & transferred unit counts.'
-                )}
-              </p>
-
+            <div className="sbdn-card sbdn-in p-5 sm:p-8 space-y-4">
+              {sectionHead(
+                tr('transferActivityHeading', 'Transfer Requests Activity'),
+                tr('transferActivitySub', 'Incoming requests from other hospitals and outgoing requests you have made, including accepted & transferred unit counts.')
+              )}
               {transfers.length === 0 ? (
-                <div className="sbdn-subcard border-dashed p-8 text-center text-sm" style={{ color: '#55605B' }}>
-                  {tr('noTransfersRecorded', 'No transfer requests recorded yet.')}
-                </div>
+                <div className="sbdn-empty p-8 text-sm">{tr('noTransfersRecorded', 'No transfer requests recorded yet.')}</div>
               ) : (
                 <div className="space-y-3">
                   {transfers.map((trItem) => {
                     const isProvider = trItem.provider_hospital_id === user.id;
                     const statusLower = String(trItem.status || '').toLowerCase();
-                    const isAcceptedTransferred =
-                      statusLower === 'approved' ||
-                      statusLower === 'accepted' ||
-                      statusLower === 'completed' ||
-                      statusLower === 'transferred';
+                    const isAcceptedTransferred = ['approved', 'accepted', 'completed', 'transferred'].includes(statusLower);
 
                     return (
-                      <div
-                        key={trItem.id}
-                        className="sbdn-subcard p-4 flex flex-col md:flex-row justify-between items-start md:items-center gap-4"
-                      >
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span
-                              className="text-xs font-semibold px-2.5 py-0.5 rounded-full uppercase"
-                              style={{ backgroundColor: '#EDE5D5', color: '#B91C1C', border: '1px solid #DDD5C5' }}
-                            >
-                              {trItem.status}
-                            </span>
-                            <span className="font-semibold text-sm" style={{ color: '#1E2421' }}>
-                              <span>{trItem.units_requested}</span> {tr('unitSingularSuffix', 'Unit(s)')}{' '}
-                              {tr('ofPreposition', 'of')}{' '}
-                              <span className="font-bold" style={{ color: '#B91C1C' }}>
-                                {trItem.blood_group}
+                      <div key={trItem.id} className="sbdn-subcard p-4 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                        <div className="flex items-start gap-4 min-w-0">
+                          <div className="sbdn-drop"><span>{trItem.blood_group}</span></div>
+                          <div className="min-w-0 space-y-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-semibold text-sm">
+                                {trItem.units_requested} {tr('unitSingularSuffix', 'Unit(s)')} {tr('ofPreposition', 'of')} {trItem.blood_group}
                               </span>
-                            </span>
-                            <span
-                              className="text-xs font-semibold px-2.5 py-0.5 rounded-full"
-                              style={{ backgroundColor: '#EDE5D5', color: '#B91C1C' }}
-                            >
-                              {tr('acceptedTransferredShort', 'Accepted & Transferred')}:{' '}
-                              <span>{isAcceptedTransferred ? trItem.units_requested : 0}</span>{' '}
-                              {tr('unitSingularSuffix', 'Unit(s)')}
-                            </span>
+                              <span className="sbdn-chip uppercase">{trItem.status}</span>
+                              <span className="sbdn-chip sbdn-chip-soft">
+                                {tr('acceptedTransferredShort', 'Accepted & Transferred')}: {isAcceptedTransferred ? trItem.units_requested : 0}
+                              </span>
+                            </div>
+                            <p className="text-xs break-words" style={{ color: 'var(--sb-muted)' }}>
+                              {isProvider
+                                ? `${tr('requestedByPrefix', 'Requested BY')}: ${trItem.requester_name}`
+                                : `${tr('requestedFromPrefix', 'Requested FROM')}: ${trItem.provider_name}`}
+                            </p>
+                            <p className="text-xs" style={{ color: 'var(--sb-muted)' }}>
+                              {tr('dateLabelPrefix', 'Date')}: {new Date(trItem.created_at).toLocaleString()}
+                            </p>
                           </div>
-                          <p className="text-xs mt-1 break-words" style={{ color: '#55605B' }}>
-                            {isProvider
-                              ? `${tr('requestedByPrefix', 'Requested BY')}: ${trItem.requester_name}`
-                              : `${tr('requestedFromPrefix', 'Requested FROM')}: ${trItem.provider_name}`}
-                          </p>
-                          <p className="text-xs" style={{ color: '#55605B' }}>
-                            {tr('dateLabelPrefix', 'Date')}: {new Date(trItem.created_at).toLocaleString()}
-                          </p>
                         </div>
 
                         {isProvider && trItem.status === 'Pending' && (
-                          <div className="flex items-center gap-2 w-full md:w-auto shrink-0">
+                          <div className="flex gap-2 w-full md:w-auto shrink-0">
                             <button
                               type="button"
                               onClick={async () => {
@@ -1347,13 +1265,10 @@ export default function HospitalDashboard() {
                                   fetchTransfers();
                                   fetchHospitalData();
                                 } catch (err) {
-                                  toast.error(
-                                    err.response?.data?.error || tr('transferApproveErrorToast', 'Failed to approve transfer.')
-                                  );
+                                  toast.error(err.response?.data?.error || tr('transferApproveErrorToast', 'Failed to approve transfer.'));
                                 }
                               }}
-                              className="flex-1 md:flex-none px-3 py-2 rounded-[10px] text-xs font-semibold transition cursor-pointer text-center"
-                              style={{ backgroundColor: '#B91C1C', color: '#F5EEE2' }}
+                              className="sbdn-btn sbdn-btn-primary inline-flex flex-1 md:flex-none px-4"
                             >
                               {tr('approveAndSendBtn', 'Approve & Send')}
                             </button>
@@ -1368,8 +1283,7 @@ export default function HospitalDashboard() {
                                   toast.error(tr('transferRejectErrorToast', 'Failed to reject transfer.'));
                                 }
                               }}
-                              className="flex-1 md:flex-none px-3 py-2 rounded-[10px] text-xs font-semibold transition cursor-pointer text-center"
-                              style={{ backgroundColor: '#EDE5D5', color: '#1E2421', border: '1px solid #DDD5C5' }}
+                              className="sbdn-btn sbdn-btn-ghost inline-flex flex-1 md:flex-none px-4"
                             >
                               {tr('rejectBtn', 'Reject')}
                             </button>
@@ -1384,6 +1298,24 @@ export default function HospitalDashboard() {
           </div>
         )}
       </div>
+
+      {pendingComplete && (
+        <ConfirmModal
+          title={tr('completeBtn', 'Complete')}
+          message={tr(
+            'confirmCompleteUnitMsg',
+            'Mark this donation as successfully completed? This will award +50 reward points. The request closes once all requested units are donated.'
+          )}
+          confirmLabel={tr('completeBtn', 'Complete')}
+          cancelLabel={tr('cancelBtn', 'Cancel')}
+          onCancel={() => setPendingComplete(null)}
+          onConfirm={() => {
+            const id = pendingComplete;
+            setPendingComplete(null);
+            handleCompleteDonation(id);
+          }}
+        />
+      )}
     </DashboardLayout>
   );
 }

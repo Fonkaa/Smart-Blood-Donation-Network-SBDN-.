@@ -3,6 +3,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import API from '../services/api';
 import { useLanguage } from '../context/LanguageContext';
+import AuthLayout, { PasswordInput } from './AuthLayout';
 
 export default function ForgotPassword() {
   const [step, setStep] = useState(1);
@@ -11,7 +12,7 @@ export default function ForgotPassword() {
   const [newPassword, setNewPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  const { lang, setLang, t } = useLanguage();
+  const { setLang, changeLanguage, t } = useLanguage();
   const navigate = useNavigate();
 
   const tr = (key, fallback) => {
@@ -21,7 +22,7 @@ export default function ForgotPassword() {
 
   const handleLanguageChange = (e) => {
     const nextLang = e.target.value;
-    setLang(nextLang);
+    (changeLanguage || setLang)(nextLang);
     localStorage.setItem('lang', nextLang);
     document.cookie = `googtrans=/en/${nextLang}; path=/;`;
     if (window.location.hostname && window.location.hostname !== 'localhost') {
@@ -105,95 +106,16 @@ export default function ForgotPassword() {
   };
 
   return (
-    <div
-      className="min-h-screen flex flex-col justify-between py-10 px-4 sm:px-6 lg:px-8"
-      style={{
-        backgroundColor: '#F5EEE2',
-        color: '#1E2421',
-        fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
-        fontSize: '18px',
-        lineHeight: 1.6,
-        overflowX: 'clip',
-      }}
-    >
-      <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap');
-        .sbdn-serif { font-family: 'Fraunces', Georgia, serif; }
-        .sbdn-input {
-          width: 100%;
-          padding: 12px 16px;
-          background-color: #F5EEE2;
-          border: 1px solid #DDD5C5;
-          border-radius: 12px;
-          font-weight: 500;
-          color: #1E2421;
-          font-size: 16px;
-          transition: border-color 150ms ease;
-        }
-        .sbdn-input:focus {
-          outline: none;
-          border-color: #B91C1C;
-        }
-        .goog-te-banner-frame.skiptranslate, body > .skiptranslate { display: none !important; }
-        body { top: 0px !important; }
-      `}</style>
+    <AuthLayout page="forgot" onLanguageChange={handleLanguageChange}>
+      <div className="space-y-5">
+        <div className="sbdn-steps" aria-label={`Step ${step} of 2`}>
+          <i className="on" />
+          <i className={step === 2 ? 'on' : ''} />
+        </div>
 
-      {/* Top Bar */}
-      <div className="max-w-md w-full mx-auto flex items-center justify-between gap-3 mb-6">
-        <Link to="/" className="inline-flex items-center gap-2.5 text-sm font-semibold" style={{ color: '#B91C1C' }}>
-          <span
-            className="w-10 h-10 rounded-[14px] inline-flex items-center justify-center"
-            style={{ backgroundColor: '#B91C1C', color: '#F5EEE2' }}
-          >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" />
-            </svg>
-          </span>
-          <span className="sbdn-serif font-bold text-lg" style={{ color: '#1E2421' }}>
-            {tr('brandEnterpriseTitle', 'SBDN Enterprise')}
-          </span>
-        </Link>
-
-        <select
-          aria-label="Select language"
-          value={lang}
-          onChange={handleLanguageChange}
-          className="notranslate cursor-pointer text-sm font-medium px-4 py-2 rounded-full"
-          style={{
-            backgroundColor: '#EDE5D5',
-            color: '#1E2421',
-            border: '1px solid #DDD5C5',
-          }}
-        >
-          <option value="en">English</option>
-          <option value="am">አማርኛ</option>
-          <option value="om">Afaan Oromoo</option>
-        </select>
-      </div>
-
-      {/* Recovery Card */}
-      <div
-        className="max-w-md w-full mx-auto space-y-7 p-7 sm:p-10"
-        style={{
-          backgroundColor: '#EDE5D5',
-          border: '1px solid #DDD5C5',
-          borderRadius: '18px',
-        }}
-      >
-        <div className="text-center space-y-2">
-          <div
-            className="w-14 h-14 rounded-[14px] flex items-center justify-center mx-auto"
-            style={{ backgroundColor: '#B91C1C', color: '#F5EEE2' }}
-          >
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <rect width="20" height="16" x="2" y="4" rx="2" />
-              <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
-            </svg>
-          </div>
-          <h2 className="sbdn-serif text-2xl sm:text-3xl font-semibold pt-1" style={{ color: '#1E2421' }}>
-            {tr('passwordRecoveryHeading', 'Password Recovery')}
-          </h2>
-          <p className="text-sm" style={{ color: '#55605B' }}>
+        <div className="text-center">
+          <h2 className="sbdn-title">{tr('passwordRecoveryHeading', 'Password Recovery')}</h2>
+          <p className="sbdn-sub">
             {step === 1
               ? tr('recoveryStep1Desc', 'Enter your registered email or 10-digit phone number.')
               : tr('recoveryStep2Desc', 'Enter the 6-digit OTP code and your new password.')}
@@ -201,99 +123,98 @@ export default function ForgotPassword() {
         </div>
 
         {error && (
-          <div
-            className="p-4 rounded-[12px] text-sm font-medium"
-            style={{
-              backgroundColor: '#F5EEE2',
-              border: '1px solid #B91C1C',
-              color: '#17463A',
-            }}
-          >
+          <div role="alert" className="sbdn-alert">
             {error}
           </div>
         )}
 
         {step === 1 ? (
-          <form className="space-y-5" onSubmit={handleRequestOTP}>
+          <form className="space-y-4" onSubmit={handleRequestOTP}>
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider mb-1.5" style={{ color: '#55605B' }}>
+              <label htmlFor="fp-id" className="sbdn-label">
                 {tr('emailOrPhoneLabel', 'Email Address or Phone Number')}
               </label>
               <input
+                id="fp-id"
                 type="text"
                 required
+                autoComplete="username"
                 value={identifier}
                 onChange={(e) => setIdentifier(e.target.value)}
                 className="sbdn-input"
-                placeholder={tr('emailOrPhonePlaceholder', 'name@example.com or +251901072272')}
+                placeholder={tr('recoveryIdentifierPlaceholder', 'name@example.com or 0901072272')}
               />
             </div>
 
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full h-14 px-6 font-semibold text-base rounded-[12px] transition cursor-pointer"
-              style={{ backgroundColor: '#B91C1C', color: '#F5EEE2' }}
-            >
-              {loading
-                ? tr('sendingOtpBtnLoading', 'Sending OTP...')
-                : tr('sendVerificationOtpBtn', 'Send Verification OTP →')}
+            <button type="submit" disabled={loading} className="sbdn-btn w-full">
+              {loading && <span className="sbdn-spinner" aria-hidden="true" />}
+              {loading ? tr('sendingOtpBtnLoading', 'Sending OTP...') : tr('sendVerificationOtpBtn', 'Send Verification OTP →')}
             </button>
           </form>
         ) : (
-          <form className="space-y-5" onSubmit={handleVerifyAndReset}>
+          <form className="space-y-4" onSubmit={handleVerifyAndReset}>
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider mb-1.5" style={{ color: '#55605B' }}>
+              <label htmlFor="fp-otp" className="sbdn-label">
                 {tr('sixDigitOtpLabel', '6-Digit OTP Code')}
               </label>
               <input
+                id="fp-otp"
                 type="text"
                 required
                 maxLength="6"
+                inputMode="numeric"
+                autoComplete="one-time-code"
                 value={otp}
                 onChange={(e) => setOtp(e.target.value)}
-                className="sbdn-input font-semibold tracking-widest text-center text-lg"
-                placeholder="123456"
+                className="sbdn-input text-center"
+                style={{ fontSize: 24, fontWeight: 700, letterSpacing: '0.45em', minHeight: 60 }}
+                placeholder="••••••"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider mb-1.5" style={{ color: '#55605B' }}>
+              <label htmlFor="fp-password" className="sbdn-label">
                 {tr('newPasswordLabel', 'New Password')}
               </label>
-              <input
-                type="password"
+              <PasswordInput
+                id="fp-password"
                 required
+                autoComplete="new-password"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
-                className="sbdn-input"
                 placeholder="••••••••"
+                showLabel={tr('showPassword', 'Show password')}
+                hideLabel={tr('hidePassword', 'Hide password')}
               />
             </div>
 
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full h-14 px-6 font-semibold text-base rounded-[12px] transition cursor-pointer"
-              style={{ backgroundColor: '#B91C1C', color: '#F5EEE2' }}
-            >
-              {loading
-                ? tr('verifyingBtnLoading', 'Verifying...')
-                : tr('verifyAndResetPasswordBtn', 'Verify & Reset Password →')}
+            <button type="submit" disabled={loading} className="sbdn-btn w-full">
+              {loading && <span className="sbdn-spinner" aria-hidden="true" />}
+              {loading ? tr('verifyingBtnLoading', 'Verifying...') : tr('verifyAndResetPasswordBtn', 'Verify & Reset Password →')}
             </button>
+
+            <div className="text-center">
+              <button
+                type="button"
+                className="sbdn-link text-xs"
+                onClick={() => {
+                  setStep(1);
+                  setOtp('');
+                  setError('');
+                }}
+              >
+                {tr('changeIdentifierBtn', 'Use a different email or phone')}
+              </button>
+            </div>
           </form>
         )}
 
-        <div className="text-center pt-3" style={{ borderTop: '1px solid #DDD5C5' }}>
-          <Link to="/login" className="text-sm font-medium" style={{ color: '#55605B' }}>
+        <div className="sbdn-foot" style={{ justifyContent: 'center' }}>
+          <Link to="/login" className="sbdn-muted-link">
             {tr('backToSignInLink', '← Back to Sign In')}
           </Link>
         </div>
       </div>
-
-      <div className="max-w-md w-full mx-auto mt-6 text-center text-xs" style={{ color: '#55605B' }}>
-        {tr('copyrightSbdn2026', '© 2026 SBDN Ethiopia. All rights reserved.')}
-      </div>
-    </div>
+    </AuthLayout>
   );
 }

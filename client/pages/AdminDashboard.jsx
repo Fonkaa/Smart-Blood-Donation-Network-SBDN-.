@@ -197,6 +197,157 @@ function buildBloodTypeSeries(users, backendBloodStats) {
   }));
 }
 
+const SBDN_CSS = `
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap');
+:root {
+  --sb-ivory: #FBF7F0; --sb-cream: #F3ECE0; --sb-paper: #FFFDF9;
+  --sb-crimson: #A3122A; --sb-crimson-2: #7C0D1F; --sb-wine: #2A070D;
+  --sb-gold: #B8924F; --sb-gold-soft: #E7D3A8;
+  --sb-ink: #1F1A19; --sb-muted: #6B605C; --sb-line: #E6DCCB;
+  --sb-serif: 'Fraunces', Georgia, serif;
+  --sb-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --sb-shadow: 0 1px 2px rgba(42,7,13,.04), 0 12px 32px -18px rgba(42,7,13,.22);
+  --sb-shadow-lg: 0 2px 4px rgba(42,7,13,.05), 0 30px 60px -28px rgba(42,7,13,.38);
+}
+.sbdn-serif { font-family: var(--sb-serif); }
+.sbdn-btn {
+  align-items: center; justify-content: center; gap: 8px; min-height: 46px;
+  border-radius: 999px; border: 1px solid transparent; font-weight: 600; font-size: 14px;
+  cursor: pointer; position: relative; overflow: hidden; isolation: isolate; text-align: center;
+  transition: transform .2s ease, box-shadow .2s ease, background-color .2s ease, border-color .2s ease;
+}
+.sbdn-btn:hover:not(:disabled) { transform: translateY(-1px); }
+.sbdn-btn:active:not(:disabled) { transform: translateY(0) scale(.98); }
+.sbdn-btn:disabled { cursor: not-allowed; }
+.sbdn-btn-primary { background: linear-gradient(135deg, #B8172F, #7C0D1F); color: #FFF8EE; box-shadow: 0 10px 22px -12px rgba(124,13,31,.75); }
+.sbdn-btn-primary::after {
+  content: ''; position: absolute; inset: 0; z-index: -1;
+  background: linear-gradient(110deg, transparent 35%, rgba(255,236,200,.28) 50%, transparent 65%);
+  transform: translateX(-110%); transition: transform .7s ease;
+}
+.sbdn-btn-primary:hover:not(:disabled)::after { transform: translateX(110%); }
+.sbdn-btn-ghost { background: var(--sb-paper); color: var(--sb-ink); border-color: var(--sb-line); }
+.sbdn-btn-ghost:hover:not(:disabled) { border-color: var(--sb-gold); }
+.sbdn-btn-ivory { background: #FBF7F0; color: var(--sb-crimson-2); }
+.sbdn-btn-outline-light { background: transparent; color: #FBF7F0; border-color: rgba(251,247,240,.4); }
+.sbdn-btn-outline-light:hover { background: rgba(251,247,240,.08); }
+.sbdn-btn-muted { background: #EBE3D5; color: var(--sb-muted); }
+.sbdn-btn:focus-visible, .sbdn-focus:focus-visible, .sbdn-field:focus-visible { outline: 2px solid var(--sb-gold); outline-offset: 3px; }
+.sbdn-pulse path { stroke-dasharray: 100; animation: sbdn-beat 3.6s linear infinite; }
+@keyframes sbdn-beat { 0% { stroke-dashoffset: 100; } 55%, 80% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: -100; } }
+.sbdn-live { width: 8px; height: 8px; border-radius: 99px; background: currentColor; display: inline-block; flex-shrink: 0; animation: sbdn-ring 1.8s ease-out infinite; }
+@keyframes sbdn-ring { 0% { box-shadow: 0 0 0 0 rgba(184,23,47,.45); } 100% { box-shadow: 0 0 0 10px rgba(184,23,47,0); } }
+@keyframes sbdn-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .sbdn-pulse path, .sbdn-live, .sbdn-in, .sbdn-in > *, .sbdn-float { animation: none !important; }
+  .sbdn-btn, .sbdn-lift { transition: none !important; }
+}
+.sbdn-dash { color: var(--sb-ink); font-family: var(--sb-sans); min-width: 0; width: 100%; }
+.sbdn-in > * { animation: sbdn-rise .5s ease both; }
+.sbdn-in > *:nth-child(2) { animation-delay: .07s; }
+.sbdn-in > *:nth-child(3) { animation-delay: .14s; }
+.sbdn-in > *:nth-child(4) { animation-delay: .21s; }
+.sbdn-hero { background: radial-gradient(120% 160% at 100% 0%, #B8172F 0%, #7C0D1F 45%, #2A070D 100%); color: #FBF7F0; border-radius: 24px; box-shadow: var(--sb-shadow-lg); border: 1px solid rgba(231,211,168,.22); }
+.sbdn-card { background: var(--sb-paper); border: 1px solid var(--sb-line); border-radius: 22px; box-shadow: var(--sb-shadow); min-width: 0; }
+.sbdn-subcard { background: var(--sb-ivory); border: 1px solid var(--sb-line); border-radius: 16px; min-width: 0; }
+.sbdn-lift { transition: transform .25s ease, box-shadow .25s ease, border-color .25s ease; }
+.sbdn-lift:hover { transform: translateY(-3px); box-shadow: var(--sb-shadow-lg); border-color: var(--sb-gold-soft); }
+.sbdn-label { display: block; font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--sb-muted); }
+.sbdn-field { width: 100%; min-width: 0; min-height: 46px; padding: 10px 14px; background: var(--sb-paper); border: 1px solid var(--sb-line); border-radius: 12px; font-weight: 500; color: var(--sb-ink); font-size: 16px; }
+.sbdn-field:focus { border-color: var(--sb-gold); }
+.sbdn-chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 11px; border-radius: 999px; font-size: 11px; font-weight: 700; letter-spacing: .04em; border: 1px solid var(--sb-line); background: var(--sb-paper); color: var(--sb-ink); }
+.sbdn-chip-solid { background: var(--sb-crimson); border-color: var(--sb-crimson); color: #FFF8EE; }
+.sbdn-chip-soft { background: #F8E9E9; border-color: #EFD0D0; color: var(--sb-crimson-2); }
+.sbdn-empty { border: 1px dashed var(--sb-gold-soft); border-radius: 16px; background: var(--sb-ivory); color: var(--sb-muted); text-align: center; }
+.sbdn-drop { width: 42px; height: 42px; flex-shrink: 0; border-radius: 50% 0 50% 50%; transform: rotate(-45deg); display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, #C21F38, #6E0A1A); color: #FFF8EE; box-shadow: 0 8px 18px -10px rgba(124,13,31,.8); }
+.sbdn-drop > span { transform: rotate(45deg); font-family: var(--sb-serif); font-weight: 700; font-size: 13px; }
+.sbdn-modal-bg { position: fixed; inset: 0; z-index: 100; background: rgba(42,7,13,.55); backdrop-filter: blur(6px); display: flex; align-items: flex-end; justify-content: center; padding: 16px; }
+@media (min-width: 640px) { .sbdn-modal-bg { align-items: center; } }
+`;
+
+function PulseLine({ className = '', color = '#E7D3A8' }) {
+  return (
+    <svg className={`sbdn-pulse ${className}`} viewBox="0 0 400 40" preserveAspectRatio="none" fill="none" aria-hidden="true">
+      <path pathLength="100" d="M0 22H120l10-6 8 6h18l8-18 12 34 10-22 8 6h40l10-8 10 8H400" stroke={color} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function ConfirmModal({ title, message, confirmLabel, cancelLabel, onConfirm, onCancel }) {
+  useEffect(() => {
+    const onKey = (e) => e.key === 'Escape' && onCancel();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onCancel]);
+
+  return (
+    <div className="sbdn-modal-bg" onClick={onCancel}>
+      <div
+        role="alertdialog"
+        aria-modal="true"
+        aria-label={title}
+        onClick={(e) => e.stopPropagation()}
+        className="sbdn-card sbdn-in w-full max-w-md p-6"
+      >
+        <div className="space-y-4">
+          <h3 className="sbdn-serif text-xl font-semibold">{title}</h3>
+          <p className="text-sm leading-relaxed" style={{ color: 'var(--sb-muted)' }}>{message}</p>
+          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+            <button type="button" onClick={onCancel} className="sbdn-btn sbdn-btn-ghost inline-flex px-5">{cancelLabel}</button>
+            <button type="button" autoFocus onClick={onConfirm} className="sbdn-btn sbdn-btn-primary inline-flex px-5">{confirmLabel}</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function LeaderboardList({ leaderboard, tr, highlightId }) {
+  const medals = {
+    1: 'linear-gradient(135deg,#F3DFA8,#B8924F)',
+    2: 'linear-gradient(135deg,#F1F1F1,#A9A9B0)',
+    3: 'linear-gradient(135deg,#EBC3A0,#A86B42)',
+  };
+  return (
+    <ol className="space-y-3">
+      {leaderboard.map((donor) => (
+        <li
+          key={donor.id}
+          className="sbdn-subcard sbdn-lift p-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3"
+          style={String(donor.id) === String(highlightId) ? { borderColor: '#A3122A', background: '#FDF3F2' } : undefined}
+        >
+          <div className="flex items-center gap-4 min-w-0">
+            <div
+              className="sbdn-serif w-11 h-11 rounded-full flex items-center justify-center font-semibold text-sm shrink-0"
+              style={{ background: medals[donor.rank] || '#FFFDF9', border: '1px solid #E6DCCB' }}
+            >
+              #{donor.rank}
+            </div>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h4 className="font-semibold text-sm break-words">{donor.name}</h4>
+                <span className="sbdn-chip sbdn-chip-solid">{donor.blood_group}</span>
+                <span className="sbdn-chip">{donor.statusTitle}</span>
+              </div>
+              <p className="text-xs italic mt-1 break-words" style={{ color: 'var(--sb-muted)' }}>
+                &ldquo;{donor.motivationalComment}&rdquo;
+              </p>
+            </div>
+          </div>
+          <div className="w-full sm:w-auto flex sm:flex-col justify-between sm:text-right shrink-0">
+            <p className="sbdn-serif text-base font-semibold" style={{ color: 'var(--sb-crimson)' }}>
+              {donor.reward_points} {tr('ptsSuffix', 'pts')}
+            </p>
+            <p className="text-xs font-medium" style={{ color: 'var(--sb-muted)' }}>
+              {donor.total_donations} {tr('donationsSuffix', 'Donations')}
+            </p>
+          </div>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 export default function AdminDashboard() {
   const [user, setUser] = useState(null);
   const [stats, setStats] = useState({
@@ -214,6 +365,8 @@ export default function AdminDashboard() {
   const [activeTab, setActiveTab] = useState('overview');
   const [roleFilter, setRoleFilter] = useState('all');
   const [dateRange, setDateRange] = useState('7');
+  const [search, setSearch] = useState('');
+  const [pendingDelete, setPendingDelete] = useState(null);
   const { t } = useLanguage();
   const navigate = useNavigate();
 
@@ -370,7 +523,6 @@ export default function AdminDashboard() {
   }, [users, roleFilter]);
 
   const handleDeleteUser = async (id) => {
-    if (!window.confirm(tr('confirmDeleteUser', 'Are you sure you want to delete this user?'))) return;
     try {
       await API.delete(`/admin/users/${id}`);
       setUsers((prev) => prev.filter((u) => u.id !== id));
@@ -558,6 +710,65 @@ export default function AdminDashboard() {
 
   if (!user) return null;
 
+  const query = search.trim().toLowerCase();
+  const visibleUsers = query
+    ? filteredUsers.filter((u) => `${u.hospital_name || ''} ${u.name || ''} ${u.email || ''}`.toLowerCase().includes(query))
+    : filteredUsers;
+  const pendingHospitals = users.filter((u) => u.role === 'hospital' && !u.is_verified).length;
+
+  const statusBadge = (u) => {
+    if (u.role === 'hospital') {
+      return (
+        <span className={`sbdn-chip ${u.is_verified ? 'sbdn-chip-solid' : ''}`}>
+          {u.is_verified ? tr('verifiedActive', 'Verified Active') : t('pendingVerification')}
+        </span>
+      );
+    }
+    if (u.role === 'donor') {
+      const active = getDonorAvailabilityStatus(u) === 'Active';
+      return (
+        <span className={`sbdn-chip ${active ? 'sbdn-chip-soft' : ''}`}>
+          {active ? tr('statusActiveShort', 'Active') : tr('statusInRestShort', 'In Rest')}
+        </span>
+      );
+    }
+    return <span className="text-xs" style={{ color: 'var(--sb-muted)' }}>{tr('notApplicableShort', 'N/A')}</span>;
+  };
+
+  const detailsOf = (u) =>
+    u.role === 'donor' ? (
+      <strong style={{ color: 'var(--sb-crimson)' }}>{u.blood_group || tr('notApplicableShort', 'N/A')}</strong>
+    ) : (
+      <span>{tr('licensePrefix', 'License')}: {u.license_number || tr('notApplicableShort', 'N/A')}</span>
+    );
+
+  const actionsOf = (u) => (
+    <>
+      {u.role === 'hospital' && (
+        <button
+          type="button"
+          onClick={() => handleToggleVerification(u.id, u.is_verified)}
+          className={`sbdn-btn inline-flex px-4 ${u.is_verified ? 'sbdn-btn-ghost' : 'sbdn-btn-primary'}`}
+          style={{ minHeight: 38, fontSize: 12 }}
+        >
+          {u.is_verified ? tr('revokeAction', 'Revoke') : t('verify')}
+        </button>
+      )}
+      {u.role !== 'admin' && (
+        <button
+          type="button"
+          onClick={() => setPendingDelete(u)}
+          className="sbdn-btn sbdn-btn-ghost inline-flex px-4"
+          style={{ minHeight: 38, fontSize: 12, color: 'var(--sb-crimson)' }}
+        >
+          {t('delete')}
+        </button>
+      )}
+    </>
+  );
+
+  const tooltipStyle = { background: '#FFFDF9', borderColor: '#E6DCCB', borderRadius: 12 };
+
   return (
     <DashboardLayout
       role="admin"
@@ -566,433 +777,257 @@ export default function AdminDashboard() {
       setActiveTab={setActiveTab}
       navItems={navItems}
     >
-      <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap');
-        .sbdn-dash {
-          color: #1E2421;
-          font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-          min-width: 0;
-          width: 100%;
-        }
-        .sbdn-serif { font-family: 'Fraunces', Georgia, serif; }
-        .sbdn-card {
-          background-color: #EDE5D5;
-          border: 1px solid #DDD5C5;
-          border-radius: 18px;
-          min-width: 0;
-        }
-        .sbdn-subcard {
-          background-color: #F5EEE2;
-          border: 1px solid #DDD5C5;
-          border-radius: 14px;
-          min-width: 0;
-        }
-      `}</style>
+      <style>{SBDN_CSS}</style>
 
-      <div className="sbdn-dash">
+      <div className="sbdn-dash space-y-6">
+        <section className="sbdn-hero sbdn-in p-5 sm:p-8">
+          <p className="sbdn-label flex items-center gap-2" style={{ color: 'var(--sb-gold-soft)' }}>
+            <span className="sbdn-live" /> {t('appName')}
+          </p>
+          <h1 className="sbdn-serif text-2xl sm:text-4xl font-semibold mt-2">
+            {tr('adminNavOverview', 'Dashboard Overview & Charts')}
+          </h1>
+          <PulseLine className="w-full h-8 my-3 opacity-70" />
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-x-4 gap-y-6">
+            {[
+              [tr('statTotalDonors', 'Total Donors'), stats.totalDonors, tr('statTotalDonorsSub', 'Registered Donors in Database')],
+              [tr('statHospitalsTitle', 'Hospitals'), stats.totalHospitals, tr('statHospitalsNodeSub', 'Registered Hospital Nodes')],
+              [t('activeBroadcasts'), stats.activeRequests, tr('statActiveBroadcastsSub', 'Live Urgent Calls')],
+              [tr('statCommitmentsTitle', 'Commitments'), stats.totalDonationsCompleted, tr('statCommitmentsSub', 'Completed Donations')],
+            ].map(([label, value, sub]) => (
+              <div key={label} className="min-w-0">
+                <p className="sbdn-label" style={{ color: 'var(--sb-gold-soft)' }}>{label}</p>
+                <p className="sbdn-serif text-3xl sm:text-5xl font-semibold mt-1">{value}</p>
+                <p className="text-xs mt-1" style={{ color: 'rgba(251,247,240,.7)' }}>{sub}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {pendingHospitals > 0 && activeTab !== 'users' && (
+          <button
+            type="button"
+            onClick={() => { setRoleFilter('hospital'); setActiveTab('users'); }}
+            className="sbdn-card sbdn-lift sbdn-focus w-full p-4 flex items-center justify-between gap-3 text-left cursor-pointer"
+            style={{ borderColor: 'var(--sb-gold)' }}
+          >
+            <span className="text-sm font-semibold">🏥 {t('pendingVerification')}: {pendingHospitals}</span>
+            <span aria-hidden="true" style={{ color: 'var(--sb-crimson)' }}>→</span>
+          </button>
+        )}
+
         {activeTab === 'overview' && (
-          <div className="space-y-6 min-w-0">
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
-              <div className="sbdn-card p-5 sm:p-6 space-y-2">
-                <p className="text-xs font-semibold uppercase tracking-wider" style={{ color: '#55605B' }}>
-                  {tr('statTotalDonors', 'Total Donors')}
-                </p>
-                <p className="sbdn-serif text-2xl sm:text-3xl font-semibold" style={{ color: '#B91C1C' }}>
-                  {stats.totalDonors}
-                </p>
-                <p className="text-xs font-medium" style={{ color: '#55605B' }}>
-                  {tr('statTotalDonorsSub', 'Registered Donors in Database')}
-                </p>
+          <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 sbdn-in">
+            <div className="sbdn-card p-5 sm:p-6 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <h3 className="sbdn-serif font-semibold text-lg">{tr('requestsByDateTitle', 'Emergency Requests by Date')}</h3>
+                  <p className="text-xs" style={{ color: 'var(--sb-muted)' }}>
+                    {tr('requestsByDateSub', 'Live database counts per date (0 when no requests exist on a date).')}
+                  </p>
+                </div>
+                <select
+                  aria-label="Date range filter"
+                  value={dateRange}
+                  onChange={(e) => setDateRange(e.target.value)}
+                  className="sbdn-field cursor-pointer shrink-0"
+                  style={{ width: 'auto', fontSize: 13 }}
+                >
+                  <option value="7">{tr('rangeLast7Days', 'Last 7 Days')}</option>
+                  <option value="14">{tr('rangeLast14Days', 'Last 14 Days')}</option>
+                  <option value="all">{tr('rangeAllDates', 'All Recorded Dates')}</option>
+                </select>
               </div>
-
-              <div className="sbdn-card p-5 sm:p-6 space-y-2">
-                <p className="text-xs font-semibold uppercase tracking-wider" style={{ color: '#55605B' }}>
-                  {tr('statHospitalsTitle', 'Hospitals')}
-                </p>
-                <p className="sbdn-serif text-2xl sm:text-3xl font-semibold" style={{ color: '#B91C1C' }}>
-                  {stats.totalHospitals}
-                </p>
-                <p className="text-xs font-medium" style={{ color: '#55605B' }}>
-                  {tr('statHospitalsNodeSub', 'Registered Hospital Nodes')}
-                </p>
-              </div>
-
-              <div className="sbdn-card p-5 sm:p-6 space-y-2">
-                <p className="text-xs font-semibold uppercase tracking-wider" style={{ color: '#55605B' }}>
-                  {t('activeBroadcasts')}
-                </p>
-                <p className="sbdn-serif text-2xl sm:text-3xl font-semibold" style={{ color: '#B91C1C' }}>
-                  {stats.activeRequests}
-                </p>
-                <p className="text-xs font-medium" style={{ color: '#55605B' }}>
-                  {tr('statActiveBroadcastsSub', 'Live Urgent Calls')}
-                </p>
-              </div>
-
-              <div className="sbdn-card p-5 sm:p-6 space-y-2">
-                <p className="text-xs font-semibold uppercase tracking-wider" style={{ color: '#55605B' }}>
-                  {tr('statCommitmentsTitle', 'Commitments')}
-                </p>
-                <p className="sbdn-serif text-2xl sm:text-3xl font-semibold" style={{ color: '#B91C1C' }}>
-                  {stats.totalDonationsCompleted}
-                </p>
-                <p className="text-xs font-medium" style={{ color: '#55605B' }}>
-                  {tr('statCommitmentsSub', 'Completed Donations')}
-                </p>
+              <div className="h-64 sm:h-72 w-full min-w-0">
+                {dailyRequestChartData.length === 0 ? (
+                  <div className="sbdn-empty h-full flex items-center justify-center p-4 text-xs">
+                    {tr('noRequestsChartEmpty', 'No emergency request records in the database yet (0).')}
+                  </div>
+                ) : (
+                  <ResponsiveContainer width="100%" height="100%">
+                    <AreaChart data={dailyRequestChartData} margin={{ left: -24, right: 8, top: 8 }}>
+                      <defs>
+                        <linearGradient id="sbdnArea" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="5%" stopColor="#A3122A" stopOpacity={0.35} />
+                          <stop offset="95%" stopColor="#A3122A" stopOpacity={0} />
+                        </linearGradient>
+                      </defs>
+                      <CartesianGrid strokeDasharray="3 6" stroke="#E6DCCB" vertical={false} />
+                      <XAxis dataKey="date" stroke="#6B605C" fontSize={11} tickLine={false} tickFormatter={(d) => String(d).slice(5)} />
+                      <YAxis allowDecimals={false} stroke="#6B605C" fontSize={11} tickLine={false} axisLine={false} />
+                      <Tooltip contentStyle={tooltipStyle} />
+                      <Area type="monotone" dataKey="requests" name={tr('chartRequestsSeries', 'Requests')} stroke="#A3122A" strokeWidth={3} fill="url(#sbdnArea)" />
+                    </AreaChart>
+                  </ResponsiveContainer>
+                )}
               </div>
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              <div className="sbdn-card p-5 sm:p-6 space-y-4">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                  <div className="min-w-0">
-                    <h3 className="sbdn-serif font-semibold text-base sm:text-lg" style={{ color: '#1E2421' }}>
-                      {tr('requestsByDateTitle', 'Emergency Requests by Date')}
-                    </h3>
-                    <p className="text-xs" style={{ color: '#55605B' }}>
-                      {tr('requestsByDateSub', 'Live database counts per date (0 when no requests exist on a date).')}
-                    </p>
-                  </div>
-                  <select
-                    aria-label="Date range filter"
-                    value={dateRange}
-                    onChange={(e) => setDateRange(e.target.value)}
-                    className="px-3 py-1.5 rounded-[10px] text-xs font-semibold cursor-pointer self-start sm:self-auto shrink-0"
-                    style={{ backgroundColor: '#F5EEE2', color: '#1E2421', border: '1px solid #DDD5C5' }}
-                  >
-                    <option value="7">{tr('rangeLast7Days', 'Last 7 Days')}</option>
-                    <option value="14">{tr('rangeLast14Days', 'Last 14 Days')}</option>
-                    <option value="all">{tr('rangeAllDates', 'All Recorded Dates')}</option>
-                  </select>
-                </div>
-
-                <div className="h-64 sm:h-72 w-full min-w-0 pt-3">
-                  {dailyRequestChartData.length === 0 ? (
-                    <div className="h-full flex items-center justify-center text-xs" style={{ color: '#55605B' }}>
-                      {tr('noRequestsChartEmpty', 'No emergency request records in the database yet (0).')}
-                    </div>
-                  ) : (
-                    <ResponsiveContainer width="100%" height="100%">
-                      <AreaChart data={dailyRequestChartData}>
-                        <defs>
-                          <linearGradient id="colorReqGreen" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="5%" stopColor="#B91C1C" stopOpacity={0.32} />
-                            <stop offset="95%" stopColor="#B91C1C" stopOpacity={0} />
-                          </linearGradient>
-                        </defs>
-                        <CartesianGrid strokeDasharray="3 3" stroke="#DDD5C5" />
-                        <XAxis dataKey="date" stroke="#55605B" fontSize={11} />
-                        <YAxis allowDecimals={false} stroke="#55605B" fontSize={12} />
-                        <Tooltip
-                          contentStyle={{
-                            backgroundColor: '#F5EEE2',
-                            borderColor: '#DDD5C5',
-                            borderRadius: '12px',
-                            color: '#1E2421',
-                          }}
-                        />
-                        <Area
-                          type="monotone"
-                          dataKey="requests"
-                          name={tr('chartRequestsSeries', 'Requests')}
-                          stroke="#B91C1C"
-                          strokeWidth={3}
-                          fillOpacity={1}
-                          fill="url(#colorReqGreen)"
-                        />
-                      </AreaChart>
-                    </ResponsiveContainer>
-                  )}
-                </div>
+            <div className="sbdn-card p-5 sm:p-6 space-y-4">
+              <div className="min-w-0">
+                <h3 className="sbdn-serif font-semibold text-lg">{tr('bloodTypeCountsTitle', 'Registered Blood Type Counts')}</h3>
+                <p className="text-xs" style={{ color: 'var(--sb-muted)' }}>
+                  {tr('bloodTypeCountsSub', 'Live count of registered donors per blood group from the database.')}
+                </p>
               </div>
-
-              <div className="sbdn-card p-5 sm:p-6 space-y-4">
-                <div className="min-w-0">
-                  <h3 className="sbdn-serif font-semibold text-base sm:text-lg" style={{ color: '#1E2421' }}>
-                    {tr('bloodTypeCountsTitle', 'Registered Blood Type Counts')}
-                  </h3>
-                  <p className="text-xs" style={{ color: '#55605B' }}>
-                    {tr('bloodTypeCountsSub', 'Live count of registered donors per blood group from the database.')}
-                  </p>
-                </div>
-                <div className="h-64 sm:h-72 w-full min-w-0 pt-3">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={registeredBloodTypeData}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#DDD5C5" />
-                      <XAxis dataKey="group" stroke="#55605B" fontSize={12} />
-                      <YAxis allowDecimals={false} stroke="#55605B" fontSize={12} />
-                      <Tooltip
-                        contentStyle={{
-                          backgroundColor: '#F5EEE2',
-                          borderColor: '#DDD5C5',
-                          borderRadius: '12px',
-                          color: '#1E2421',
-                        }}
-                      />
-                      <Bar dataKey="count" name={tr('chartRegisteredDonorsSeries', 'Registered Donors')} fill="#B91C1C" radius={[8, 8, 0, 0]} />
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
+              <div className="h-64 sm:h-72 w-full min-w-0">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={registeredBloodTypeData} margin={{ left: -24, right: 8, top: 8 }}>
+                    <CartesianGrid strokeDasharray="3 6" stroke="#E6DCCB" vertical={false} />
+                    <XAxis dataKey="group" stroke="#6B605C" fontSize={11} tickLine={false} />
+                    <YAxis allowDecimals={false} stroke="#6B605C" fontSize={11} tickLine={false} axisLine={false} />
+                    <Tooltip contentStyle={tooltipStyle} cursor={{ fill: 'rgba(184,146,79,.12)' }} />
+                    <Bar dataKey="count" name={tr('chartRegisteredDonorsSeries', 'Registered Donors')} fill="#A3122A" radius={[10, 10, 0, 0]} maxBarSize={38} />
+                  </BarChart>
+                </ResponsiveContainer>
               </div>
             </div>
           </div>
         )}
 
         {activeTab === 'users' && (
-          <div className="sbdn-card p-5 sm:p-8 space-y-5">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-              <div className="min-w-0">
-                <h2 className="sbdn-serif text-lg sm:text-xl font-semibold" style={{ color: '#1E2421' }}>
-                  {tr('userDirectoryHeading', 'User Directory & Hospital Verification')}
-                </h2>
-                <p className="text-xs" style={{ color: '#55605B' }}>
-                  {tr('userDirectorySub', 'Filter directory accounts by role. Donors display whether they are Active or In Rest.')}
-                </p>
-              </div>
+          <div className="sbdn-card sbdn-in p-5 sm:p-8 space-y-5">
+            <div>
+              <h2 className="sbdn-serif text-xl sm:text-2xl font-semibold">{tr('userDirectoryHeading', 'User Directory & Hospital Verification')}</h2>
+              <p className="text-sm mt-1" style={{ color: 'var(--sb-muted)' }}>
+                {tr('userDirectorySub', 'Filter directory accounts by role. Donors display whether they are Active or In Rest.')}
+              </p>
+            </div>
 
-              <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-col lg:flex-row gap-3 lg:items-center justify-between">
+              <div className="flex flex-wrap gap-2">
                 {[
                   { key: 'all', label: `${tr('filterAll', 'All')} (${roleCounts.all})` },
                   { key: 'donor', label: `${tr('roleDonor', 'Donor')} (${roleCounts.donor})` },
                   { key: 'hospital', label: `${tr('roleHospital', 'Hospital')} (${roleCounts.hospital})` },
                   { key: 'admin', label: `${tr('roleAdmin', 'Admin')} (${roleCounts.admin})` },
-                ].map((tab) => {
-                  const active = roleFilter === tab.key;
-                  return (
-                    <button
-                      key={tab.key}
-                      type="button"
-                      onClick={() => setRoleFilter(tab.key)}
-                      className="px-3.5 py-2 rounded-[10px] text-xs font-semibold transition cursor-pointer"
-                      style={
-                        active
-                          ? { backgroundColor: '#B91C1C', color: '#F5EEE2' }
-                          : { backgroundColor: '#F5EEE2', color: '#1E2421', border: '1px solid #DDD5C5' }
-                      }
-                    >
-                      {tab.label}
-                    </button>
-                  );
-                })}
+                ].map((tab) => (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    aria-pressed={roleFilter === tab.key}
+                    onClick={() => setRoleFilter(tab.key)}
+                    className={`sbdn-btn inline-flex px-4 ${roleFilter === tab.key ? 'sbdn-btn-primary' : 'sbdn-btn-ghost'}`}
+                    style={{ minHeight: 40, fontSize: 12 }}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
               </div>
+              <input
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder={tr('searchUsersPlaceholder', 'Search name or email')}
+                aria-label={tr('searchUsersPlaceholder', 'Search name or email')}
+                className="sbdn-field lg:max-w-xs"
+              />
             </div>
 
             {loading ? (
-              <div className="py-8 text-center text-sm" style={{ color: '#55605B' }}>
+              <div className="py-8 text-center text-sm" style={{ color: 'var(--sb-muted)' }}>
+                <PulseLine className="w-40 h-8 mx-auto mb-2" color="#A3122A" />
                 {tr('loadingUserAccounts', 'Loading user accounts...')}
               </div>
-            ) : filteredUsers.length === 0 ? (
-              <div className="sbdn-subcard p-8 text-center text-sm" style={{ color: '#55605B' }}>
-                {tr('noFilteredAccountsFound', 'No matching accounts found in the database.')}
-              </div>
+            ) : visibleUsers.length === 0 ? (
+              <div className="sbdn-empty p-8 text-sm">{tr('noFilteredAccountsFound', 'No matching accounts found in the database.')}</div>
             ) : (
-              <div className="sbdn-scroll-x">
-                <table className="w-full text-left border-collapse min-w-[700px]">
-                  <thead>
-                    <tr
-                      className="text-xs font-semibold uppercase tracking-wider"
-                      style={{ borderBottom: '1px solid #DDD5C5', color: '#55605B' }}
-                    >
-                      <th className="py-3 px-4">{tr('colNameEntity', 'Name / Entity')}</th>
-                      <th className="py-3 px-4">{t('role')}</th>
-                      <th className="py-3 px-4">{t('email')}</th>
-                      <th className="py-3 px-4">{tr('colBloodDetails', 'Blood / Details')}</th>
-                      <th className="py-3 px-4">{tr('colStatusVerification', 'Status / Verification')}</th>
-                      <th className="py-3 px-4 text-right">{t('actions')}</th>
-                    </tr>
-                  </thead>
-                  <tbody className="text-sm">
-                    {filteredUsers.map((u) => {
-                      const donorState = getDonorAvailabilityStatus(u);
+              <>
+                <div className="md:hidden space-y-3">
+                  {visibleUsers.map((u) => (
+                    <div key={u.id} className="sbdn-subcard p-4 space-y-3">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="font-semibold break-words">{u.hospital_name || u.name}</p>
+                          <p className="text-xs break-all" style={{ color: 'var(--sb-muted)' }}>{u.email}</p>
+                        </div>
+                        <span className="sbdn-chip sbdn-chip-soft capitalize shrink-0">{u.role}</span>
+                      </div>
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                        {detailsOf(u)}
+                        {statusBadge(u)}
+                      </div>
+                      {u.role !== 'admin' && (
+                        <div className="flex gap-2 [&>button]:flex-1 pt-3" style={{ borderTop: '1px solid var(--sb-line)' }}>{actionsOf(u)}</div>
+                      )}
+                    </div>
+                  ))}
+                </div>
 
-                      return (
-                        <tr key={u.id} style={{ borderBottom: '1px solid #DDD5C5' }}>
-                          <td className="py-3.5 px-4 font-semibold" style={{ color: '#1E2421' }}>
-                            {u.hospital_name || u.name}
-                          </td>
-                          <td className="py-3.5 px-4">
-                            <span
-                              className="px-2.5 py-1 rounded-full text-xs font-semibold capitalize"
-                              style={{ backgroundColor: '#F5EEE2', color: '#B91C1C', border: '1px solid #DDD5C5' }}
-                            >
-                              {u.role}
-                            </span>
-                          </td>
-                          <td className="py-3.5 px-4 truncate max-w-[200px]" style={{ color: '#55605B' }}>
-                            {u.email}
-                          </td>
-                          <td className="py-3.5 px-4" style={{ color: '#1E2421' }}>
-                            {u.role === 'donor' ? (
-                              <span className="font-semibold" style={{ color: '#B91C1C' }}>
-                                {u.blood_group || tr('notApplicableShort', 'N/A')}
-                              </span>
-                            ) : (
-                              <span>
-                                {tr('licensePrefix', 'License')}: {u.license_number || tr('notApplicableShort', 'N/A')}
-                              </span>
-                            )}
-                          </td>
-                          <td className="py-3.5 px-4">
-                            {u.role === 'hospital' ? (
-                              <span
-                                className="px-2.5 py-1 rounded-full text-xs font-semibold"
-                                style={
-                                  u.is_verified
-                                    ? { backgroundColor: '#B91C1C', color: '#F5EEE2' }
-                                    : { backgroundColor: '#F5EEE2', color: '#55605B', border: '1px solid #DDD5C5' }
-                                }
-                              >
-                                {u.is_verified ? tr('verifiedActive', 'Verified Active') : t('pendingVerification')}
-                              </span>
-                            ) : u.role === 'donor' ? (
-                              <span
-                                className="px-2.5 py-1 rounded-full text-xs font-semibold"
-                                style={
-                                  donorState === 'Active'
-                                    ? { backgroundColor: '#B91C1C', color: '#F5EEE2' }
-                                    : { backgroundColor: '#F5EEE2', color: '#55605B', border: '1px solid #DDD5C5' }
-                                }
-                              >
-                                {donorState === 'Active' ? tr('statusActiveShort', 'Active') : tr('statusInRestShort', 'In Rest')}
-                              </span>
-                            ) : (
-                              <span className="text-xs" style={{ color: '#55605B' }}>
-                                {tr('notApplicableShort', 'N/A')}
-                              </span>
-                            )}
-                          </td>
-                          <td className="py-3.5 px-4 text-right space-x-2 whitespace-nowrap">
-                            {u.role === 'hospital' && (
-                              <button
-                                type="button"
-                                onClick={() => handleToggleVerification(u.id, u.is_verified)}
-                                className="px-3 py-1.5 rounded-[10px] text-xs font-semibold transition cursor-pointer"
-                                style={
-                                  u.is_verified
-                                    ? { backgroundColor: '#F5EEE2', color: '#1E2421', border: '1px solid #DDD5C5' }
-                                    : { backgroundColor: '#B91C1C', color: '#F5EEE2' }
-                                }
-                              >
-                                {u.is_verified ? tr('revokeAction', 'Revoke') : t('verify')}
-                              </button>
-                            )}
-                            {u.role !== 'admin' && (
-                              <button
-                                type="button"
-                                onClick={() => handleDeleteUser(u.id)}
-                                className="px-3 py-1.5 rounded-[10px] text-xs font-semibold transition cursor-pointer"
-                                style={{ backgroundColor: '#F5EEE2', color: '#17463A', border: '1px solid #DDD5C5' }}
-                              >
-                                {t('delete')}
-                              </button>
-                            )}
-                          </td>
+                <div className="hidden md:block sbdn-scroll-x overflow-x-auto rounded-2xl" style={{ border: '1px solid var(--sb-line)' }}>
+                  <table className="w-full text-left border-collapse min-w-[700px]">
+                    <thead style={{ background: 'var(--sb-cream)' }}>
+                      <tr className="sbdn-label" style={{ display: 'table-row' }}>
+                        <th className="py-3 px-4">{tr('colNameEntity', 'Name / Entity')}</th>
+                        <th className="py-3 px-4">{t('role')}</th>
+                        <th className="py-3 px-4">{t('email')}</th>
+                        <th className="py-3 px-4">{tr('colBloodDetails', 'Blood / Details')}</th>
+                        <th className="py-3 px-4">{tr('colStatusVerification', 'Status / Verification')}</th>
+                        <th className="py-3 px-4 text-right">{t('actions')}</th>
+                      </tr>
+                    </thead>
+                    <tbody className="text-sm">
+                      {visibleUsers.map((u) => (
+                        <tr key={u.id} className="transition-colors hover:bg-[#FBF7F0]" style={{ borderTop: '1px solid var(--sb-line)' }}>
+                          <td className="py-3.5 px-4 font-semibold">{u.hospital_name || u.name}</td>
+                          <td className="py-3.5 px-4"><span className="sbdn-chip sbdn-chip-soft capitalize">{u.role}</span></td>
+                          <td className="py-3.5 px-4 truncate max-w-[200px]" style={{ color: 'var(--sb-muted)' }}>{u.email}</td>
+                          <td className="py-3.5 px-4">{detailsOf(u)}</td>
+                          <td className="py-3.5 px-4">{statusBadge(u)}</td>
+                          <td className="py-3.5 px-4 text-right space-x-2 whitespace-nowrap">{actionsOf(u)}</td>
                         </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
             )}
           </div>
         )}
 
         {activeTab === 'leaderboard' && (
-          <div className="sbdn-card p-5 sm:p-8 space-y-6">
-            <h2 className="sbdn-serif text-lg sm:text-xl font-semibold" style={{ color: '#1E2421' }}>
-              {tr('donorImpactLeaderboardHeading', 'Donor Impact Leaderboard')}
-            </h2>
+          <div className="sbdn-card sbdn-in p-5 sm:p-8 space-y-6">
+            <h2 className="sbdn-serif text-xl sm:text-2xl font-semibold">{tr('donorImpactLeaderboardHeading', 'Donor Impact Leaderboard')}</h2>
             {leaderboard.length === 0 ? (
-              <div className="py-12 text-center text-sm" style={{ color: '#55605B' }}>
-                {tr('noLeaderboardRecords', 'No donor records available for leaderboard ranking.')}
-              </div>
+              <div className="sbdn-empty py-12 text-sm">{tr('noLeaderboardRecords', 'No donor records available for leaderboard ranking.')}</div>
             ) : (
-              <div className="space-y-3">
-                {leaderboard.map((donor) => (
-                  <div
-                    key={donor.id}
-                    className="sbdn-subcard p-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3"
-                  >
-                    <div className="flex items-center gap-4 min-w-0">
-                      <div
-                        className="sbdn-serif w-10 h-10 rounded-[12px] flex items-center justify-center font-semibold text-sm shrink-0"
-                        style={{ backgroundColor: '#EDE5D5', color: '#B91C1C', border: '1px solid #DDD5C5' }}
-                      >
-                        #{donor.rank}
-                      </div>
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <h4 className="font-semibold text-sm" style={{ color: '#1E2421' }}>
-                            {donor.name}
-                          </h4>
-                          <span
-                            className="font-semibold text-xs px-2.5 py-0.5 rounded-full"
-                            style={{ backgroundColor: '#B91C1C', color: '#F5EEE2' }}
-                          >
-                            {donor.blood_group}
-                          </span>
-                          <span
-                            className="font-semibold text-xs px-2.5 py-0.5 rounded-full"
-                            style={{ backgroundColor: '#EDE5D5', color: '#1E2421', border: '1px solid #DDD5C5' }}
-                          >
-                            {donor.statusTitle}
-                          </span>
-                        </div>
-                        <p className="text-xs italic mt-0.5" style={{ color: '#55605B' }}>
-                          &ldquo;{donor.motivationalComment}&rdquo;
-                        </p>
-                      </div>
-                    </div>
-                    <div
-                      className="text-left sm:text-right w-full sm:w-auto flex sm:flex-col justify-between pt-2 sm:pt-0 shrink-0"
-                      style={{ borderTop: '1px solid #DDD5C5' }}
-                    >
-                      <p className="text-sm font-semibold" style={{ color: '#B91C1C' }}>
-                        {donor.reward_points} {tr('ptsSuffix', 'pts')}
-                      </p>
-                      <p className="text-xs font-medium" style={{ color: '#55605B' }}>
-                        {donor.total_donations} {tr('donationsSuffix', 'Donations')}
-                      </p>
-                    </div>
-                  </div>
-                ))}
-              </div>
+              <LeaderboardList leaderboard={leaderboard} tr={tr} />
             )}
           </div>
         )}
 
         {activeTab === 'reports' && (
-          <div className="sbdn-card p-6 sm:p-10 text-center space-y-4 max-w-2xl mx-auto">
-            <div
-              className="w-14 h-14 rounded-[14px] flex items-center justify-center mx-auto"
-              style={{ backgroundColor: '#B91C1C', color: '#F5EEE2' }}
-            >
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                <polyline points="7 10 12 15 17 10" />
-                <line x1="12" x2="12" y1="15" y2="3" />
-              </svg>
+          <div className="sbdn-card sbdn-in p-6 sm:p-12 text-center space-y-5 max-w-2xl mx-auto">
+            <div className="flex justify-center">
+              <div className="sbdn-drop" style={{ width: 64, height: 64 }}>
+                <span style={{ fontSize: 24 }} aria-hidden="true">↓</span>
+              </div>
             </div>
-            <h2 className="sbdn-serif text-lg sm:text-xl font-semibold" style={{ color: '#1E2421' }}>
-              {tr('downloadReportHeading', 'Download Official System Audit & Analytics Report')}
-            </h2>
-            <p className="text-xs max-w-md mx-auto leading-relaxed" style={{ color: '#55605B' }}>
-              {tr(
-                'downloadReportDesc',
-                'Prints all information found on the dashboard: overview metrics, date-based emergency requests, registered blood type counts, user directory (including donor Active / In Rest status) & hospital verification status, and donor leaderboard.'
-              )}
+            <h2 className="sbdn-serif text-xl sm:text-2xl font-semibold">{tr('downloadReportHeading', 'Download Official System Audit & Analytics Report')}</h2>
+            <p className="text-sm max-w-md mx-auto leading-relaxed" style={{ color: 'var(--sb-muted)' }}>
+              {tr('downloadReportDesc', 'Prints all information found on the dashboard: overview metrics, date-based emergency requests, registered blood type counts, user directory (including donor Active / In Rest status) & hospital verification status, and donor leaderboard.')}
             </p>
-            <button
-              type="button"
-              onClick={handlePrintPDFReport}
-              className="w-full sm:w-auto px-6 py-3 rounded-[12px] text-xs font-semibold transition cursor-pointer inline-block"
-              style={{ backgroundColor: '#B91C1C', color: '#F5EEE2' }}
-            >
+            <button type="button" onClick={handlePrintPDFReport} className="sbdn-btn sbdn-btn-primary inline-flex px-7 w-full sm:w-auto">
               {tr('downloadPrintReportBtn', 'Download / Print Full Dashboard Report')}
             </button>
           </div>
         )}
       </div>
+
+      {pendingDelete && (
+        <ConfirmModal
+          title={`${t('delete')}: ${pendingDelete.hospital_name || pendingDelete.name}`}
+          message={tr('confirmDeleteUser', 'Are you sure you want to delete this user?')}
+          confirmLabel={t('delete')}
+          cancelLabel={tr('cancelBtn', 'Cancel')}
+          onCancel={() => setPendingDelete(null)}
+          onConfirm={() => {
+            const id = pendingDelete.id;
+            setPendingDelete(null);
+            handleDeleteUser(id);
+          }}
+        />
+      )}
     </DashboardLayout>
   );
 }

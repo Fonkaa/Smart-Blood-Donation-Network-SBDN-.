@@ -3,6 +3,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import API from '../services/api';
 import { useLanguage } from '../context/LanguageContext';
+import AuthLayout, { PasswordInput } from './AuthLayout';
 
 const LICENSE_REGEX = /^ABC-\d+$/i;
 const PLUS251_PHONE_REGEX = /^\+251[79]\d{8}$/;
@@ -53,16 +54,12 @@ export default function Register() {
     longitude: '38.7400',
   });
   const [error, setError] = useState('');
-  const { lang, changeLanguage, t } = useLanguage();
+  const { t } = useLanguage();
   const navigate = useNavigate();
 
   const tr = (key, fallback) => {
     const val = t(key);
     return val === key ? fallback : val;
-  };
-
-  const handleLanguageChange = (e) => {
-    changeLanguage(e.target.value);
   };
 
   const handleChange = (e) => {
@@ -186,362 +183,164 @@ export default function Register() {
     }
   };
 
+  const [busy, setBusy] = useState(false);
+
+  // UI only: shows a spinner while handleSubmit runs and blocks double submits.
+  const onFormSubmit = async (e) => {
+    setBusy(true);
+    try {
+      await handleSubmit(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const field = (name, label, props = {}) => (
+    <div>
+      <label htmlFor={`reg-${name}`} className="sbdn-label">
+        {label}
+      </label>
+      <input
+        id={`reg-${name}`}
+        name={name}
+        type="text"
+        required
+        value={formData[name]}
+        onChange={handleChange}
+        className="sbdn-input"
+        {...props}
+      />
+    </div>
+  );
+
+  const chip = (name, value, label) => (
+    <label key={value} className="sbdn-chip">
+      <input type="radio" name={name} value={value} checked={formData[name] === value} onChange={handleChange} />
+      <span>{label}</span>
+    </label>
+  );
+
   return (
-    <div
-      className="min-h-screen flex flex-col justify-between py-10 px-4 sm:px-6 lg:px-8"
-      style={{
-        backgroundColor: '#F5EEE2',
-        color: '#1E2421',
-        fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
-        fontSize: '18px',
-        lineHeight: 1.6,
-        overflowX: 'clip',
-      }}
-    >
-      <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap');
-        .sbdn-serif { font-family: 'Fraunces', Georgia, serif; }
-        .sbdn-input {
-          width: 100%;
-          padding: 12px 16px;
-          background-color: #F5EEE2;
-          border: 1px solid #DDD5C5;
-          border-radius: 12px;
-          font-weight: 500;
-          color: #1E2421;
-          font-size: 16px;
-          transition: border-color 150ms ease;
-        }
-        .sbdn-input:focus {
-          outline: none;
-          border-color: #B91C1C;
-        }
-        body { top: 0px !important; }
-      `}</style>
-
-      {/* Top Bar */}
-      <div className="max-w-lg w-full mx-auto flex items-center justify-between gap-3 mb-6">
-        <Link to="/" className="inline-flex items-center gap-2.5 text-sm font-semibold" style={{ color: '#B91C1C' }}>
-          <span
-            className="w-11 h-11 rounded-[14px] inline-flex items-center justify-center shrink-0"
-            style={{
-              backgroundColor: '#FAF6EF',
-              color: '#B91C1C',
-            }}
-          >
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="#B91C1C" stroke="#B91C1C" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" />
-            </svg>
-          </span>
-          <span className="sbdn-serif font-bold text-lg" style={{ color: '#1E2421' }}>
-            {t('sbdnEnterprise')}
-          </span>
-        </Link>
-
-        <select
-          aria-label="Select language"
-          value={lang}
-          onChange={handleLanguageChange}
-          className="cursor-pointer text-sm font-medium px-4 py-2 rounded-full"
-          style={{
-            backgroundColor: '#EDE5D5',
-            color: '#1E2421',
-            border: '1px solid #DDD5C5',
-          }}
-        >
-          <option value="en">English</option>
-          <option value="am">አማርኛ</option>
-          <option value="om">Afaan Oromoo</option>
-        </select>
-      </div>
-
-      {/* Registration Card */}
-      <div
-        className="max-w-lg w-full mx-auto space-y-6 p-7 sm:p-10"
-        style={{
-          backgroundColor: '#EDE5D5',
-          border: '1px solid #DDD5C5',
-          borderRadius: '18px',
-        }}
-      >
-        <div className="text-center space-y-2">
-          <div
-            className="w-[60px] h-[60px] rounded-[14px] flex items-center justify-center mx-auto shrink-0"
-            style={{
-              backgroundColor: '#FAF6EF',
-              color: '#B91C1C',
-            }}
-          >
-            <svg width="28" height="28" viewBox="0 0 24 24" fill="#B91C1C" stroke="#B91C1C" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" />
-            </svg>
+    <AuthLayout page="register">
+      <div className="space-y-5">
+        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+          <div className="min-w-0">
+            <h2 className="sbdn-title">{tr('createAccountTitle', 'Create an Account')}</h2>
+            <p className="sbdn-sub">{tr('joinSbdnSubtitle', 'Join the Smart Blood Donation Network')}</p>
           </div>
-          <h2 className="sbdn-serif text-2xl sm:text-3xl font-semibold" style={{ color: '#1E2421' }}>
-            {tr('createAccountTitle', 'Create an Account')}
-          </h2>
-          <p className="text-sm" style={{ color: '#55605B' }}>
-            {tr('joinSbdnSubtitle', 'Join the Smart Blood Donation Network')}
-          </p>
+
+          <div className="sbdn-seg shrink-0">
+            <button type="button" aria-pressed={role === 'donor'} onClick={() => handleRoleSwitch('donor')}>
+              {tr('standbyDonorTab', 'Standby Donor')}
+            </button>
+            <button type="button" aria-pressed={role === 'hospital'} onClick={() => handleRoleSwitch('hospital')}>
+              {t('hospitalPortal')}
+            </button>
+          </div>
         </div>
 
         {error && (
-          <div
-            role="alert"
-            className="p-4 rounded-[12px] text-sm font-medium"
-            style={{
-              backgroundColor: '#F5EEE2',
-              border: '1px solid #B91C1C',
-              color: '#B91C1C',
-            }}
-          >
+          <div role="alert" className="sbdn-alert">
             {error}
           </div>
         )}
 
-        {/* Role Switcher */}
-        <div
-          className="grid grid-cols-2 gap-2 p-1.5 rounded-[12px]"
-          style={{ backgroundColor: '#F5EEE2', border: '1px solid #DDD5C5' }}
-        >
-          <button
-            type="button"
-            onClick={() => handleRoleSwitch('donor')}
-            className="py-2.5 text-sm font-semibold rounded-[10px] transition cursor-pointer"
-            style={
-              role === 'donor'
-                ? { backgroundColor: '#B91C1C', color: '#F5EEE2' }
-                : { backgroundColor: 'transparent', color: '#55605B' }
-            }
-          >
-            {tr('standbyDonorTab', 'Standby Donor')}
-          </button>
-          <button
-            type="button"
-            onClick={() => handleRoleSwitch('hospital')}
-            className="py-2.5 text-sm font-semibold rounded-[10px] transition cursor-pointer"
-            style={
-              role === 'hospital'
-                ? { backgroundColor: '#B91C1C', color: '#F5EEE2' }
-                : { backgroundColor: 'transparent', color: '#55605B' }
-            }
-          >
-            {t('hospitalPortal')}
-          </button>
-        </div>
-
-        <form className="space-y-4" onSubmit={handleSubmit}>
-          <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider mb-1.5" style={{ color: '#55605B' }}>
-              {t('fullName')}
-            </label>
-            <input
-              name="name"
-              type="text"
-              required
-              value={formData.name}
-              onChange={handleChange}
-              className="sbdn-input"
-              placeholder={tr('fullNamePlaceholder', 'Abebe Kebede')}
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider mb-1.5" style={{ color: '#55605B' }}>
-              {t('emailAddress')}
-            </label>
-            <input
-              name="email"
-              type="email"
-              required
-              value={formData.email}
-              onChange={handleChange}
-              className="sbdn-input"
-              placeholder="name@example.com"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider mb-1.5" style={{ color: '#55605B' }}>
-              {t('password')}
-            </label>
-            <input
-              name="password"
-              type="password"
-              required
-              value={formData.password}
-              onChange={handleChange}
-              className="sbdn-input"
-              placeholder="••••••••"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider mb-1.5" style={{ color: '#55605B' }}>
-              {tr('uniquePhoneLabel', 'Unique Phone Number')}
-            </label>
-            <input
-              name="phone"
-              type="text"
-              required
-              value={formData.phone}
-              onChange={handleChange}
-              className="sbdn-input"
-              placeholder={tr('phonePlaceholder', '+251912345678')}
-            />
-          </div>
-
-          {role === 'donor' ? (
-            <>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider mb-1.5" style={{ color: '#55605B' }}>
-                    {t('bloodGroup')}
-                  </label>
-                  <select
-                    name="blood_group"
-                    value={formData.blood_group}
-                    onChange={handleChange}
-                    className="sbdn-input cursor-pointer"
-                  >
-                    {['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'].map((bg) => (
-                      <option key={bg} value={bg}>
-                        {bg}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider mb-1.5" style={{ color: '#55605B' }}>
-                    {t('gender')}
-                  </label>
-                  <select
-                    name="gender"
-                    value={formData.gender}
-                    onChange={handleChange}
-                    className="sbdn-input cursor-pointer"
-                  >
-                    <option value="Male">{t('male')}</option>
-                    <option value="Female">{t('female')}</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider mb-1.5" style={{ color: '#55605B' }}>
-                    {tr('dobLabel', 'Date of Birth (18+ required)')}
-                  </label>
-                  <input
-                    name="date_of_birth"
-                    type="date"
-                    required
-                    value={formData.date_of_birth}
-                    onChange={handleChange}
-                    className="sbdn-input"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider mb-1.5" style={{ color: '#55605B' }}>
-                    {tr('weightLabel', 'Weight (kg, min 50 kg)')}
-                  </label>
-                  <input
-                    name="weight_kg"
-                    type="number"
-                    step="0.1"
-                    min="50"
-                    required
-                    value={formData.weight_kg}
-                    onChange={handleChange}
-                    className="sbdn-input"
-                    placeholder="50"
-                  />
-                </div>
-              </div>
-            </>
-          ) : (
-            <>
+        <form className="space-y-5" onSubmit={onFormSubmit}>
+          <section>
+            <h3 className="sbdn-section">{tr('regAccountSection', 'Account details')}</h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {field('name', t('fullName'), { autoComplete: 'name', placeholder: tr('fullNamePlaceholder', 'Abebe Kebede') })}
+              {field('email', t('emailAddress'), { type: 'email', autoComplete: 'email', placeholder: 'name@example.com' })}
+              {field('phone', tr('uniquePhoneLabel', 'Unique Phone Number'), {
+                inputMode: 'tel',
+                autoComplete: 'tel',
+                placeholder: tr('phonePlaceholder', '+251912345678'),
+              })}
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider mb-1.5" style={{ color: '#55605B' }}>
-                  {t('hospitalName')}
+                <label htmlFor="reg-password" className="sbdn-label">
+                  {t('password')}
                 </label>
-                <input
-                  name="hospital_name"
-                  type="text"
+                <PasswordInput
+                  id="reg-password"
+                  name="password"
                   required
-                  value={formData.hospital_name}
+                  autoComplete="new-password"
+                  value={formData.password}
                   onChange={handleChange}
-                  className="sbdn-input"
-                  placeholder={tr('hospitalNamePlaceholder', 'St. Paul Hospital')}
+                  placeholder="••••••••"
+                  showLabel={tr('showPassword', 'Show password')}
+                  hideLabel={tr('hidePassword', 'Hide password')}
                 />
               </div>
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider mb-1.5" style={{ color: '#55605B' }}>
-                  {tr('uniqueLicenseLabel', 'Unique License Number (ABC-Number)')}
-                </label>
-                <input
-                  name="license_number"
-                  type="text"
-                  required
-                  value={formData.license_number}
-                  onChange={handleChange}
-                  pattern="ABC-\d+"
-                  title={tr('licensePatternTitle', 'Must start with ABC- followed by numbers (e.g., ABC-1024)')}
-                  className="sbdn-input"
-                  placeholder="ABC-1024"
-                />
-                <p className="text-xs mt-1" style={{ color: '#55605B' }}>
-                  {tr('licenseFormatHintPrefix', 'Format:')}{' '}
-                  <span className="font-semibold">ABC-</span>{' '}
-                  {tr('licenseFormatHintSuffix', 'followed by a unique number.')}
-                </p>
-              </div>
-            </>
-          )}
+            </div>
+          </section>
 
-          <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider mb-1.5" style={{ color: '#55605B' }}>
-              {tr('addressLocationLabel', 'Address / Location')}
-            </label>
-            <input
-              name="address"
-              type="text"
-              required
-              value={formData.address}
-              onChange={handleChange}
-              className="sbdn-input"
-              placeholder={tr('addressPlaceholder', 'Addis Ababa, Bole Sub-City')}
-            />
+          <section>
+            <h3 className="sbdn-section">
+              {role === 'donor' ? tr('regDonorSection', 'Donor health profile') : tr('regHospitalSection', 'Hospital details')}
+            </h3>
+            <div className="space-y-3">
+              {role === 'donor' ? (
+                <>
+                  <fieldset>
+                    <legend className="sbdn-label">{t('bloodGroup')}</legend>
+                    <div className="grid grid-cols-4 md:grid-cols-8 gap-2 notranslate">
+                      {['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'].map((bg) => chip('blood_group', bg, bg))}
+                    </div>
+                  </fieldset>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <fieldset>
+                      <legend className="sbdn-label">{t('gender')}</legend>
+                      <div className="grid grid-cols-2 gap-2">
+                        {chip('gender', 'Male', t('male'))}
+                        {chip('gender', 'Female', t('female'))}
+                      </div>
+                    </fieldset>
+                    {field('date_of_birth', tr('dobLabel', 'Date of Birth (18+)'), { type: 'date' })}
+                    {field('weight_kg', tr('weightLabel', 'Weight (min 50 kg)'), { type: 'number', step: '0.1', min: '50', placeholder: '50' })}
+                  </div>
+                </>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {field('hospital_name', t('hospitalName'), { placeholder: tr('hospitalNamePlaceholder', 'St. Paul Hospital') })}
+                  {field('license_number', tr('uniqueLicenseLabel', 'License (ABC-Number)'), {
+                    pattern: 'ABC-\\d+',
+                    title: tr('licensePatternTitle', 'Must start with ABC- followed by numbers (e.g., ABC-1024)'),
+                    placeholder: 'ABC-1024',
+                  })}
+                </div>
+              )}
+              {field('address', tr('addressLocationLabel', 'Address / Location'), {
+                placeholder: tr('addressPlaceholder', 'Addis Ababa, Bole Sub-City'),
+              })}
+            </div>
+          </section>
+
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <p className="text-xs" style={{ color: '#6B605C' }}>
+              {role === 'hospital'
+                ? `${tr('licenseFormatHintPrefix', 'Format:')} ABC- ${tr('licenseFormatHintSuffix', 'followed by a unique number.')}`
+                : tr('donorEligibilityHint', '18+ age and 50+ kg weight required for standby eligibility.')}
+            </p>
+            <button type="submit" className="sbdn-btn w-full sm:w-auto shrink-0" disabled={busy}>
+              {busy && <span className="sbdn-spinner" aria-hidden="true" />}
+              {role === 'donor' ? `${t('registerAsDonor')} →` : `${tr('registerAsHospitalBtn', 'Register as Hospital Portal')} →`}
+            </button>
           </div>
-
-          <button
-            type="submit"
-            className="w-full h-14 px-6 font-semibold text-base rounded-[12px] transition cursor-pointer mt-2"
-            style={{ backgroundColor: '#B91C1C', color: '#F5EEE2' }}
-          >
-            {role === 'donor'
-              ? `${t('registerAsDonor')} →`
-              : `${tr('registerAsHospitalBtn', 'Register as Hospital Portal')} →`}
-          </button>
         </form>
 
-        <div className="text-center pt-3 space-y-3" style={{ borderTop: '1px solid #DDD5C5' }}>
-          <p className="text-sm" style={{ color: '#55605B' }}>
+        <div className="sbdn-foot">
+          <span>
             {t('alreadyHaveAccount')}{' '}
-            <Link to="/login" className="font-semibold underline" style={{ color: '#B91C1C' }}>
+            <Link to="/login" className="sbdn-link">
               {t('loginHere')}
             </Link>
-          </p>
-          <div>
-            <Link to="/" className="text-sm font-medium" style={{ color: '#55605B' }}>
-              ← {tr('backToHomepage', 'Back to Homepage')}
-            </Link>
-          </div>
+          </span>
+          <Link to="/" className="sbdn-muted-link">
+            ← {tr('backToHomepage', 'Back to Homepage')}
+          </Link>
         </div>
       </div>
-
-      <div className="max-w-lg w-full mx-auto mt-6 text-center text-xs" style={{ color: '#55605B' }}>
-        {tr('loginFooterCopyright', '© 2026 SBDN Ethiopia. All rights reserved.')}
-      </div>
-    </div>
+    </AuthLayout>
   );
 }

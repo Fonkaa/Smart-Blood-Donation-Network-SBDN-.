@@ -3,6 +3,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import API from '../services/api';
 import { useLanguage } from '../context/LanguageContext';
+import AuthLayout, { PasswordInput } from './AuthLayout';
 
 function looksLikePhoneInput(value) {
   const trimmed = value.trim();
@@ -36,16 +37,12 @@ export default function Login() {
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
-  const { lang, changeLanguage, t } = useLanguage();
+  const { t } = useLanguage();
   const navigate = useNavigate();
 
   const tr = (key, fallback) => {
     const val = t(key);
     return val === key ? fallback : val;
-  };
-
-  const handleLanguageChange = (e) => {
-    changeLanguage(e.target.value);
   };
 
   const handleIdentifierChange = (e) => {
@@ -129,135 +126,51 @@ export default function Login() {
     }
   };
 
+  const [busy, setBusy] = useState(false);
+
+  // UI only: shows a spinner while handleLogin runs and blocks double submits.
+  const onFormSubmit = async (e) => {
+    setBusy(true);
+    try {
+      await handleLogin(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
-    <div
-      className="min-h-screen flex flex-col justify-between py-10 px-4 sm:px-6 lg:px-8"
-      style={{
-        backgroundColor: '#F5EEE2',
-        color: '#1E2421',
-        fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
-        fontSize: '18px',
-        lineHeight: 1.6,
-        overflowX: 'clip',
-      }}
-    >
-      <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap');
-        .sbdn-serif { font-family: 'Fraunces', Georgia, serif; }
-        .sbdn-input {
-          width: 100%;
-          padding: 12px 16px;
-          background-color: #F5EEE2;
-          border: 1px solid #DDD5C5;
-          border-radius: 12px;
-          font-weight: 500;
-          color: #1E2421;
-          font-size: 16px;
-          transition: border-color 150ms ease;
-        }
-        .sbdn-input:focus {
-          outline: none;
-          border-color: #B91C1C;
-        }
-        body { top: 0px !important; }
-      `}</style>
-
-      {/* Top Bar */}
-      <div className="max-w-md w-full mx-auto flex items-center justify-between gap-3 mb-6">
-        <Link to="/" className="inline-flex items-center gap-2.5 text-sm font-semibold" style={{ color: '#B91C1C' }}>
-          <span
-            className="w-11 h-11 rounded-[14px] inline-flex items-center justify-center shrink-0"
-            style={{
-              backgroundColor: '#FAF6EF',
-              color: '#B91C1C',
-            }}
-          >
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="#B91C1C" stroke="#B91C1C" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" />
-            </svg>
-          </span>
-          <span className="sbdn-serif font-bold text-lg" style={{ color: '#1E2421' }}>
-            {t('sbdnEnterprise')}
-          </span>
-        </Link>
-
-        <select
-          aria-label="Select language"
-          value={lang}
-          onChange={handleLanguageChange}
-          className="cursor-pointer text-sm font-medium px-4 py-2 rounded-full"
-          style={{
-            backgroundColor: '#EDE5D5',
-            color: '#1E2421',
-            border: '1px solid #DDD5C5',
-          }}
-        >
-          <option value="en">English</option>
-          <option value="am">አማርኛ</option>
-          <option value="om">Afaan Oromoo</option>
-        </select>
-      </div>
-
-      {/* Login Card */}
-      <div
-        className="max-w-md w-full mx-auto space-y-7 p-7 sm:p-10"
-        style={{
-          backgroundColor: '#EDE5D5',
-          border: '1px solid #DDD5C5',
-          borderRadius: '18px',
-        }}
-      >
-        <div className="text-center space-y-2">
-          <div
-            className="w-[60px] h-[60px] rounded-[14px] flex items-center justify-center mx-auto shrink-0"
-            style={{
-              backgroundColor: '#FAF6EF',
-              color: '#B91C1C',
-            }}
-          >
-            <svg width="28" height="28" viewBox="0 0 24 24" fill="#B91C1C" stroke="#B91C1C" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" />
-            </svg>
-          </div>
-          <h2 className="sbdn-serif text-2xl sm:text-3xl font-semibold pt-1" style={{ color: '#1E2421' }}>
-            {tr('loginTitle', 'Sign in to SBDN')}
-          </h2>
-          <p className="text-sm" style={{ color: '#55605B' }}>
+    <AuthLayout page="login">
+      <div className="space-y-5">
+        <div>
+          <h2 className="sbdn-title">{tr('loginTitle', 'Sign in to SBDN')}</h2>
+          <p className="sbdn-sub">
             {tr('loginSubtitlePrefix', 'Enter your email or phone number')} (<span>+251</span>).
           </p>
         </div>
 
         {error && (
-          <div
-            className="p-4 rounded-[12px] text-sm font-medium"
-            style={{
-              backgroundColor: '#F5EEE2',
-              border: '1px solid #B91C1C',
-              color: '#B91C1C',
-            }}
-          >
+          <div role="alert" className="sbdn-alert">
             {error}
           </div>
         )}
 
-        <form className="space-y-5" onSubmit={handleLogin}>
+        <form className="space-y-4" onSubmit={onFormSubmit}>
           <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <label className="block text-xs font-semibold uppercase tracking-wider" style={{ color: '#55605B' }}>
+            <div className="flex items-center justify-between gap-2">
+              <label htmlFor="login-id" className="sbdn-label">
                 {tr('emailOrPhoneLabel', 'Email Address or Phone Number')}
               </label>
               {isPhoneMode && (
-                <span
-                  className="text-xs font-semibold px-2 py-0.5 rounded-full"
-                  style={{ backgroundColor: '#F5EEE2', color: '#B91C1C', border: '1px solid #DDD5C5' }}
-                >
+                <span className="text-[11px] font-bold px-2 py-0.5 mb-1.5 rounded-full" style={{ background: '#F3ECE0', color: '#A3122A' }}>
                   +251
                 </span>
               )}
             </div>
             <input
+              id="login-id"
               type="text"
               required
+              autoComplete="username"
               value={identifier}
               onChange={handleIdentifierChange}
               className="sbdn-input"
@@ -266,51 +179,44 @@ export default function Login() {
           </div>
 
           <div>
-            <div className="flex justify-between items-center mb-1.5">
-              <label className="block text-xs font-semibold uppercase tracking-wider" style={{ color: '#55605B' }}>
+            <div className="flex justify-between items-center gap-2">
+              <label htmlFor="login-password" className="sbdn-label">
                 {t('password')}
               </label>
-              <Link to="/forgot-password" className="text-xs font-semibold underline" style={{ color: '#B91C1C' }}>
+              <Link to="/forgot-password" className="sbdn-link text-xs mb-1.5">
                 {t('forgotPassword')}
               </Link>
             </div>
-            <input
-              type="password"
+            <PasswordInput
+              id="login-password"
               required
+              autoComplete="current-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="sbdn-input"
               placeholder="••••••••"
+              showLabel={tr('showPassword', 'Show password')}
+              hideLabel={tr('hidePassword', 'Hide password')}
             />
           </div>
 
-          <button
-            type="submit"
-            className="w-full h-14 px-6 font-semibold text-base rounded-[12px] transition cursor-pointer"
-            style={{ backgroundColor: '#B91C1C', color: '#F5EEE2' }}
-          >
+          <button type="submit" className="sbdn-btn w-full" disabled={busy}>
+            {busy && <span className="sbdn-spinner" aria-hidden="true" />}
             {t('signInSecurely')} →
           </button>
         </form>
 
-        <div className="text-center pt-3 space-y-3" style={{ borderTop: '1px solid #DDD5C5' }}>
-          <p className="text-sm" style={{ color: '#55605B' }}>
+        <div className="sbdn-foot">
+          <span>
             {tr('noAccountPrompt', "Don't have an account?")}{' '}
-            <Link to="/register" className="font-semibold underline" style={{ color: '#B91C1C' }}>
+            <Link to="/register" className="sbdn-link">
               {t('registerHere')}
             </Link>
-          </p>
-          <div>
-            <Link to="/" className="text-sm font-medium" style={{ color: '#55605B' }}>
-              ← {tr('backToHomepage', 'Back to Homepage')}
-            </Link>
-          </div>
+          </span>
+          <Link to="/" className="sbdn-muted-link">
+            ← {tr('backToHomepage', 'Back to Homepage')}
+          </Link>
         </div>
       </div>
-
-      <div className="max-w-md w-full mx-auto mt-6 text-center text-xs" style={{ color: '#55605B' }}>
-        {tr('loginFooterCopyright', '© 2026 SBDN Ethiopia. All rights reserved.')}
-      </div>
-    </div>
+    </AuthLayout>
   );
 }

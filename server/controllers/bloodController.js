@@ -69,11 +69,20 @@ export const getActiveRequests = async (req, res) => {
       WHERE UPPER(TRIM(br.status)) = 'ACTIVE'
         AND UPPER(TRIM(br.blood_group)) = UPPER(TRIM($1))
         AND ($2::timestamptz IS NULL OR br.created_at >= $2::timestamptz)
-        AND NOT EXISTS (
-          SELECT 1
+        -- keep the request until every unit is donated (1 donor = 1 unit)
+        AND (
+          SELECT COUNT(DISTINCT da.donor_id)
           FROM donation_appointments da
           WHERE da.request_id = br.id
             AND UPPER(TRIM(da.status)) = 'COMPLETED'
+        ) < GREATEST(COALESCE(br.units_needed, 1), 1)
+        -- hide it from a donor who has already donated to it
+        AND NOT EXISTS (
+          SELECT 1
+          FROM donation_appointments mine
+          WHERE mine.request_id = br.id
+            AND mine.donor_id = $3
+            AND UPPER(TRIM(mine.status)) = 'COMPLETED'
         )
       ORDER BY br.created_at DESC;
     `;
@@ -285,7 +294,7 @@ export const respondToEmergency = async (req, res) => {
   }
 };
 
-// COMPLETE DONATION & AWARD +50 POINTS STRICTLY TO THE DONATING USER (Marks appointment Completed, marks request Fulfilled, hides from other donors of same blood group)
+// COMPLETE DONATION & AWARD +50 POINTS STRICTLY TO THE DONATING USER (Marks appointment Completed; marks request Fulfilled only when all requested units are donated)
 export const completeDonation = async (req, res) => {
   try {
     const { appointmentId } = req.params;
@@ -312,15 +321,26 @@ export const completeDonation = async (req, res) => {
     );
 
     let fulfilledBloodGroup = null;
+    let requestClosed = false;
     if (appt.request_id) {
+      // Close the request only when completed donations reach units_needed.
       const reqUpdated = await pool.query(
-        `UPDATE blood_requests
+        `UPDATE blood_requests br
          SET status = 'Fulfilled'
-         WHERE id = $1
-         RETURNING id, blood_group, status`,
+         WHERE br.id = $1
+           AND (
+             SELECT COUNT(DISTINCT da.donor_id)
+             FROM donation_appointments da
+             WHERE da.request_id = br.id
+               AND UPPER(TRIM(da.status)) = 'COMPLETED'
+           ) >= GREATEST(COALESCE(br.units_needed, 1), 1)
+         RETURNING br.id`,
         [appt.request_id]
       );
-      fulfilledBloodGroup = reqUpdated.rows[0]?.blood_group || null;
+      requestClosed = reqUpdated.rows.length > 0;
+
+      const groupRes = await pool.query('SELECT blood_group FROM blood_requests WHERE id = $1', [appt.request_id]);
+      fulfilledBloodGroup = groupRes.rows[0]?.blood_group || null;
     }
 
     let updatedDonor = null;
@@ -344,14 +364,19 @@ export const completeDonation = async (req, res) => {
       updatedDonor = donorUpdate.rows[0] || null;
     }
 
-    io.emit('request_fulfilled', {
-      requestId: appt.request_id,
-      bloodGroup: fulfilledBloodGroup,
-      status: 'Fulfilled',
-      hideFromOtherDonors: true,
-    });
+    // Donor dashboards remove a request when they receive its id, so send it only once it is closed.
+    const closedRequestId = requestClosed ? appt.request_id : null;
+
+    if (requestClosed) {
+      io.emit('request_fulfilled', {
+        requestId: closedRequestId,
+        bloodGroup: fulfilledBloodGroup,
+        status: 'Fulfilled',
+        hideFromOtherDonors: true,
+      });
+    }
     io.emit('donation_completed', {
-      requestId: appt.request_id,
+      requestId: closedRequestId,
       donorId: appt.donor_id,
       bloodGroup: fulfilledBloodGroup,
       pointsAwarded: wasAlreadyCompleted ? 0 : REWARD_POINTS_PER_DONATION,
@@ -365,6 +390,7 @@ export const completeDonation = async (req, res) => {
       donor: updatedDonor,
       requestId: appt.request_id,
       bloodGroup: fulfilledBloodGroup,
+      requestClosed,
     });
   } catch (err) {
     console.error('Error completing donation:', err);

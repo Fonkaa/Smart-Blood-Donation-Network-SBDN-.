@@ -3,6 +3,133 @@ import { Link, useNavigate } from 'react-router-dom';
 import API from '../services/api';
 import { useLanguage } from '../context/LanguageContext';
 
+const SBDN_CSS = `
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap');
+:root {
+  --sb-ivory: #FBF7F0; --sb-cream: #F3ECE0; --sb-paper: #FFFDF9;
+  --sb-crimson: #A3122A; --sb-crimson-2: #7C0D1F; --sb-wine: #2A070D;
+  --sb-gold: #B8924F; --sb-gold-soft: #E7D3A8;
+  --sb-ink: #1F1A19; --sb-muted: #6B605C; --sb-line: #E6DCCB;
+  --sb-serif: 'Fraunces', Georgia, serif;
+  --sb-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --sb-shadow: 0 1px 2px rgba(42,7,13,.04), 0 12px 32px -18px rgba(42,7,13,.22);
+  --sb-shadow-lg: 0 2px 4px rgba(42,7,13,.05), 0 30px 60px -28px rgba(42,7,13,.38);
+}
+.sbdn-serif { font-family: var(--sb-serif); }
+.sbdn-btn {
+  align-items: center; justify-content: center; gap: 8px; min-height: 46px;
+  border-radius: 999px; border: 1px solid transparent; font-weight: 600; font-size: 14px;
+  cursor: pointer; position: relative; overflow: hidden; isolation: isolate; text-align: center;
+  transition: transform .2s ease, box-shadow .2s ease, background-color .2s ease, border-color .2s ease;
+}
+.sbdn-btn:hover:not(:disabled) { transform: translateY(-1px); }
+.sbdn-btn:active:not(:disabled) { transform: translateY(0) scale(.98); }
+.sbdn-btn:disabled { cursor: not-allowed; }
+.sbdn-btn-primary { background: linear-gradient(135deg, #B8172F, #7C0D1F); color: #FFF8EE; box-shadow: 0 10px 22px -12px rgba(124,13,31,.75); }
+.sbdn-btn-primary::after {
+  content: ''; position: absolute; inset: 0; z-index: -1;
+  background: linear-gradient(110deg, transparent 35%, rgba(255,236,200,.28) 50%, transparent 65%);
+  transform: translateX(-110%); transition: transform .7s ease;
+}
+.sbdn-btn-primary:hover:not(:disabled)::after { transform: translateX(110%); }
+.sbdn-btn-ghost { background: var(--sb-paper); color: var(--sb-ink); border-color: var(--sb-line); }
+.sbdn-btn-ghost:hover:not(:disabled) { border-color: var(--sb-gold); }
+.sbdn-btn-ivory { background: #FBF7F0; color: var(--sb-crimson-2); }
+.sbdn-btn-outline-light { background: transparent; color: #FBF7F0; border-color: rgba(251,247,240,.4); }
+.sbdn-btn-outline-light:hover { background: rgba(251,247,240,.08); }
+.sbdn-btn-muted { background: #EBE3D5; color: var(--sb-muted); }
+.sbdn-btn:focus-visible, .sbdn-focus:focus-visible, .sbdn-field:focus-visible { outline: 2px solid var(--sb-gold); outline-offset: 3px; }
+.sbdn-pulse path { stroke-dasharray: 100; animation: sbdn-beat 3.6s linear infinite; }
+@keyframes sbdn-beat { 0% { stroke-dashoffset: 100; } 55%, 80% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: -100; } }
+.sbdn-live { width: 8px; height: 8px; border-radius: 99px; background: currentColor; display: inline-block; flex-shrink: 0; animation: sbdn-ring 1.8s ease-out infinite; }
+@keyframes sbdn-ring { 0% { box-shadow: 0 0 0 0 rgba(184,23,47,.45); } 100% { box-shadow: 0 0 0 10px rgba(184,23,47,0); } }
+@keyframes sbdn-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .sbdn-pulse path, .sbdn-live, .sbdn-in, .sbdn-in > *, .sbdn-float { animation: none !important; }
+  .sbdn-btn, .sbdn-lift { transition: none !important; }
+}
+html { scroll-behavior: smooth; }
+body { top: 0px !important; }
+.sbdn-page { background: var(--sb-ivory); color: var(--sb-ink); font-family: var(--sb-sans); line-height: 1.6; width: 100%; overflow-x: clip; }
+.sbdn-wrap { max-width: 1320px; margin-left: auto; margin-right: auto; padding-left: clamp(18px,5vw,64px); padding-right: clamp(18px,5vw,64px); width: 100%; }
+.sbdn-pad { padding-top: clamp(64px,9vw,120px); padding-bottom: clamp(64px,9vw,120px); scroll-margin-top: 72px; }
+.sbdn-header { background: rgba(251,247,240,.9); backdrop-filter: blur(14px); border-bottom: 1px solid var(--sb-line); }
+.sbdn-progress { position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 60; transform-origin: left; transform: scaleX(0); background: linear-gradient(90deg,#7C0D1F,#C21F38,#B8924F); }
+@supports (animation-timeline: scroll()) { .sbdn-progress { animation: sbdn-scroll linear; animation-timeline: scroll(); } }
+@keyframes sbdn-scroll { to { transform: scaleX(1); } }
+.sbdn-drawer { background: var(--sb-ivory); border-top: 1px solid var(--sb-line); max-height: calc(100vh - 72px); overflow-y: auto; animation: sbdn-rise .25s ease both; }
+.sbdn-navlink { background: linear-gradient(var(--sb-gold),var(--sb-gold)) left bottom / 0 1.5px no-repeat; padding-bottom: 4px; transition: background-size .25s ease; }
+.sbdn-navlink:hover { background-size: 100% 1.5px; }
+.sbdn-select { min-height: 42px; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--sb-line); background: var(--sb-paper); color: var(--sb-ink); font-size: 14px; cursor: pointer; }
+.sbdn-dark { background: radial-gradient(90% 120% at 85% 10%, #A3122A 0%, #5C0A17 48%, #2A070D 100%); color: #FBF7F0; }
+.sbdn-h1 { font-family: var(--sb-serif); font-size: clamp(2.35rem,5vw,4.4rem); line-height: 1.07; font-weight: 500; letter-spacing: -.025em; }
+.sbdn-h2 { font-family: var(--sb-serif); font-size: clamp(1.9rem,3.4vw,3rem); line-height: 1.14; font-weight: 500; letter-spacing: -.018em; }
+.sbdn-h3 { font-family: var(--sb-serif); font-size: clamp(1.25rem,1.8vw,1.55rem); line-height: 1.28; font-weight: 600; }
+.sbdn-eyebrow { display: flex; align-items: center; gap: 10px; font-size: 12px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--sb-gold); }
+.sbdn-prose { color: var(--sb-muted); font-size: 17px; line-height: 1.7; max-width: 62ch; }
+.sbdn-dark .sbdn-prose { color: rgba(251,247,240,.8); }
+.sbdn-dark .sbdn-eyebrow { color: var(--sb-gold-soft); }
+.sbdn-arch { border-radius: 999px 999px 28px 28px; overflow: hidden; border: 1px solid rgba(231,211,168,.55); padding: 10px; }
+.sbdn-arch img { border-radius: 999px 999px 20px 20px; }
+.sbdn-float { background: rgba(255,253,249,.95); color: var(--sb-ink); border-radius: 20px; box-shadow: var(--sb-shadow-lg); animation: sbdn-bob 6s ease-in-out infinite; }
+@keyframes sbdn-bob { 50% { transform: translateY(-8px); } }
+.sbdn-in { animation: sbdn-rise .8s ease both; }
+.sbdn-drop { flex-shrink: 0; border-radius: 50% 0 50% 50%; transform: rotate(-45deg); display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg,#C21F38,#6E0A1A); color: #FFF8EE; box-shadow: 0 8px 18px -10px rgba(124,13,31,.8); }
+.sbdn-drop > span { transform: rotate(45deg); font-family: var(--sb-serif); font-weight: 700; }
+.sbdn-float .sbdn-drop { width: 46px; height: 46px; }
+.sbdn-panel { background: var(--sb-paper); border: 1px solid var(--sb-line); border-radius: 24px; box-shadow: var(--sb-shadow); }
+.sbdn-row { background: var(--sb-paper); border: 1px solid var(--sb-line); border-radius: 16px; transition: border-color .2s ease, transform .2s ease; }
+.sbdn-row:hover { border-color: var(--sb-gold); transform: translateX(4px); }
+.sbdn-photo { border-radius: 28px; overflow: hidden; box-shadow: var(--sb-shadow-lg); }
+.sbdn-photo img { display: block; transition: transform 1s ease; }
+.sbdn-photo:hover img { transform: scale(1.04); }
+.sbdn-year { font-size: clamp(5rem,11vw,9rem); line-height: 1; font-weight: 500; margin: 12px 0; background: linear-gradient(160deg,#C21F38,#5C0A17); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.sbdn-track { height: 10px; border-radius: 99px; background: #EADFCE; overflow: hidden; }
+.sbdn-track-fill { height: 100%; width: 100%; transform-origin: left; transform: scaleX(0); background: linear-gradient(90deg,#7C0D1F,#C21F38,#B8924F); transition: transform 2s ease .3s; }
+.sbdn-fade-up.is-visible .sbdn-track-fill { transform: scaleX(1); }
+.sbdn-tier { border: 1px solid rgba(231,211,168,.25); border-radius: 18px; background: rgba(251,247,240,.06); }
+.sbdn-lift { transition: transform .25s ease, box-shadow .25s ease, border-color .25s ease; }
+.sbdn-lift:hover { transform: translateY(-4px); box-shadow: var(--sb-shadow-lg); border-color: var(--sb-gold-soft); }
+.sbdn-fade-up { opacity: 0; transform: translateY(22px); transition: opacity .7s ease, transform .7s ease; }
+.sbdn-fade-up.is-visible { opacity: 1; transform: none; }
+.sbdn-fade-up.sbdn-lift.is-visible:hover { transform: translateY(-4px); }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .sbdn-fade-up { opacity: 1; transform: none; transition: none; }
+  .sbdn-track-fill { transform: scaleX(1); transition: none; }
+}
+`;
+
+function PulseLine({ className = '', color = '#E7D3A8' }) {
+  return (
+    <svg className={`sbdn-pulse ${className}`} viewBox="0 0 400 40" preserveAspectRatio="none" fill="none" aria-hidden="true">
+      <path pathLength="100" d="M0 22H120l10-6 8 6h18l8-18 12 34 10-22 8 6h40l10-8 10 8H400" stroke={color} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function CountUp({ value }) {
+  const [shown, setShown] = useState(0);
+  useEffect(() => {
+    const target = Number(value) || 0;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setShown(target);
+      return;
+    }
+    let frame;
+    let start;
+    const step = (now) => {
+      start = start ?? now;
+      const p = Math.min(1, (now - start) / 1400);
+      setShown(Math.round(target * (1 - Math.pow(1 - p, 3))));
+      if (p < 1) frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+  }, [value]);
+  return <span>{shown}</span>;
+}
+
 export default function Home() {
   const [stats, setStats] = useState({ totalDonors: 120, totalHospitals: 15, totalRequests: 45 });
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -61,1005 +188,300 @@ export default function Home() {
     changeLanguage(e.target.value);
   };
 
+  const navLinks = [
+    ['#importance', tr('navWhyDonate', 'Why donate')],
+    ['#history', tr('navLegacy', 'Ethiopian legacy')],
+    ['#donor-welfare', tr('navWelfare', 'Donor welfare')],
+    ['#how-it-works', tr('navOperations', 'Operations')],
+  ];
+
+  const languageSelect = (
+    <select aria-label="Select language" value={lang} onChange={handleLanguageChange} className="sbdn-select sbdn-focus">
+      <option value="en">English</option>
+      <option value="am">አማርኛ</option>
+      <option value="om">Afaan Oromoo</option>
+    </select>
+  );
+
   return (
     <div className="sbdn-page min-h-screen flex flex-col justify-between">
-      <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap');
+      <style>{SBDN_CSS}</style>
 
-        :root {
-          --sbdn-bg: #F5EEE2;
-          --sbdn-bg-alt: #EDE5D5;
-          --sbdn-primary: #B91C1C;
-          --sbdn-primary-hover: #991B1B;
-          --sbdn-text: #1E2421;
-          --sbdn-muted: #55605B;
-          --sbdn-border: #DDD5C5;
-          --sbdn-track: #B9C7BC;
-          --sbdn-radius-btn: 12px;
-          --sbdn-radius-card: 18px;
-          --sbdn-radius-tile: 14px;
-          --sbdn-font-serif: 'Fraunces', Georgia, serif;
-          --sbdn-font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-          --sbdn-gutter: clamp(20px, 10vw, 152px);
-          --sbdn-max-w: 1520px;
-        }
+      <div className="sbdn-progress" aria-hidden="true" />
 
-        html {
-          scroll-behavior: smooth;
-        }
-
-        body {
-          top: 0px !important;
-        }
-
-        .sbdn-page {
-          background-color: var(--sbdn-bg);
-          color: var(--sbdn-text);
-          font-family: var(--sbdn-font-sans);
-          font-size: 18px;
-          line-height: 1.6;
-          width: 100%;
-          max-width: 100%;
-          overflow-x: clip;
-        }
-
-        .sbdn-serif {
-          font-family: var(--sbdn-font-serif);
-        }
-
-        .sbdn-wrap {
-          max-width: var(--sbdn-max-w);
-          margin-left: auto;
-          margin-right: auto;
-          padding-left: var(--sbdn-gutter);
-          padding-right: var(--sbdn-gutter);
-          width: 100%;
-        }
-
-        .sbdn-section-pad {
-          padding-top: 64px;
-          padding-bottom: 64px;
-        }
-
-        @media (min-width: 1024px) {
-          .sbdn-section-pad {
-            padding-top: 104px;
-            padding-bottom: 104px;
-          }
-        }
-
-        .sbdn-h1 {
-          font-family: var(--sbdn-font-serif);
-          font-size: clamp(2.2rem, 4.4vw, 4.25rem);
-          line-height: 1.1;
-          font-weight: 600;
-          letter-spacing: -0.02em;
-          color: var(--sbdn-text);
-        }
-
-        .sbdn-h2 {
-          font-family: var(--sbdn-font-serif);
-          font-size: clamp(1.85rem, 3.2vw, 3rem);
-          line-height: 1.16;
-          font-weight: 600;
-          letter-spacing: -0.015em;
-          color: var(--sbdn-text);
-        }
-
-        .sbdn-h3 {
-          font-family: var(--sbdn-font-serif);
-          font-size: clamp(1.25rem, 1.8vw, 1.55rem);
-          line-height: 1.28;
-          font-weight: 600;
-          color: var(--sbdn-text);
-        }
-
-        .sbdn-eyebrow {
-          display: inline-flex;
-          align-items: center;
-          gap: 8px;
-          font-family: var(--sbdn-font-sans);
-          font-size: 16px;
-          font-weight: 500;
-          color: var(--sbdn-primary);
-        }
-
-        .sbdn-prose {
-          color: var(--sbdn-muted);
-          font-size: 18px;
-          line-height: 1.6;
-          max-width: 65ch;
-        }
-
-        .sbdn-btn-green {
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-          gap: 10px;
-          height: 56px;
-          padding: 0 28px;
-          background-color: var(--sbdn-primary);
-          color: var(--sbdn-bg);
-          border: 1px solid var(--sbdn-primary);
-          border-radius: var(--sbdn-radius-btn);
-          font-weight: 600;
-          font-size: 16px;
-          transition: background-color 150ms ease, border-color 150ms ease;
-          cursor: pointer;
-          white-space: nowrap;
-        }
-
-        .sbdn-btn-green:hover {
-          background-color: var(--sbdn-primary-hover);
-          border-color: var(--sbdn-primary-hover);
-        }
-
-        .sbdn-btn-cream-outline {
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-          gap: 10px;
-          height: 56px;
-          padding: 0 28px;
-          background-color: var(--sbdn-bg);
-          color: var(--sbdn-text);
-          border: 1px solid var(--sbdn-border);
-          border-radius: var(--sbdn-radius-btn);
-          font-weight: 600;
-          font-size: 16px;
-          transition: background-color 150ms ease, border-color 150ms ease;
-          cursor: pointer;
-          white-space: nowrap;
-        }
-
-        .sbdn-btn-cream-outline:hover {
-          background-color: var(--sbdn-bg-alt);
-          border-color: var(--sbdn-primary);
-        }
-
-        .sbdn-tile {
-          width: 44px;
-          height: 44px;
-          border-radius: var(--sbdn-radius-tile);
-          background-color: var(--sbdn-bg-alt);
-          border: 1px solid var(--sbdn-border);
-          color: var(--sbdn-primary);
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-          flex-shrink: 0;
-        }
-
-        .sbdn-photo {
-          border-radius: var(--sbdn-radius-card);
-          border: 1px solid var(--sbdn-border);
-          object-fit: cover;
-          width: 100%;
-          display: block;
-        }
-
-        .sbdn-focus:focus-visible {
-          outline: 2px solid var(--sbdn-primary);
-          outline-offset: 3px;
-        }
-
-        .sbdn-fade-up {
-          opacity: 0;
-          transform: translateY(16px);
-          transition: opacity 550ms ease, transform 550ms ease;
-        }
-
-        .sbdn-fade-up.is-visible {
-          opacity: 1;
-          transform: translateY(0);
-        }
-
-        @media (prefers-reduced-motion: reduce) {
-          .sbdn-fade-up {
-            opacity: 1;
-            transform: none;
-            transition: none;
-          }
-        }
-      `}</style>
-
-      {/* 1. STICKY HEADER */}
-      <header
-        className="sticky top-0 z-50"
-        style={{
-          backgroundColor: 'rgba(245, 238, 226, 0.96)',
-          backdropFilter: 'blur(12px)',
-          borderBottom: '1px solid var(--sbdn-border)',
-        }}
-      >
-        <div className="sbdn-wrap py-4 flex items-center justify-between gap-3">
-          <Link to="/" className="flex items-center gap-3.5 min-w-0">
-            <div
-              className="rounded-[14px] flex items-center justify-center shrink-0"
-              style={{
-                width: '64px',
-                height: '64px',
-                backgroundColor: '#FAF6EF',
-                color: '#B91C1C',
-              }}
-            >
-              <svg width="30" height="30" viewBox="0 0 24 24" fill="#B91C1C" stroke="#B91C1C" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" />
-              </svg>
-            </div>
-            <div className="min-w-0">
-              <span className="sbdn-serif block font-bold text-xl leading-tight truncate" style={{ color: 'var(--sbdn-text)' }}>
-                {t('sbdnEnterprise')}
+      <header className="sbdn-header sticky top-0 z-50">
+        <div className="sbdn-wrap py-3 flex items-center justify-between gap-3">
+          <Link to="/" className="sbdn-focus flex items-center gap-3 min-w-0">
+            <span className="sbdn-drop w-9 h-9 sm:w-11 sm:h-11"><span aria-hidden="true">+</span></span>
+            <span className="min-w-0">
+              <span className="sbdn-serif block font-semibold text-lg sm:text-xl leading-tight truncate">
+                <span className="sm:hidden">{tr('sbdnShort', 'SBDN')}</span>
+                <span className="hidden sm:inline">{t('sbdnEnterprise')}</span>
               </span>
-              <span className="block text-xs font-medium tracking-wide truncate" style={{ color: 'var(--sbdn-muted)' }}>
+              <span className="hidden sm:block text-[11px] tracking-[.16em] uppercase truncate" style={{ color: 'var(--sb-gold)' }}>
                 {tr('navSubtitle', 'Ethiopian National Health Grid')}
               </span>
-            </div>
+            </span>
           </Link>
 
-          <nav aria-label="Main Navigation" className="hidden lg:flex items-center gap-8 text-base font-medium">
-            <a href="#importance" className="sbdn-focus transition-opacity hover:opacity-75" style={{ color: 'var(--sbdn-text)' }}>
-              {tr('navWhyDonate', 'Why donate')}
-            </a>
-            <a href="#history" className="sbdn-focus transition-opacity hover:opacity-75" style={{ color: 'var(--sbdn-text)' }}>
-              {tr('navLegacy', 'Ethiopian legacy')}
-            </a>
-            <a href="#donor-welfare" className="sbdn-focus transition-opacity hover:opacity-75" style={{ color: 'var(--sbdn-text)' }}>
-              {tr('navWelfare', 'Donor welfare')}
-            </a>
-            <a href="#how-it-works" className="sbdn-focus transition-opacity hover:opacity-75" style={{ color: 'var(--sbdn-text)' }}>
-              {tr('navOperations', 'Operations')}
-            </a>
+          <nav aria-label="Main Navigation" className="hidden xl:flex items-center gap-8 text-sm font-medium">
+            {navLinks.map(([href, label]) => <a key={href} href={href} className="sbdn-navlink sbdn-focus">{label}</a>)}
           </nav>
 
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-            {/* Desktop Language Switcher */}
-            <div className="relative hidden md:inline-flex items-center">
-              <select
-                aria-label="Select language"
-                value={lang}
-                onChange={handleLanguageChange}
-                className="sbdn-focus appearance-none cursor-pointer text-sm font-medium pl-4 pr-9 py-2.5 rounded-full"
-                style={{
-                  backgroundColor: 'var(--sbdn-bg-alt)',
-                  color: 'var(--sbdn-text)',
-                  border: '1px solid var(--sbdn-border)',
-                }}
-              >
-                <option value="en">English</option>
-                <option value="am">አማርኛ</option>
-                <option value="om">Afaan Oromoo</option>
-              </select>
-              <svg
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.75"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                className="pointer-events-none absolute right-3"
-                style={{ color: 'var(--sbdn-primary)' }}
-                aria-hidden="true"
-              >
-                <path d="m6 9 6 6 6-6" />
-              </svg>
-            </div>
-
-            <Link
-              to="/login"
-              className="sbdn-focus hidden md:inline-block text-base font-medium px-3 py-2 transition-opacity hover:opacity-75"
-              style={{ color: 'var(--sbdn-text)' }}
-            >
-              {t('signIn')}
+            <div className="hidden md:block">{languageSelect}</div>
+            <Link to="/login" className="sbdn-navlink sbdn-focus hidden md:inline-block text-sm font-semibold">{t('signIn')}</Link>
+            <Link to="/register" className="sbdn-btn sbdn-btn-primary inline-flex px-4 sm:px-6">
+              <span className="sm:hidden">{tr('registerShort', 'Register')}</span>
+              <span className="hidden sm:inline">{tr('becomeDonor', 'Become a donor')}</span>
             </Link>
-
-            <Link
-              to="/register"
-              className="sbdn-btn-green sbdn-focus !h-12 sm:!h-14 !px-4 sm:!px-6 !text-sm sm:!text-base"
-            >
-              {tr('becomeDonor', 'Become a donor')}
-            </Link>
-
             <button
               type="button"
               aria-label={mobileMenuOpen ? t('close') : 'Open menu'}
               aria-expanded={mobileMenuOpen}
               onClick={() => setMobileMenuOpen((prev) => !prev)}
-              className="sbdn-focus lg:hidden w-12 h-12 flex items-center justify-center rounded-xl cursor-pointer shrink-0"
-              style={{
-                backgroundColor: 'var(--sbdn-bg-alt)',
-                border: '1px solid var(--sbdn-border)',
-                color: 'var(--sbdn-text)',
-              }}
+              className="sbdn-btn sbdn-btn-ghost inline-flex xl:hidden w-12 text-xl"
             >
-              {mobileMenuOpen ? (
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d="M18 6 6 18M6 6l12 12" />
-                </svg>
-              ) : (
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <line x1="4" x2="20" y1="12" y2="12" />
-                  <line x1="4" x2="20" y1="6" y2="6" />
-                  <line x1="4" x2="20" y1="18" y2="18" />
-                </svg>
-              )}
+              <span aria-hidden="true">{mobileMenuOpen ? '✕' : '☰'}</span>
             </button>
           </div>
         </div>
 
-        {/* Mobile Drawer */}
         {mobileMenuOpen && (
-          <div
-            className="lg:hidden px-6 py-6 space-y-5"
-            style={{
-              backgroundColor: 'var(--sbdn-bg)',
-              borderTop: '1px solid var(--sbdn-border)',
-            }}
-          >
-            <nav aria-label="Mobile Navigation" className="flex flex-col space-y-3 text-base font-medium">
-              <a href="#importance" onClick={() => setMobileMenuOpen(false)} className="py-1" style={{ color: 'var(--sbdn-text)' }}>
-                {tr('navWhyDonate', 'Why donate')}
-              </a>
-              <a href="#history" onClick={() => setMobileMenuOpen(false)} className="py-1" style={{ color: 'var(--sbdn-text)' }}>
-                {tr('navLegacy', 'Ethiopian legacy')}
-              </a>
-              <a href="#donor-welfare" onClick={() => setMobileMenuOpen(false)} className="py-1" style={{ color: 'var(--sbdn-text)' }}>
-                {tr('navWelfare', 'Donor welfare')}
-              </a>
-              <a href="#how-it-works" onClick={() => setMobileMenuOpen(false)} className="py-1" style={{ color: 'var(--sbdn-text)' }}>
-                {tr('navOperations', 'Operations')}
-              </a>
+          <div className="sbdn-drawer xl:hidden px-6 py-4">
+            <nav aria-label="Mobile Navigation" className="flex flex-col">
+              {navLinks.map(([href, label]) => (
+                <a key={href} href={href} onClick={() => setMobileMenuOpen(false)} className="sbdn-serif text-xl py-3" style={{ borderBottom: '1px solid var(--sb-line)' }}>
+                  {label}
+                </a>
+              ))}
             </nav>
-
-            <div className="pt-4 flex items-center justify-between gap-4" style={{ borderTop: '1px solid var(--sbdn-border)' }}>
-              <div className="relative inline-flex items-center">
-                <select
-                  aria-label="Select language"
-                  value={lang}
-                  onChange={handleLanguageChange}
-                  className="sbdn-focus appearance-none cursor-pointer text-sm font-medium pl-4 pr-9 py-2.5 rounded-full"
-                  style={{
-                    backgroundColor: 'var(--sbdn-bg-alt)',
-                    color: 'var(--sbdn-text)',
-                    border: '1px solid var(--sbdn-border)',
-                  }}
-                >
-                  <option value="en">English</option>
-                  <option value="am">አማርኛ</option>
-                  <option value="om">Afaan Oromoo</option>
-                </select>
-                <svg
-                  width="16"
-                  height="16"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.75"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  className="pointer-events-none absolute right-3"
-                  style={{ color: 'var(--sbdn-primary)' }}
-                  aria-hidden="true"
-                >
-                  <path d="m6 9 6 6 6-6" />
-                </svg>
-              </div>
-
-              <Link
-                to="/login"
-                onClick={() => setMobileMenuOpen(false)}
-                className="text-base font-semibold"
-                style={{ color: 'var(--sbdn-primary)' }}
-              >
-                {t('signIn')} →
-              </Link>
+            <div className="pt-4 flex items-center justify-between gap-4">
+              {languageSelect}
+              <Link to="/login" className="font-semibold" style={{ color: 'var(--sb-crimson)' }}>{t('signIn')} →</Link>
             </div>
           </div>
         )}
       </header>
 
       <main>
-        {/* 2. HERO SECTION */}
-        <section id="about" className="sbdn-section-pad">
-          <div className="sbdn-wrap grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-center">
-            <div className="lg:col-span-7 space-y-6 sbdn-fade-up">
-              <div className="sbdn-eyebrow">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
-                  <path d="M3.22 12H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27" />
-                </svg>
-                <span>{tr('heroEyebrow', 'National blood and emergency coordination grid')}</span>
-              </div>
-
-              <h1 className="sbdn-h1">
-                {tr('heroTitle', 'When a hospital runs short, a verified donor nearby is already on standby.')}
-              </h1>
-
+        {/* HERO */}
+        <section id="about" className="sbdn-dark sbdn-pad relative overflow-hidden">
+          <div className="sbdn-wrap grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+            <div className="lg:col-span-7 space-y-6 sbdn-in">
+              <p className="sbdn-eyebrow"><span className="sbdn-live" />{tr('heroEyebrow', 'National blood and emergency coordination grid')}</p>
+              <h1 className="sbdn-h1">{tr('heroTitle', 'When a hospital runs short, a verified donor nearby is already on standby.')}</h1>
               <p className="sbdn-prose">
-                {tr(
-                  'heroDesc',
-                  "The Smart Blood Donation Network (SBDN) connects regional hospitals with verified standby donors across Ethiopia. Requests reach the right people in moments, so surgery, trauma care and maternal emergencies don't wait on a phone tree."
-                )}
+                {tr('heroDesc', "The Smart Blood Donation Network (SBDN) connects regional hospitals with verified standby donors across Ethiopia. Requests reach the right people in moments, so surgery, trauma care and maternal emergencies don't wait on a phone tree.")}
               </p>
-
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4 pt-2">
-                <Link to="/register" className="sbdn-btn-green sbdn-focus">
-                  <span>{tr('registerAsDonorShort', 'Register as donor')}</span>
-                  <span aria-hidden="true">→</span>
+              <div className="flex flex-col sm:flex-row gap-3 pt-2">
+                <Link to="/register" className="sbdn-btn sbdn-btn-ivory inline-flex px-8" style={{ minHeight: 56, fontSize: 16 }}>
+                  {tr('registerAsDonorShort', 'Register as donor')} <span aria-hidden="true">→</span>
                 </Link>
-                <Link to="/login" className="sbdn-btn-cream-outline sbdn-focus">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" style={{ color: 'var(--sbdn-primary)' }} aria-hidden="true">
-                    <rect width="16" height="20" x="4" y="2" rx="2" ry="2" />
-                    <path d="M9 22v-4h6v4M8 6h.01M16 6h.01M12 6h.01M12 10h.01M12 14h.01M16 10h.01M16 14h.01M8 10h.01M8 14h.01" />
-                  </svg>
-                  <span>{tr('hospitalPortalAccess', 'Hospital portal access')}</span>
+                <Link to="/login" className="sbdn-btn sbdn-btn-outline-light inline-flex px-8" style={{ minHeight: 56, fontSize: 16 }}>
+                  {tr('hospitalPortalAccess', 'Hospital portal access')}
                 </Link>
               </div>
             </div>
 
-            <div className="lg:col-span-5 relative pb-8 sbdn-fade-up">
-              <img
-                src="https://images.unsplash.com/photo-1615461066841-6116e61058f4?auto=format&fit=crop&q=80&w=1000"
-                alt="Gloved medical professional preparing blood donation vials and donor arm care"
-                className="sbdn-photo h-[400px] sm:h-[520px]"
-              />
-
-              <div
-                className="relative sm:absolute sm:bottom-0 sm:left-6 sm:right-6 -mt-8 mx-4 sm:mx-0 p-5 flex items-center justify-between gap-4"
-                style={{
-                  backgroundColor: 'var(--sbdn-bg)',
-                  border: '1px solid var(--sbdn-border)',
-                  borderRadius: '18px',
-                  boxShadow: '0 14px 30px -12px rgba(30, 36, 33, 0.14)',
-                }}
-              >
-                <div className="flex items-center gap-3.5 min-w-0">
-                  <span className="sbdn-tile">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2" />
-                    </svg>
-                  </span>
-                  <div className="min-w-0">
-                    <p className="text-xs font-medium uppercase tracking-wider truncate" style={{ color: 'var(--sbdn-muted)' }}>
-                      {tr('exampleEmergencyRequest', 'Example emergency request')}
-                    </p>
-                    <p className="sbdn-serif text-lg font-semibold truncate" style={{ color: 'var(--sbdn-text)' }}>
-                      {tr('bloodGroupONegative', 'Blood group O-negative')}
-                    </p>
-                  </div>
+            <div className="lg:col-span-5 relative sbdn-in">
+              <div className="sbdn-arch">
+                <img
+                  src="https://images.unsplash.com/photo-1615461066841-6116e61058f4?auto=format&fit=crop&q=80&w=1000"
+                  alt="Gloved medical professional preparing blood donation vials and donor arm care"
+                  className="w-full h-[380px] sm:h-[540px] object-cover"
+                />
+              </div>
+              <div className="sbdn-float absolute left-3 right-3 sm:-left-6 sm:right-10 bottom-4 p-4 flex items-center gap-4">
+                <span className="sbdn-drop"><span>O−</span></span>
+                <div className="min-w-0">
+                  <p className="text-[11px] font-semibold uppercase tracking-widest truncate" style={{ color: 'var(--sb-muted)' }}>
+                    {tr('exampleEmergencyRequest', 'Example emergency request')}
+                  </p>
+                  <p className="sbdn-serif text-lg font-semibold truncate">{tr('bloodGroupONegative', 'Blood group O-negative')}</p>
                 </div>
+                <span className="sbdn-live ml-auto" style={{ color: 'var(--sb-crimson)' }} />
               </div>
             </div>
           </div>
+          <PulseLine className="w-full h-16 mt-10 -mb-8 opacity-60" />
         </section>
 
-        {/* 3. STATS STRIP */}
-        <section
-          aria-label="Live Metrics"
-          style={{
-            borderTop: '1px solid var(--sbdn-border)',
-            borderBottom: '1px solid var(--sbdn-border)',
-          }}
-        >
-          <div className="sbdn-wrap">
-            <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-[#DDD5C5]">
-              <div className="py-10 md:py-12 md:pr-10 space-y-2 sbdn-fade-up">
-                <p className="text-base font-medium" style={{ color: 'var(--sbdn-muted)' }}>
-                  {tr('statDonorsLabel', 'Active standby donors')}
+        {/* STATS */}
+        <section aria-label="Live Metrics" className="sbdn-wrap" style={{ marginTop: -28, position: 'relative' }}>
+          <div className="sbdn-panel grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-[#E6DCCB]">
+            {[
+              [tr('statDonorsLabel', 'Active standby donors'), stats.totalDonors || 120, tr('statDonorsSub', 'Verified and ready to respond')],
+              [tr('statHospitalsLabel', 'Partner hospitals'), stats.totalHospitals || 15, tr('statHospitalsSub', 'Inter-hospital blood exchange')],
+              [tr('statEmergenciesLabel', 'Emergencies handled'), stats.totalRequests || 45, tr('statEmergenciesSub', 'Lives saved and stock replenished')],
+            ].map(([label, value, sub]) => (
+              <div key={label} className="p-6 md:p-8 text-center">
+                <p className="text-[11px] font-bold uppercase tracking-[.14em]" style={{ color: 'var(--sb-muted)' }}>{label}</p>
+                <p className="sbdn-serif font-semibold my-2 leading-none" style={{ fontSize: 'clamp(2.75rem,5vw,4rem)', color: 'var(--sb-crimson)' }}>
+                  <CountUp value={value} />+
                 </p>
-                <h3
-                  className="sbdn-serif font-semibold leading-none"
-                  style={{ fontSize: 'clamp(2.75rem, 4vw, 3.75rem)', color: 'var(--sbdn-primary)' }}
-                >
-                  {stats.totalDonors || 120}+
-                </h3>
-                <div className="flex items-center gap-2 pt-2 text-sm font-medium" style={{ color: 'var(--sbdn-primary)' }}>
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <circle cx="12" cy="12" r="10" />
-                    <path d="m9 12 2 2 4-4" />
-                  </svg>
-                  <span>{tr('statDonorsSub', 'Verified and ready to respond')}</span>
-                </div>
+                <p className="text-sm" style={{ color: 'var(--sb-muted)' }}>{sub}</p>
               </div>
-
-              <div className="py-10 md:py-12 md:px-10 space-y-2 sbdn-fade-up">
-                <p className="text-base font-medium" style={{ color: 'var(--sbdn-muted)' }}>
-                  {tr('statHospitalsLabel', 'Partner hospitals')}
-                </p>
-                <h3
-                  className="sbdn-serif font-semibold leading-none"
-                  style={{ fontSize: 'clamp(2.75rem, 4vw, 3.75rem)', color: 'var(--sbdn-primary)' }}
-                >
-                  {stats.totalHospitals || 15}+
-                </h3>
-                <div className="flex items-center gap-2 pt-2 text-sm font-medium" style={{ color: 'var(--sbdn-primary)' }}>
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <path d="M8 3 4 7l4 4M4 7h16M16 21l4-4-4-4M20 17H4" />
-                  </svg>
-                  <span>{tr('statHospitalsSub', 'Inter-hospital blood exchange')}</span>
-                </div>
-              </div>
-
-              <div className="py-10 md:py-12 md:pl-10 space-y-2 sbdn-fade-up">
-                <p className="text-base font-medium" style={{ color: 'var(--sbdn-muted)' }}>
-                  {tr('statEmergenciesLabel', 'Emergencies handled')}
-                </p>
-                <h3
-                  className="sbdn-serif font-semibold leading-none"
-                  style={{ fontSize: 'clamp(2.75rem, 4vw, 3.75rem)', color: 'var(--sbdn-primary)' }}
-                >
-                  {stats.totalRequests || 45}+
-                </h3>
-                <div className="flex items-center gap-2 pt-2 text-sm font-medium" style={{ color: 'var(--sbdn-primary)' }}>
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
-                    <path d="M3.22 12H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27" />
-                  </svg>
-                  <span>{tr('statEmergenciesSub', 'Lives saved and stock replenished')}</span>
-                </div>
-              </div>
-            </div>
+            ))}
           </div>
         </section>
 
-        {/* 4. WHY BLOOD DONATION MATTERS */}
-        <section id="importance" className="sbdn-section-pad">
-          <div className="sbdn-wrap grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-center">
-            <div className="lg:col-span-6 lg:order-2 space-y-6 sbdn-fade-up">
-              <div className="sbdn-eyebrow">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" />
-                </svg>
-                <span>{tr('importanceEyebrow', 'National health priority')}</span>
-              </div>
-
+        {/* WHY */}
+        <section id="importance" className="sbdn-pad">
+          <div className="sbdn-wrap grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-20 items-center">
+            <div className="lg:order-2 space-y-5 sbdn-fade-up">
+              <p className="sbdn-eyebrow">{tr('importanceEyebrow', 'National health priority')}</p>
               <h2 className="sbdn-h2">{tr('importanceTitle', 'Why blood donation matters in Ethiopia')}</h2>
-
-              <p className="sbdn-prose">
-                {tr(
-                  'importanceP1',
-                  'Blood is an irreplaceable medical lifeline. Across Addis Ababa and regional healthcare centers, constant blood supplies are urgently needed to treat surgical trauma, postpartum hemorrhage, childhood anemia, and chronic hematological disorders.'
-                )}
-              </p>
-
-              <p className="sbdn-prose">
-                {tr(
-                  'importanceP2',
-                  'Because whole blood has a limited shelf life (typically 35 to 42 days), maintaining a steady, uninterrupted reserve requires continuous voluntary mobilization rather than relying solely on emergency replacement during crises.'
-                )}
-              </p>
-
-              <div className="divide-y divide-[#DDD5C5]" style={{ borderTop: '1px solid var(--sbdn-border)', borderBottom: '1px solid var(--sbdn-border)' }}>
-                <div className="py-4 flex items-center gap-4">
-                  <span className="sbdn-tile">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2" />
-                    </svg>
-                  </span>
-                  <span className="text-base font-medium" style={{ color: 'var(--sbdn-text)' }}>
-                    {tr('importanceBullet1', 'Immediate availability for emergency trauma and major surgery units.')}
-                  </span>
-                </div>
-
-                <div className="py-4 flex items-center gap-4">
-                  <span className="sbdn-tile">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
-                    </svg>
-                  </span>
-                  <span className="text-base font-medium" style={{ color: 'var(--sbdn-text)' }}>
-                    {tr('importanceBullet2', 'Lower maternal mortality risk when childbirth complications arise.')}
-                  </span>
-                </div>
-
-                <div className="py-4 flex items-center gap-4">
-                  <span className="sbdn-tile">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" />
-                    </svg>
-                  </span>
-                  <span className="text-base font-medium" style={{ color: 'var(--sbdn-text)' }}>
-                    {tr('importanceBullet3', 'Platelets and plasma components for cancer and oncology patients.')}
-                  </span>
-                </div>
-              </div>
+              <p className="sbdn-prose">{tr('importanceP1', 'Blood is an irreplaceable medical lifeline. Across Addis Ababa and regional healthcare centers, constant blood supplies are urgently needed to treat surgical trauma, postpartum hemorrhage, childhood anemia, and chronic hematological disorders.')}</p>
+              <p className="sbdn-prose">{tr('importanceP2', 'Because whole blood has a limited shelf life (typically 35 to 42 days), maintaining a steady, uninterrupted reserve requires continuous voluntary mobilization rather than relying solely on emergency replacement during crises.')}</p>
+              <ul className="space-y-3 pt-2">
+                {[
+                  ['🚑', tr('importanceBullet1', 'Immediate availability for emergency trauma and major surgery units.')],
+                  ['🤱', tr('importanceBullet2', 'Lower maternal mortality risk when childbirth complications arise.')],
+                  ['🧬', tr('importanceBullet3', 'Platelets and plasma components for cancer and oncology patients.')],
+                ].map(([icon, text]) => (
+                  <li key={icon} className="sbdn-row flex items-center gap-4 p-4">
+                    <span className="text-2xl" aria-hidden="true">{icon}</span>
+                    <span className="text-[15px] font-medium">{text}</span>
+                  </li>
+                ))}
+              </ul>
             </div>
-
-            <figure className="lg:col-span-6 lg:order-1 space-y-4 sbdn-fade-up">
-              <img
-                src="https://images.unsplash.com/photo-1584515979956-d9f6e5d09982?auto=format&fit=crop&q=80&w=1000"
-                alt="Medical staff and community blood donors during a voluntary drive"
-                className="sbdn-photo h-[360px] sm:h-[460px]"
-              />
-              <figcaption className="text-base">
-                <strong className="font-semibold" style={{ color: 'var(--sbdn-text)' }}>
-                  {tr('importanceCaptionTitle', 'Voluntary solidarity.')}
-                </strong>{' '}
-                <span style={{ color: 'var(--sbdn-muted)' }}>
-                  {tr('importanceCaptionBody', 'Community blood drives are the cornerstone of a safe national health system.')}
-                </span>
+            <figure className="lg:order-1 space-y-4 sbdn-fade-up">
+              <div className="sbdn-photo">
+                <img src="https://images.unsplash.com/photo-1584515979956-d9f6e5d09982?auto=format&fit=crop&q=80&w=1000" alt="Medical staff and community blood donors during a voluntary drive" className="w-full h-[320px] sm:h-[560px] object-cover" />
+              </div>
+              <figcaption className="text-sm">
+                <strong>{tr('importanceCaptionTitle', 'Voluntary solidarity.')}</strong>{' '}
+                <span style={{ color: 'var(--sb-muted)' }}>{tr('importanceCaptionBody', 'Community blood drives are the cornerstone of a safe national health system.')}</span>
               </figcaption>
             </figure>
           </div>
         </section>
 
-        {/* 5. ETHIOPIAN LEGACY */}
-        <section
-          id="history"
-          className="sbdn-section-pad"
-          style={{
-            backgroundColor: 'var(--sbdn-bg-alt)',
-            borderTop: '1px solid var(--sbdn-border)',
-            borderBottom: '1px solid var(--sbdn-border)',
-          }}
-        >
-          <div className="sbdn-wrap space-y-16">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-16 items-start sbdn-fade-up">
-              <div className="lg:col-span-5 space-y-3">
-                <div className="sbdn-eyebrow">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <line x1="3" x2="21" y1="22" y2="22" />
-                    <line x1="6" x2="6" y1="18" y2="11" />
-                    <line x1="10" x2="10" y1="18" y2="11" />
-                    <line x1="14" x2="14" y1="18" y2="11" />
-                    <line x1="18" x2="18" y1="18" y2="11" />
-                    <polygon points="12 2 20 7 4 7" />
-                  </svg>
-                  <span>{tr('historyEyebrow', 'Ethiopian humanitarian legacy')}</span>
-                </div>
-                <p
-                  className="sbdn-serif font-semibold leading-none pt-1"
-                  style={{ fontSize: 'clamp(3.25rem, 6vw, 5.5rem)', color: 'var(--sbdn-primary)' }}
-                >
-                  1969
-                </p>
-                <h2 className="sbdn-h2 pt-2">{tr('historyTitle', 'Building on decades of blood banking history')}</h2>
+        {/* LEGACY */}
+        <section id="history" className="sbdn-pad" style={{ background: 'var(--sb-cream)' }}>
+          <div className="sbdn-wrap space-y-12">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 sbdn-fade-up">
+              <div className="lg:col-span-5">
+                <p className="sbdn-eyebrow">{tr('historyEyebrow', 'Ethiopian humanitarian legacy')}</p>
+                <p className="sbdn-serif sbdn-year">1969</p>
+                <h2 className="sbdn-h2">{tr('historyTitle', 'Building on decades of blood banking history')}</h2>
               </div>
-
-              <div className="lg:col-span-7 space-y-6 lg:pt-8">
-                <p className="sbdn-prose">
-                  {tr(
-                    'historyP1',
-                    'Blood banking in Ethiopia traces its roots to 1969, when services were first established under the Ethiopian Red Cross Society (ERCS), and humanitarian organizations and government health bureaus have since worked side by side to widen collection and awareness.'
-                  )}
-                </p>
-                <p className="sbdn-prose">
-                  {tr(
-                    'historyP2',
-                    'SBDN builds on that heritage with real-time web sockets, automated inventory synchronization and direct donor dispatch.'
-                  )}
-                </p>
+              <div className="lg:col-span-7 space-y-5 lg:pt-10">
+                <p className="sbdn-prose">{tr('historyP1', 'Blood banking in Ethiopia traces its roots to 1969, when services were first established under the Ethiopian Red Cross Society (ERCS), and humanitarian organizations and government health bureaus have since worked side by side to widen collection and awareness.')}</p>
+                <p className="sbdn-prose">{tr('historyP2', 'SBDN builds on that heritage with real-time web sockets, automated inventory synchronization and direct donor dispatch.')}</p>
               </div>
             </div>
-
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-center">
-              <div className="lg:col-span-6 divide-y divide-[#DDD5C5] sbdn-fade-up" style={{ borderTop: '1px solid var(--sbdn-border)', borderBottom: '1px solid var(--sbdn-border)' }}>
-                <div className="py-6 flex items-start gap-4">
-                  <span className="sbdn-tile mt-0.5">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <line x1="3" x2="21" y1="22" y2="22" />
-                      <line x1="6" x2="6" y1="18" y2="11" />
-                      <line x1="10" x2="10" y1="18" y2="11" />
-                      <line x1="14" x2="14" y1="18" y2="11" />
-                      <line x1="18" x2="18" y1="18" y2="11" />
-                      <polygon points="12 2 20 7 4 7" />
-                    </svg>
-                  </span>
-                  <div className="space-y-1">
-                    <h3 className="sbdn-h3">{tr('legacy1Title', 'Institutional growth')}</h3>
-                    <p className="text-base" style={{ color: 'var(--sbdn-muted)' }}>
-                      {tr('legacy1Desc', 'Expanding from centralized clinics to nationwide regional networks.')}
-                    </p>
-                  </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {[
+                ['🏛️', tr('legacy1Title', 'Institutional growth'), tr('legacy1Desc', 'Expanding from centralized clinics to nationwide regional networks.')],
+                ['⚡', tr('legacy2Title', 'Digital modernization'), tr('legacy2Desc', 'Replacing manual phone trees with instant WebSocket emergency pings.')],
+                ['🔬', tr('legacy3Title', 'Laboratory screening'), tr('legacy3Desc', 'Every unit goes through strict serological testing before it is used for transfusion.')],
+              ].map(([icon, title, desc]) => (
+                <div key={icon} className="sbdn-panel sbdn-lift sbdn-fade-up p-6">
+                  <span className="text-3xl" aria-hidden="true">{icon}</span>
+                  <h3 className="sbdn-h3 mt-4">{title}</h3>
+                  <p className="text-[15px] mt-2" style={{ color: 'var(--sb-muted)' }}>{desc}</p>
                 </div>
-
-                <div className="py-6 flex items-start gap-4">
-                  <span className="sbdn-tile mt-0.5">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z" />
-                    </svg>
-                  </span>
-                  <div className="space-y-1">
-                    <h3 className="sbdn-h3">{tr('legacy2Title', 'Digital modernization')}</h3>
-                    <p className="text-base" style={{ color: 'var(--sbdn-muted)' }}>
-                      {tr('legacy2Desc', 'Replacing manual phone trees with instant WebSocket emergency pings.')}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="py-6 flex items-start gap-4">
-                  <span className="sbdn-tile mt-0.5">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <path d="M10 2v7.527a2 2 0 0 1-.211.896L4.72 20.55a1 1 0 0 0 .9 1.45h12.76a1 1 0 0 0 .9-1.45l-5.069-10.127A2 2 0 0 1 14 9.527V2M8.5 2h7M7 16h10" />
-                    </svg>
-                  </span>
-                  <div className="space-y-1">
-                    <h3 className="sbdn-h3">{tr('legacy3Title', 'Laboratory screening')}</h3>
-                    <p className="text-base" style={{ color: 'var(--sbdn-muted)' }}>
-                      {tr('legacy3Desc', 'Every unit goes through strict serological testing before it is used for transfusion.')}
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              <div className="lg:col-span-6 sbdn-fade-up">
-                <img
-                  src="https://images.unsplash.com/photo-1579684385127-1ef15d508118?auto=format&fit=crop&q=80&w=1000"
-                  alt="Clean medical laboratory with technician and blood screening analyzers"
-                  className="sbdn-photo h-[360px] sm:h-[440px]"
-                />
-              </div>
+              ))}
+            </div>
+            <div className="sbdn-photo sbdn-fade-up">
+              <img src="https://images.unsplash.com/photo-1579684385127-1ef15d508118?auto=format&fit=crop&q=80&w=1600" alt="Clean medical laboratory with technician and blood screening analyzers" className="w-full h-[260px] sm:h-[420px] object-cover" />
             </div>
           </div>
         </section>
 
-        {/* 6. DONOR WELFARE & COOLDOWN */}
-        <section id="donor-welfare" className="sbdn-section-pad" style={{ borderBottom: '1px solid var(--sbdn-border)' }}>
-          <div className="sbdn-wrap space-y-16">
-            <div className="max-w-3xl space-y-6 sbdn-fade-up">
-              <div className="sbdn-eyebrow">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" />
-                </svg>
-                <span>{tr('welfareEyebrow', 'Donor welfare & safety protocols')}</span>
-              </div>
-
+        {/* WELFARE */}
+        <section id="donor-welfare" className="sbdn-pad">
+          <div className="sbdn-wrap grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-20 items-start">
+            <div className="space-y-6 sbdn-fade-up">
+              <p className="sbdn-eyebrow">{tr('welfareEyebrow', 'Donor welfare & safety protocols')}</p>
               <h2 className="sbdn-h2">{tr('welfareTitle', 'Protecting donors with a scientific cooldown')}</h2>
-
               <p className="sbdn-prose">
                 {tr('welfareP1Lead', 'Donor health and recovery come first. Donating whole blood is safe, and SBDN enforces a strict')}{' '}
-                <strong className="font-semibold" style={{ color: 'var(--sbdn-text)' }}>
-                  {tr('welfare56Days', '56-day recovery cooldown')}
-                </strong>{' '}
+                <strong style={{ color: 'var(--sb-ink)' }}>{tr('welfare56Days', '56-day recovery cooldown')}</strong>{' '}
                 {tr('welfareP1End', 'automatically after each successful donation.')}
               </p>
-
-              <div className="pt-3 space-y-3">
-                <div className="flex items-center justify-between text-sm font-semibold">
-                  <span style={{ color: 'var(--sbdn-text)' }}>{tr('day0Donation', 'Day 0 · Donation')}</span>
-                  <span style={{ color: 'var(--sbdn-primary)' }}>{tr('day56Eligible', 'Day 56 · Eligible again')}</span>
+              <div className="sbdn-panel p-5 space-y-3">
+                <div className="flex justify-between gap-3 text-sm font-semibold">
+                  <span>{tr('day0Donation', 'Day 0 · Donation')}</span>
+                  <span className="text-right" style={{ color: 'var(--sb-crimson)' }}>{tr('day56Eligible', 'Day 56 · Eligible again')}</span>
                 </div>
-                <div
-                  role="progressbar"
-                  aria-valuenow={30}
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                  aria-label="56-day recovery progress"
-                  className="w-full h-3.5 rounded-full overflow-hidden"
-                  style={{ backgroundColor: 'var(--sbdn-track)' }}
-                >
-                  <div
-                    className="h-full rounded-full"
-                    style={{ width: '30%', backgroundColor: 'var(--sbdn-primary)' }}
-                  />
-                </div>
-                <p className="text-base" style={{ color: 'var(--sbdn-muted)' }}>
-                  {tr(
-                    'welfareP2',
-                    'Your body replenishes red blood cells and iron during this window. SBDN tracks it for you with a personal countdown, and your standby status reopens on its own.'
-                  )}
-                </p>
+                <div className="sbdn-track" aria-hidden="true"><div className="sbdn-track-fill" /></div>
+                <p className="text-sm" style={{ color: 'var(--sb-muted)' }}>{tr('welfareP2', 'Your body replenishes red blood cells and iron during this window. SBDN tracks it for you with a personal countdown, and your standby status reopens on its own.')}</p>
+              </div>
+              <div className="sbdn-photo">
+                <img src="https://images.unsplash.com/photo-1576091160550-2173dba999ef?auto=format&fit=crop&q=80&w=1000" alt="Nurse with a stethoscope checking donor vitals" className="w-full h-[260px] sm:h-[340px] object-cover" />
               </div>
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-center">
-              <div className="lg:col-span-6 space-y-6 sbdn-fade-up">
-                <h3 className="sbdn-h3">{tr('recognitionTitle', 'Recognition that follows your commitment')}</h3>
-                <p className="sbdn-prose">
-                  {tr(
-                    'recognitionDesc',
-                    'A milestone program rewards civic dedication with points, tier badges and community recognition. Each donation earns +50 reward points and moves you up the regional impact leaderboards.'
-                  )}
-                </p>
-
-                <div className="divide-y divide-[#DDD5C5]" style={{ borderTop: '1px solid var(--sbdn-border)', borderBottom: '1px solid var(--sbdn-border)' }}>
-                  <div className="py-4 flex items-center justify-between gap-4">
-                    <div className="flex items-center gap-4">
-                      <span className="sbdn-tile">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                          <circle cx="12" cy="8" r="6" />
-                          <path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11" />
-                        </svg>
-                      </span>
-                      <span className="sbdn-serif text-lg font-semibold" style={{ color: 'var(--sbdn-text)' }}>
-                        {tr('tier1Title', 'Active Hero')}
-                      </span>
-                    </div>
-                    <span className="text-sm font-medium" style={{ color: 'var(--sbdn-muted)' }}>
-                      {tr('tier1Sub', '+50 pts per donation')}
-                    </span>
-                  </div>
-
-                  <div className="py-4 flex items-center justify-between gap-4">
-                    <div className="flex items-center gap-4">
-                      <span className="sbdn-tile">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                          <path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z" />
-                        </svg>
-                      </span>
-                      <span className="sbdn-serif text-lg font-semibold" style={{ color: 'var(--sbdn-text)' }}>
-                        {tr('tier2Title', 'Gold Contributor')}
-                      </span>
-                    </div>
-                    <span className="text-sm font-medium" style={{ color: 'var(--sbdn-muted)' }}>
-                      {tr('tier2Sub', 'Emergency fulfillment')}
-                    </span>
-                  </div>
-
-                  <div className="py-4 flex items-center justify-between gap-4">
-                    <div className="flex items-center gap-4">
-                      <span className="sbdn-tile">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                          <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
-                        </svg>
-                      </span>
-                      <span className="sbdn-serif text-lg font-semibold" style={{ color: 'var(--sbdn-text)' }}>
-                        {tr('tier3Title', 'Elite Lifesaver')}
-                      </span>
-                    </div>
-                    <span className="text-sm font-medium" style={{ color: 'var(--sbdn-muted)' }}>
-                      {tr('tier3Sub', 'National impact tier')}
-                    </span>
+            <div className="sbdn-dark rounded-[28px] p-6 sm:p-10 space-y-5 sbdn-fade-up lg:sticky lg:top-28">
+              <h3 className="sbdn-h3">{tr('recognitionTitle', 'Recognition that follows your commitment')}</h3>
+              <p className="sbdn-prose">{tr('recognitionDesc', 'A milestone program rewards civic dedication with points, tier badges and community recognition. Each donation earns +50 reward points and moves you up the regional impact leaderboards.')}</p>
+              {[
+                ['linear-gradient(135deg,#EBC3A0,#A86B42)', tr('tier1Title', 'Active Hero'), tr('tier1Sub', '+50 pts per donation')],
+                ['linear-gradient(135deg,#F3DFA8,#B8924F)', tr('tier2Title', 'Gold Contributor'), tr('tier2Sub', 'Emergency fulfillment')],
+                ['linear-gradient(135deg,#FFFFFF,#B9BCC8)', tr('tier3Title', 'Elite Lifesaver'), tr('tier3Sub', 'National impact tier')],
+              ].map(([bg, title, sub]) => (
+                <div key={title} className="sbdn-tier flex items-center gap-4 p-4">
+                  <span className="w-11 h-11 rounded-full shrink-0 flex items-center justify-center" style={{ background: bg, color: '#2A070D' }} aria-hidden="true">★</span>
+                  <div className="min-w-0">
+                    <p className="sbdn-serif text-lg font-semibold">{title}</p>
+                    <p className="text-sm" style={{ color: 'rgba(251,247,240,.72)' }}>{sub}</p>
                   </div>
                 </div>
-              </div>
-
-              <div className="lg:col-span-6 sbdn-fade-up">
-                <img
-                  src="https://images.unsplash.com/photo-1576091160550-2173dba999ef?auto=format&fit=crop&q=80&w=1000"
-                  alt="Nurse with a stethoscope checking donor vitals"
-                  className="sbdn-photo h-[360px] sm:h-[440px]"
-                />
-              </div>
+              ))}
             </div>
           </div>
         </section>
 
-        {/* 7. OPERATIONS */}
-        <section id="how-it-works" className="sbdn-section-pad">
-          <div className="sbdn-wrap grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-start">
-            <div className="lg:col-span-5 space-y-5 sbdn-fade-up">
-              <div className="sbdn-eyebrow">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d="M4.8 2.3A.3.3 0 1 0 5 2H4a2 2 0 0 0-2 2v5a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6V4a2 2 0 0 0-2-2h-1a.2.2 0 1 0 .3.3" />
-                  <path d="M8 15v1a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6v-4" />
-                  <circle cx="20" cy="10" r="2" />
-                </svg>
-                <span>{tr('navOperations', 'Operations')}</span>
-              </div>
+        {/* OPERATIONS */}
+        <section id="how-it-works" className="sbdn-pad" style={{ background: 'var(--sb-cream)' }}>
+          <div className="sbdn-wrap space-y-12">
+            <div className="text-center max-w-2xl mx-auto space-y-4 sbdn-fade-up">
+              <p className="sbdn-eyebrow justify-center">{tr('navOperations', 'Operations')}</p>
               <h2 className="sbdn-h2">{tr('opsTitle', 'How the SBDN network works')}</h2>
-              <p className="sbdn-prose">
-                {tr('opsDesc', 'A three-step digital bridge between hospitals and donors, running in real time.')}
-              </p>
+              <p className="sbdn-prose mx-auto">{tr('opsDesc', 'A three-step digital bridge between hospitals and donors, running in real time.')}</p>
+              <PulseLine className="w-full h-10" color="#A3122A" />
             </div>
-
-            <div className="lg:col-span-7 divide-y divide-[#DDD5C5] sbdn-fade-up" style={{ borderTop: '1px solid var(--sbdn-border)', borderBottom: '1px solid var(--sbdn-border)' }}>
-              <div className="py-8 flex items-start gap-6">
-                <span className="sbdn-serif font-semibold leading-none shrink-0 w-10" style={{ fontSize: '40px', color: 'var(--sbdn-primary)' }}>
-                  1
-                </span>
-                <div className="space-y-2">
-                  <h3 className="sbdn-h3">{tr('step1Title', 'Donors register')}</h3>
-                  <p className="text-base" style={{ color: 'var(--sbdn-muted)' }}>
-                    {tr(
-                      'step1Desc',
-                      'Sign up with your blood group, contact details and location coordinates. Switch your standby availability on or off whenever your situation changes.'
-                    )}
-                  </p>
-                </div>
-              </div>
-
-              <div className="py-8 flex items-start gap-6">
-                <span className="sbdn-serif font-semibold leading-none shrink-0 w-10" style={{ fontSize: '40px', color: 'var(--sbdn-primary)' }}>
-                  2
-                </span>
-                <div className="space-y-2">
-                  <h3 className="sbdn-h3">{tr('step2Title', 'Hospitals broadcast')}</h3>
-                  <p className="text-base" style={{ color: 'var(--sbdn-muted)' }}>
-                    {tr(
-                      'step2Desc',
-                      'During a critical shortage, a hospital issues a verified emergency request stating the blood group, the units needed and the urgency level.'
-                    )}
-                  </p>
-                </div>
-              </div>
-
-              <div className="py-8 flex items-start gap-6">
-                <span className="sbdn-serif font-semibold leading-none shrink-0 w-10" style={{ fontSize: '40px', color: 'var(--sbdn-primary)' }}>
-                  3
-                </span>
-                <div className="space-y-2">
-                  <h3 className="sbdn-h3">{tr('step3Title', 'Donors respond')}</h3>
-                  <p className="text-base" style={{ color: 'var(--sbdn-muted)' }}>
-                    {tr(
-                      'step3Desc',
-                      'Compatible donors nearby are notified instantly. They commit to donate, schedule a drop-off time, and help save a life.'
-                    )}
-                  </p>
-                </div>
-              </div>
-            </div>
+            <ol className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {[
+                [tr('step1Title', 'Donors register'), tr('step1Desc', 'Sign up with your blood group, contact details and location coordinates. Switch your standby availability on or off whenever your situation changes.')],
+                [tr('step2Title', 'Hospitals broadcast'), tr('step2Desc', 'During a critical shortage, a hospital issues a verified emergency request stating the blood group, the units needed and the urgency level.')],
+                [tr('step3Title', 'Donors respond'), tr('step3Desc', 'Compatible donors nearby are notified instantly. They commit to donate, schedule a drop-off time, and help save a life.')],
+              ].map(([title, desc], i) => (
+                <li key={title} className="sbdn-panel sbdn-lift sbdn-fade-up p-6 sm:p-8">
+                  <span className="sbdn-drop w-12 h-12"><span>{i + 1}</span></span>
+                  <h3 className="sbdn-h3 mt-5">{title}</h3>
+                  <p className="text-[15px] mt-2" style={{ color: 'var(--sb-muted)' }}>{desc}</p>
+                </li>
+              ))}
+            </ol>
           </div>
         </section>
 
-        {/* 8. CTA BAND */}
-        <section
-          className="sbdn-section-pad"
-          style={{ backgroundColor: 'var(--sbdn-primary)', color: 'var(--sbdn-bg)' }}
-        >
-          <div className="sbdn-wrap flex flex-col lg:flex-row lg:items-center justify-between gap-10 sbdn-fade-up">
-            <div className="space-y-4 max-w-2xl">
-              <h2
-                className="sbdn-serif font-semibold leading-tight"
-                style={{ fontSize: 'clamp(1.85rem, 3.2vw, 3rem)', color: 'var(--sbdn-bg)' }}
-              >
-                {tr('ctaTitle', 'Your community needs you. Register today.')}
-              </h2>
-              <p className="text-lg leading-relaxed" style={{ color: 'rgba(245, 238, 226, 0.88)' }}>
-                {tr(
-                  'ctaDesc',
-                  "Join Ethiopia's national digital health network. Whether you want to donate blood or your hospital needs dependable inventory coordination, SBDN is here for you."
-                )}
-              </p>
-            </div>
-
-            <div className="flex flex-col gap-3 shrink-0 sm:min-w-[240px]">
-              <Link
-                to="/register"
-                className="sbdn-focus inline-flex items-center justify-center gap-2 h-14 px-7 rounded-[12px] font-semibold text-base transition-colors"
-                style={{ backgroundColor: 'var(--sbdn-bg)', color: 'var(--sbdn-primary)' }}
-              >
-                <span>{tr('registerAsDonorShort', 'Register as donor')}</span>
-                <span aria-hidden="true">→</span>
+        {/* CTA */}
+        <section className="sbdn-dark sbdn-pad">
+          <div className="sbdn-wrap text-center space-y-6 sbdn-fade-up">
+            <h2 className="sbdn-h2 max-w-3xl mx-auto" style={{ color: '#FBF7F0' }}>{tr('ctaTitle', 'Your community needs you. Register today.')}</h2>
+            <p className="sbdn-prose mx-auto">{tr('ctaDesc', "Join Ethiopia's national digital health network. Whether you want to donate blood or your hospital needs dependable inventory coordination, SBDN is here for you.")}</p>
+            <div className="flex flex-col sm:flex-row justify-center gap-3">
+              <Link to="/register" className="sbdn-btn sbdn-btn-ivory inline-flex px-8" style={{ minHeight: 56 }}>
+                {tr('registerAsDonorShort', 'Register as donor')} <span aria-hidden="true">→</span>
               </Link>
-              <Link
-                to="/login"
-                className="sbdn-focus inline-flex items-center justify-center gap-2 h-14 px-7 rounded-[12px] font-semibold text-base transition-colors"
-                style={{
-                  backgroundColor: 'transparent',
-                  color: 'var(--sbdn-bg)',
-                  border: '1px solid rgba(245, 238, 226, 0.45)',
-                }}
-              >
-                <span>{tr('staffSignIn', 'Staff sign in')}</span>
-                <span aria-hidden="true">→</span>
+              <Link to="/login" className="sbdn-btn sbdn-btn-outline-light inline-flex px-8" style={{ minHeight: 56 }}>
+                {tr('staffSignIn', 'Staff sign in')} <span aria-hidden="true">→</span>
               </Link>
             </div>
           </div>
         </section>
       </main>
 
-      {/* 9. FOOTER STRIP */}
-      <footer
-        style={{
-          backgroundColor: 'var(--sbdn-primary)',
-          color: 'var(--sbdn-bg)',
-          borderTop: '1px solid rgba(245, 238, 226, 0.22)',
-        }}
-      >
-        <div className="sbdn-wrap py-8 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <span
-              className="w-10 h-10 rounded-[14px] inline-flex items-center justify-center shrink-0"
-              style={{
-                backgroundColor: '#FAF6EF',
-                color: '#B91C1C',
-              }}
-            >
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="#B91C1C" stroke="#B91C1C" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" />
-              </svg>
-            </span>
-            <span className="text-sm font-medium" style={{ color: 'var(--sbdn-bg)' }}>
-              {tr('footerBrand', 'Smart Blood Donation Network (SBDN) Enterprise Infrastructure')}
-            </span>
-          </div>
-
-          <p className="text-sm" style={{ color: 'rgba(245, 238, 226, 0.78)' }}>
-            {tr('footerCopyright', '© 2026 SBDN Ethiopia. All rights reserved. Secure health communications enabled.')}
-          </p>
+      <footer style={{ background: 'var(--sb-wine)', color: '#FBF7F0', borderTop: '1px solid rgba(231,211,168,.25)' }}>
+        <div className="sbdn-wrap py-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <span className="sbdn-serif">{tr('footerBrand', 'Smart Blood Donation Network (SBDN) Enterprise Infrastructure')}</span>
+          <p className="text-sm" style={{ color: 'rgba(251,247,240,.65)' }}>{tr('footerCopyright', '© 2026 SBDN Ethiopia. All rights reserved. Secure health communications enabled.')}</p>
         </div>
       </footer>
     </div>

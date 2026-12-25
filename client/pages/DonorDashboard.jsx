@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import API from '../services/api';
@@ -29,6 +29,17 @@ function saveStoredCommittedIds(userId, idsArray) {
   try {
     const unique = [...new Set(idsArray.map(String))];
     localStorage.setItem(`${COMMITTED_STORAGE_PREFIX}${userId}`, JSON.stringify(unique));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+function persistUserAvailability(nextAvailable) {
+  try {
+    const raw = localStorage.getItem('user');
+    if (!raw) return;
+    const parsed = JSON.parse(raw);
+    localStorage.setItem('user', JSON.stringify({ ...parsed, is_available: nextAvailable }));
   } catch {
     // Ignore storage quota errors
   }
@@ -109,6 +120,128 @@ function isRequestClosedOrCompleted(req) {
   );
 }
 
+const SBDN_CSS = `
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap');
+:root {
+  --sb-ivory: #FBF7F0; --sb-cream: #F3ECE0; --sb-paper: #FFFDF9;
+  --sb-crimson: #A3122A; --sb-crimson-2: #7C0D1F; --sb-wine: #2A070D;
+  --sb-gold: #B8924F; --sb-gold-soft: #E7D3A8;
+  --sb-ink: #1F1A19; --sb-muted: #6B605C; --sb-line: #E6DCCB;
+  --sb-serif: 'Fraunces', Georgia, serif;
+  --sb-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --sb-shadow: 0 1px 2px rgba(42,7,13,.04), 0 12px 32px -18px rgba(42,7,13,.22);
+  --sb-shadow-lg: 0 2px 4px rgba(42,7,13,.05), 0 30px 60px -28px rgba(42,7,13,.38);
+}
+.sbdn-serif { font-family: var(--sb-serif); }
+.sbdn-btn {
+  align-items: center; justify-content: center; gap: 8px; min-height: 46px;
+  border-radius: 999px; border: 1px solid transparent; font-weight: 600; font-size: 14px;
+  cursor: pointer; position: relative; overflow: hidden; isolation: isolate; text-align: center;
+  transition: transform .2s ease, box-shadow .2s ease, background-color .2s ease, border-color .2s ease;
+}
+.sbdn-btn:hover:not(:disabled) { transform: translateY(-1px); }
+.sbdn-btn:active:not(:disabled) { transform: translateY(0) scale(.98); }
+.sbdn-btn:disabled { cursor: not-allowed; }
+.sbdn-btn-primary { background: linear-gradient(135deg, #B8172F, #7C0D1F); color: #FFF8EE; box-shadow: 0 10px 22px -12px rgba(124,13,31,.75); }
+.sbdn-btn-primary::after {
+  content: ''; position: absolute; inset: 0; z-index: -1;
+  background: linear-gradient(110deg, transparent 35%, rgba(255,236,200,.28) 50%, transparent 65%);
+  transform: translateX(-110%); transition: transform .7s ease;
+}
+.sbdn-btn-primary:hover:not(:disabled)::after { transform: translateX(110%); }
+.sbdn-btn-ghost { background: var(--sb-paper); color: var(--sb-ink); border-color: var(--sb-line); }
+.sbdn-btn-ghost:hover:not(:disabled) { border-color: var(--sb-gold); }
+.sbdn-btn-ivory { background: #FBF7F0; color: var(--sb-crimson-2); }
+.sbdn-btn-outline-light { background: transparent; color: #FBF7F0; border-color: rgba(251,247,240,.4); }
+.sbdn-btn-outline-light:hover { background: rgba(251,247,240,.08); }
+.sbdn-btn-muted { background: #EBE3D5; color: var(--sb-muted); }
+.sbdn-btn:focus-visible, .sbdn-focus:focus-visible, .sbdn-field:focus-visible { outline: 2px solid var(--sb-gold); outline-offset: 3px; }
+.sbdn-pulse path { stroke-dasharray: 100; animation: sbdn-beat 3.6s linear infinite; }
+@keyframes sbdn-beat { 0% { stroke-dashoffset: 100; } 55%, 80% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: -100; } }
+.sbdn-live { width: 8px; height: 8px; border-radius: 99px; background: currentColor; display: inline-block; flex-shrink: 0; animation: sbdn-ring 1.8s ease-out infinite; }
+@keyframes sbdn-ring { 0% { box-shadow: 0 0 0 0 rgba(184,23,47,.45); } 100% { box-shadow: 0 0 0 10px rgba(184,23,47,0); } }
+@keyframes sbdn-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .sbdn-pulse path, .sbdn-live, .sbdn-in, .sbdn-in > *, .sbdn-float { animation: none !important; }
+  .sbdn-btn, .sbdn-lift { transition: none !important; }
+}
+.sbdn-dash { color: var(--sb-ink); font-family: var(--sb-sans); min-width: 0; width: 100%; }
+.sbdn-in > * { animation: sbdn-rise .5s ease both; }
+.sbdn-in > *:nth-child(2) { animation-delay: .07s; }
+.sbdn-in > *:nth-child(3) { animation-delay: .14s; }
+.sbdn-in > *:nth-child(4) { animation-delay: .21s; }
+.sbdn-hero { background: radial-gradient(120% 160% at 100% 0%, #B8172F 0%, #7C0D1F 45%, #2A070D 100%); color: #FBF7F0; border-radius: 24px; box-shadow: var(--sb-shadow-lg); border: 1px solid rgba(231,211,168,.22); }
+.sbdn-card { background: var(--sb-paper); border: 1px solid var(--sb-line); border-radius: 22px; box-shadow: var(--sb-shadow); min-width: 0; }
+.sbdn-subcard { background: var(--sb-ivory); border: 1px solid var(--sb-line); border-radius: 16px; min-width: 0; }
+.sbdn-lift { transition: transform .25s ease, box-shadow .25s ease, border-color .25s ease; }
+.sbdn-lift:hover { transform: translateY(-3px); box-shadow: var(--sb-shadow-lg); border-color: var(--sb-gold-soft); }
+.sbdn-label { display: block; font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--sb-muted); }
+.sbdn-field { width: 100%; min-width: 0; min-height: 46px; padding: 10px 14px; background: var(--sb-paper); border: 1px solid var(--sb-line); border-radius: 12px; font-weight: 500; color: var(--sb-ink); font-size: 16px; }
+.sbdn-field:focus { border-color: var(--sb-gold); }
+.sbdn-chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 11px; border-radius: 999px; font-size: 11px; font-weight: 700; letter-spacing: .04em; border: 1px solid var(--sb-line); background: var(--sb-paper); color: var(--sb-ink); }
+.sbdn-chip-solid { background: var(--sb-crimson); border-color: var(--sb-crimson); color: #FFF8EE; }
+.sbdn-chip-soft { background: #F8E9E9; border-color: #EFD0D0; color: var(--sb-crimson-2); }
+.sbdn-empty { border: 1px dashed var(--sb-gold-soft); border-radius: 16px; background: var(--sb-ivory); color: var(--sb-muted); text-align: center; }
+.sbdn-drop { width: 42px; height: 42px; flex-shrink: 0; border-radius: 50% 0 50% 50%; transform: rotate(-45deg); display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, #C21F38, #6E0A1A); color: #FFF8EE; box-shadow: 0 8px 18px -10px rgba(124,13,31,.8); }
+.sbdn-drop > span { transform: rotate(45deg); font-family: var(--sb-serif); font-weight: 700; font-size: 13px; }
+.sbdn-modal-bg { position: fixed; inset: 0; z-index: 100; background: rgba(42,7,13,.55); backdrop-filter: blur(6px); display: flex; align-items: flex-end; justify-content: center; padding: 16px; }
+@media (min-width: 640px) { .sbdn-modal-bg { align-items: center; } }
+`;
+
+function PulseLine({ className = '', color = '#E7D3A8' }) {
+  return (
+    <svg className={`sbdn-pulse ${className}`} viewBox="0 0 400 40" preserveAspectRatio="none" fill="none" aria-hidden="true">
+      <path pathLength="100" d="M0 22H120l10-6 8 6h18l8-18 12 34 10-22 8 6h40l10-8 10 8H400" stroke={color} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function LeaderboardList({ leaderboard, tr, highlightId }) {
+  const medals = {
+    1: 'linear-gradient(135deg,#F3DFA8,#B8924F)',
+    2: 'linear-gradient(135deg,#F1F1F1,#A9A9B0)',
+    3: 'linear-gradient(135deg,#EBC3A0,#A86B42)',
+  };
+  return (
+    <ol className="space-y-3">
+      {leaderboard.map((donor) => (
+        <li
+          key={donor.id}
+          className="sbdn-subcard sbdn-lift p-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3"
+          style={String(donor.id) === String(highlightId) ? { borderColor: '#A3122A', background: '#FDF3F2' } : undefined}
+        >
+          <div className="flex items-center gap-4 min-w-0">
+            <div
+              className="sbdn-serif w-11 h-11 rounded-full flex items-center justify-center font-semibold text-sm shrink-0"
+              style={{ background: medals[donor.rank] || '#FFFDF9', border: '1px solid #E6DCCB' }}
+            >
+              #{donor.rank}
+            </div>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h4 className="font-semibold text-sm break-words">{donor.name}</h4>
+                <span className="sbdn-chip sbdn-chip-solid">{donor.blood_group}</span>
+                <span className="sbdn-chip">{donor.statusTitle}</span>
+              </div>
+              <p className="text-xs italic mt-1 break-words" style={{ color: 'var(--sb-muted)' }}>
+                &ldquo;{donor.motivationalComment}&rdquo;
+              </p>
+            </div>
+          </div>
+          <div className="w-full sm:w-auto flex sm:flex-col justify-between sm:text-right shrink-0">
+            <p className="sbdn-serif text-base font-semibold" style={{ color: 'var(--sb-crimson)' }}>
+              {donor.reward_points} {tr('ptsSuffix', 'pts')}
+            </p>
+            <p className="text-xs font-medium" style={{ color: 'var(--sb-muted)' }}>
+              {donor.total_donations} {tr('donationsSuffix', 'Donations')}
+            </p>
+          </div>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 export default function DonorDashboard() {
   const [user, setUser] = useState(null);
   const [requests, setRequests] = useState([]);
@@ -119,6 +252,7 @@ export default function DonorDashboard() {
   const [leaderboard, setLeaderboard] = useState([]);
   const [loading, setLoading] = useState(true);
   const [isAvailable, setIsAvailable] = useState(true);
+  const [togglingAvailability, setTogglingAvailability] = useState(false);
   const [activeTab, setActiveTab] = useState('live');
   const [resolvedLocations, setResolvedLocations] = useState({});
   const [geocodingStatus, setGeocodingStatus] = useState({});
@@ -127,6 +261,7 @@ export default function DonorDashboard() {
     donations: 0,
     badge: 'Newcomer',
   });
+  const availabilityToggleSeqRef = useRef(0);
   const { t } = useLanguage();
   const navigate = useNavigate();
 
@@ -292,6 +427,7 @@ export default function DonorDashboard() {
   }, [activeTab, appointments, resolvedLocations, locateAppointmentKeyword]);
 
   const fetchDonorStats = async (donorIdParam) => {
+    const seqAtStart = availabilityToggleSeqRef.current;
     try {
       const res = await API.get('/donor/profile-stats');
       if (res.data.profile) {
@@ -302,7 +438,10 @@ export default function DonorDashboard() {
           badge: p.current_badge || tr('badgeNewcomer', 'Newcomer'),
         });
         setUser((prev) => ({ ...prev, ...p }));
-        setIsAvailable(p.is_available ?? true);
+        if (seqAtStart === availabilityToggleSeqRef.current && typeof p.is_available === 'boolean') {
+          setIsAvailable(p.is_available);
+          persistUserAvailability(p.is_available);
+        }
       }
       if (res.data.donationHistory) {
         const historyList = Array.isArray(res.data.donationHistory) ? res.data.donationHistory : [];
@@ -372,6 +511,8 @@ export default function DonorDashboard() {
   };
 
   const toggleAvailability = async () => {
+    if (togglingAvailability) return;
+
     if (user?.next_eligible_date && new Date() < new Date(user.next_eligible_date)) {
       toast.error(
         tr(
@@ -382,23 +523,29 @@ export default function DonorDashboard() {
       return;
     }
 
+    const previousStatus = isAvailable;
+    const nextStatus = !previousStatus;
+
+    availabilityToggleSeqRef.current += 1;
+    setTogglingAvailability(true);
+    setIsAvailable(nextStatus);
+    setUser((prev) => (prev ? { ...prev, is_available: nextStatus } : prev));
+    persistUserAvailability(nextStatus);
+
+    const statusText = nextStatus
+      ? tr('availabilityAvailableToast', 'Available to Donate')
+      : tr('availabilityRestingToast', 'Resting / Unavailable');
+    toast.success(`${tr('statusUpdatedPrefix', 'Status updated to:')} ${statusText}`);
+
     try {
-      const newStatus = !isAvailable;
-      await API.put('/auth/availability', { is_available: newStatus });
-      setIsAvailable(newStatus);
-
-      const updatedUser = { ...user, is_available: newStatus };
-      setUser(updatedUser);
-      localStorage.setItem('user', JSON.stringify(updatedUser));
-
-      const statusText = newStatus
-        ? tr('availabilityAvailableToast', 'Available to Donate')
-        : tr('availabilityRestingToast', 'Resting / Unavailable');
-      toast.success(
-        tr('statusUpdatedPrefix', 'Status updated to:') + ` ${statusText}`
-      );
+      await API.put('/auth/availability', { is_available: nextStatus });
     } catch (err) {
+      setIsAvailable(previousStatus);
+      setUser((prev) => (prev ? { ...prev, is_available: previousStatus } : prev));
+      persistUserAvailability(previousStatus);
       toast.error(tr('statusUpdateErrorToast', 'Failed to update availability status.'));
+    } finally {
+      setTogglingAvailability(false);
     }
   };
 
@@ -454,151 +601,123 @@ export default function DonorDashboard() {
 
   if (!user) return null;
 
+  const daysLeft = isOnCooldown
+    ? Math.max(1, Math.ceil((new Date(user.next_eligible_date) - new Date()) / 86400000))
+    : 0;
+  const recovered = isOnCooldown ? Math.max(0, Math.min(1, (56 - daysLeft) / 56)) : 1;
+
+  const heading = (title, sub) => (
+    <div>
+      <h2 className="sbdn-serif text-xl sm:text-2xl font-semibold">{title}</h2>
+      {sub && <p className="text-sm mt-1" style={{ color: 'var(--sb-muted)' }}>{sub}</p>}
+    </div>
+  );
+
   return (
     <DashboardLayout role="donor" user={user} activeTab={activeTab} setActiveTab={setActiveTab} navItems={navItems}>
-      <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap');
-        .sbdn-dash {
-          color: #1E2421;
-          font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-          min-width: 0;
-          width: 100%;
-        }
-        .sbdn-serif { font-family: 'Fraunces', Georgia, serif; }
-        .sbdn-card {
-          background-color: #EDE5D5;
-          border: 1px solid #DDD5C5;
-          border-radius: 18px;
-          min-width: 0;
-        }
-        .sbdn-subcard {
-          background-color: #F5EEE2;
-          border: 1px solid #DDD5C5;
-          border-radius: 14px;
-          min-width: 0;
-        }
-      `}</style>
+      <style>{SBDN_CSS}</style>
 
       <div className="sbdn-dash space-y-6">
+        <section className="sbdn-hero sbdn-in p-5 sm:p-8">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+            <div className="flex items-center gap-4 sm:gap-6 min-w-0">
+              <div
+                className="relative w-24 h-24 sm:w-32 sm:h-32 shrink-0 rounded-full flex items-center justify-center"
+                style={{ background: `conic-gradient(#E7D3A8 ${recovered * 360}deg, rgba(251,247,240,.16) 0deg)` }}
+                role="img"
+                aria-label={isOnCooldown ? tr('cooldownActiveTitle', 'Health Recovery Cooldown Active') : tr('statusAvailableShort', 'Available')}
+              >
+                <div className="absolute inset-1.5 rounded-full flex flex-col items-center justify-center" style={{ background: '#5C0A17' }}>
+                  <span className="sbdn-serif text-2xl sm:text-3xl font-semibold">{user.blood_group || '—'}</span>
+                  {isOnCooldown && <span className="text-[11px] font-semibold" style={{ color: '#E7D3A8' }}>{daysLeft} / 56</span>}
+                </div>
+              </div>
+              <div className="min-w-0">
+                <p className="sbdn-label" style={{ color: 'var(--sb-gold-soft)' }}>
+                  {tr('currentStandingPrefix', 'Current Standing')}: {rewardData.badge}
+                </p>
+                <h1 className="sbdn-serif text-2xl sm:text-4xl font-semibold mt-1 break-words">{user.name}</h1>
+                <p className="text-xs sm:text-sm mt-2 max-w-md leading-relaxed" style={{ color: 'rgba(251,247,240,.82)' }}>
+                  {tr('donorRewardsDesc', 'You earn +50 reward points and unlock lifesaver badges once the hospital completes your donation and issues your certificate.')}
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-6 shrink-0 rounded-2xl p-4 sm:px-8 text-center" style={{ background: 'rgba(251,247,240,.08)', border: '1px solid rgba(231,211,168,.3)' }}>
+              <div>
+                <p className="sbdn-serif text-3xl sm:text-4xl font-semibold">{rewardData.points}</p>
+                <p className="sbdn-label mt-1" style={{ color: 'var(--sb-gold-soft)' }}>{t('rewardPoints')}</p>
+              </div>
+              <div>
+                <p className="sbdn-serif text-3xl sm:text-4xl font-semibold">{rewardData.donations}</p>
+                <p className="sbdn-label mt-1" style={{ color: 'var(--sb-gold-soft)' }}>{t('totalDonations')}</p>
+              </div>
+            </div>
+          </div>
+          <PulseLine className="w-full h-8 mt-4 opacity-70" />
+        </section>
+
         {isOnCooldown && (
-          <div
-            className="sbdn-card p-4 px-6 flex items-center gap-3"
-            style={{ borderColor: '#B91C1C' }}
-          >
+          <div className="sbdn-card p-4 sm:px-6 flex items-start gap-3" style={{ borderColor: 'var(--sb-gold)' }}>
             <span className="text-xl shrink-0" aria-hidden="true">⏳</span>
             <div className="min-w-0">
-              <h4 className="font-semibold text-sm" style={{ color: '#B91C1C' }}>
+              <h4 className="font-semibold text-sm" style={{ color: 'var(--sb-crimson)' }}>
                 {tr('cooldownActiveTitle', 'Health Recovery Cooldown Active')}
               </h4>
-              <p className="text-xs break-words" style={{ color: '#55605B' }}>
+              <p className="text-xs break-words mt-0.5" style={{ color: 'var(--sb-muted)' }}>
                 {tr('cooldownActivePrefix', 'You are recovering from your recent donation. Your account is resting and will become eligible to donate again on')}{' '}
-                <strong style={{ color: '#1E2421' }}>
-                  {new Date(user.next_eligible_date).toLocaleDateString()}
-                </strong>
-                .
+                <strong style={{ color: 'var(--sb-ink)' }}>{new Date(user.next_eligible_date).toLocaleDateString()}</strong>.
               </p>
             </div>
           </div>
         )}
 
-        <div className="sbdn-card p-4 px-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-          <div className="min-w-0">
-            <h3 className="font-semibold text-base" style={{ color: '#1E2421' }}>
-              {tr('standbyAvailabilityTitle', 'Standby Availability Status')}
-            </h3>
-            <p className="text-xs" style={{ color: '#55605B' }}>
-              {tr('standbyAvailabilitySub', 'Toggle whether you are currently ready to receive emergency broadcast alerts.')}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={toggleAvailability}
-            className="w-full sm:w-auto px-4 py-2.5 rounded-[12px] text-xs font-semibold transition cursor-pointer shrink-0"
-            style={
-              isAvailable
-                ? { backgroundColor: '#B91C1C', color: '#F5EEE2' }
-                : { backgroundColor: '#F5EEE2', color: '#1E2421', border: '1px solid #DDD5C5' }
-            }
-          >
-            {isAvailable
-              ? `${tr('statusLabelPrefix', 'Status')}: ${tr('statusAvailableShort', 'Available')}`
-              : `${tr('statusLabelPrefix', 'Status')}: ${tr('statusRestingShort', 'Resting')}`}
-          </button>
-        </div>
-
         {activeTab === 'live' && (
-          <div className="space-y-6 min-w-0">
-            <div
-              className="p-6 md:p-8 flex flex-col lg:flex-row justify-between items-start lg:items-center gap-6 min-w-0"
-              style={{
-                backgroundColor: '#B91C1C',
-                color: '#F5EEE2',
-                borderRadius: '18px',
-              }}
-            >
-              <div className="space-y-2 min-w-0">
-                <span
-                  className="inline-block text-xs font-semibold px-3 py-1 rounded-full uppercase tracking-wider"
-                  style={{ backgroundColor: 'rgba(245, 238, 226, 0.16)', color: '#F5EEE2' }}
-                >
-                  {tr('donorRewardsBadgeTitle', 'Donor Rewards & Milestone Program')}
-                </span>
-                <h2 className="sbdn-serif text-xl sm:text-2xl font-semibold break-words">
-                  {tr('currentStandingPrefix', 'Current Standing')}: {rewardData.badge}
-                </h2>
-                <p className="text-xs sm:text-sm max-w-lg leading-relaxed" style={{ color: 'rgba(245, 238, 226, 0.88)' }}>
-                  {tr(
-                    'donorRewardsDesc',
-                    'You earn +50 reward points and unlock lifesaver badges once the hospital completes your donation and issues your certificate.'
-                  )}
+          <div className="space-y-6 min-w-0 sbdn-in">
+            <div className="sbdn-card p-4 sm:px-6 flex justify-between items-center gap-4">
+              <div className="min-w-0">
+                <h3 className="font-semibold text-sm sm:text-base">{tr('standbyAvailabilityTitle', 'Standby Availability Status')}</h3>
+                <p className="text-xs" style={{ color: 'var(--sb-muted)' }}>
+                  {tr('standbyAvailabilitySub', 'Toggle whether you are currently ready to receive emergency broadcast alerts.')}
                 </p>
               </div>
-
-              <div
-                className="p-4 sm:p-5 rounded-[14px] flex gap-6 text-center shrink-0 w-full lg:w-auto justify-around"
-                style={{ backgroundColor: 'rgba(245, 238, 226, 0.12)', border: '1px solid rgba(245, 238, 226, 0.25)' }}
+              <button
+                type="button"
+                onClick={toggleAvailability}
+                disabled={togglingAvailability}
+                aria-pressed={isAvailable}
+                className="sbdn-focus flex flex-col items-center gap-1 shrink-0 cursor-pointer disabled:opacity-60"
               >
-                <div>
-                  <p className="text-xs font-semibold uppercase" style={{ color: 'rgba(245, 238, 226, 0.78)' }}>
-                    {t('rewardPoints')}
-                  </p>
-                  <p className="sbdn-serif text-2xl sm:text-3xl font-semibold mt-1">{rewardData.points}</p>
-                </div>
-                <div className="pl-6" style={{ borderLeft: '1px solid rgba(245, 238, 226, 0.25)' }}>
-                  <p className="text-xs font-semibold uppercase" style={{ color: 'rgba(245, 238, 226, 0.78)' }}>
-                    {t('totalDonations')}
-                  </p>
-                  <p className="sbdn-serif text-2xl sm:text-3xl font-semibold mt-1">{rewardData.donations}</p>
-                </div>
-              </div>
+                <span className="block w-16 h-9 rounded-full p-1 transition-colors duration-300" style={{ background: isAvailable ? 'var(--sb-crimson)' : '#CFC4B2' }}>
+                  <span className="block w-7 h-7 rounded-full bg-white shadow transition-transform duration-300" style={{ transform: isAvailable ? 'translateX(28px)' : 'none' }} />
+                </span>
+                <span className="text-xs font-semibold">
+                  {isAvailable ? tr('statusAvailableShort', 'Available') : tr('statusRestingShort', 'Resting')}
+                </span>
+              </button>
             </div>
 
-            <div className="sbdn-card p-5 sm:p-8">
-              <div className="flex justify-between items-center gap-3 mb-6">
-                <div className="min-w-0">
-                  <h2 className="sbdn-serif text-lg sm:text-xl font-semibold" style={{ color: '#1E2421' }}>
-                    {tr('activeHospitalBroadcastsTitle', 'Active Hospital Emergency Broadcasts')}
-                  </h2>
-                  <p className="text-xs" style={{ color: '#55605B' }}>
-                    {tr('activeHospitalBroadcastsSub', 'Real-time alerts syncing directly with the network database.')}
-                  </p>
-                </div>
-                <span
-                  className="w-3 h-3 rounded-full shrink-0"
-                  style={{ backgroundColor: '#B91C1C' }}
-                />
+            <div className="sbdn-card p-5 sm:p-8 space-y-6">
+              <div className="flex justify-between items-start gap-3">
+                {heading(
+                  tr('activeHospitalBroadcastsTitle', 'Active Hospital Emergency Broadcasts'),
+                  tr('activeHospitalBroadcastsSub', 'Real-time alerts syncing directly with the network database.')
+                )}
+                <span className="sbdn-live mt-2" style={{ color: 'var(--sb-crimson)' }} />
               </div>
 
               {loading ? (
-                <div className="py-12 text-center text-sm" style={{ color: '#55605B' }}>
+                <div className="py-12 text-center text-sm" style={{ color: 'var(--sb-muted)' }}>
+                  <PulseLine className="w-40 h-8 mx-auto mb-2" color="#A3122A" />
                   {tr('loadingEmergencyBroadcasts', 'Loading live emergency broadcasts...')}
                 </div>
               ) : requests.length === 0 ? (
-                <div className="sbdn-subcard border-dashed p-8 sm:p-10 text-center">
-                  <p className="font-semibold text-base sm:text-lg" style={{ color: '#1E2421' }}>
+                <div className="sbdn-empty p-8 sm:p-12">
+                  <PulseLine className="w-48 h-10 mx-auto mb-3" color="#B8924F" />
+                  <p className="sbdn-serif font-semibold text-lg" style={{ color: 'var(--sb-ink)' }}>
                     {tr('noActiveEmergencyRequests', 'No active emergency requests right now.')}
                   </p>
-                  <p className="text-xs mt-1" style={{ color: '#55605B' }}>
+                  <p className="text-xs mt-1">
                     {tr('noActiveEmergencySub', 'Your availability is active. You will be instantly notified when a hospital broadcasts.')}
                   </p>
                 </div>
@@ -606,8 +725,7 @@ export default function DonorDashboard() {
                 <div className="space-y-4">
                   {requests.map((req) => {
                     const reqIdStr = String(req.id);
-                    const isCommitted =
-                      committedRequestIds.includes(reqIdStr) || Boolean(req.has_responded);
+                    const isCommitted = committedRequestIds.includes(reqIdStr) || Boolean(req.has_responded);
                     const isSubmitting = submittingRequestId === reqIdStr;
                     const isDisabled = isCommitted || isSubmitting || !isAvailable || isOnCooldown;
                     const distanceKm = calculateDistance(user.latitude, user.longitude, req.latitude, req.longitude);
@@ -622,63 +740,40 @@ export default function DonorDashboard() {
                     }
 
                     return (
-                      <div
-                        key={req.id}
-                        className="sbdn-subcard p-4 sm:p-5 flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4"
-                      >
-                        <div className="space-y-1.5 min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span
-                              className="text-xs font-semibold px-3 py-1 rounded-full uppercase tracking-wider"
-                              style={{ backgroundColor: '#B91C1C', color: '#F5EEE2' }}
-                            >
-                              {req.urgency_level || tr('urgencyUrgentDefault', 'Urgent')}
-                            </span>
-                            <h3 className="font-semibold text-base break-words" style={{ color: '#1E2421' }}>
-                              {req.hospital_name || tr('networkHospitalDefault', 'Network Hospital')}
-                            </h3>
-                          </div>
-                          <p className="text-sm break-words" style={{ color: '#1E2421' }}>
-                            {tr('bloodGroupRequiredLabel', 'Blood Group Required')}:{' '}
-                            <span className="font-semibold" style={{ color: '#B91C1C' }}>
-                              {req.blood_group}
-                            </span>
-                            <span className="mx-2">•</span>
-                            {tr('unitsNeededLabel', 'Units Needed')}:{' '}
-                            <span className="font-semibold">
-                              {req.units_needed} {tr('unitSingularSuffix', 'Unit(s)')}
-                            </span>
-                          </p>
-                          <p className="text-xs break-words" style={{ color: '#55605B' }}>
-                            {tr('locationWardLabel', 'Location / Ward')}:{' '}
-                            <strong style={{ color: '#1E2421' }}>
-                              {req.location || tr('emergencyWardDefault', 'Emergency Ward')}
-                            </strong>
-                          </p>
-                          {distanceKm && (
-                            <p className="text-xs font-semibold mt-1" style={{ color: '#B91C1C' }}>
-                              {tr('approxPrefix', 'Approx.')} <span>{distanceKm}</span> {tr('kmAwaySuffix', 'km away')}
+                      <article key={req.id} className="sbdn-subcard sbdn-lift p-4 sm:p-5 flex flex-col lg:flex-row justify-between lg:items-center gap-4">
+                        <div className="flex items-start gap-4 min-w-0 flex-1">
+                          <div className="sbdn-drop mt-1"><span>{req.blood_group}</span></div>
+                          <div className="space-y-1.5 min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="sbdn-chip sbdn-chip-solid uppercase">{req.urgency_level || tr('urgencyUrgentDefault', 'Urgent')}</span>
+                              <h3 className="font-semibold text-base break-words">{req.hospital_name || tr('networkHospitalDefault', 'Network Hospital')}</h3>
+                            </div>
+                            <p className="text-sm break-words">
+                              {tr('bloodGroupRequiredLabel', 'Blood Group Required')}: <strong style={{ color: 'var(--sb-crimson)' }}>{req.blood_group}</strong>
+                              <span className="mx-2">•</span>
+                              {tr('unitsNeededLabel', 'Units Needed')}: <strong>{req.units_needed} {tr('unitSingularSuffix', 'Unit(s)')}</strong>
                             </p>
-                          )}
+                            <p className="text-xs break-words" style={{ color: 'var(--sb-muted)' }}>
+                              📍 {tr('locationWardLabel', 'Location / Ward')}: <strong>{req.location || tr('emergencyWardDefault', 'Emergency Ward')}</strong>
+                            </p>
+                            {distanceKm && (
+                              <span className="sbdn-chip sbdn-chip-soft">
+                                {tr('approxPrefix', 'Approx.')} {distanceKm} {tr('kmAwaySuffix', 'km away')}
+                              </span>
+                            )}
+                          </div>
                         </div>
-
                         <button
                           type="button"
                           onClick={() => respondToEmergency(req)}
                           disabled={isDisabled}
-                          aria-disabled={isDisabled}
-                          className="w-full lg:w-auto px-6 py-3 rounded-[12px] font-semibold text-sm transition cursor-pointer shrink-0"
-                          style={
-                            isCommitted || isSubmitting
-                              ? { backgroundColor: '#EDE5D5', color: '#B91C1C', border: '1px solid #B91C1C', cursor: 'not-allowed' }
-                              : isAvailable && !isOnCooldown
-                              ? { backgroundColor: '#B91C1C', color: '#F5EEE2' }
-                              : { backgroundColor: '#DDD5C5', color: '#55605B', cursor: 'not-allowed' }
-                          }
+                          className={`sbdn-btn inline-flex px-7 w-full lg:w-auto shrink-0 ${
+                            isCommitted || isSubmitting ? 'sbdn-btn-ghost' : isAvailable && !isOnCooldown ? 'sbdn-btn-primary' : 'sbdn-btn-muted'
+                          }`}
                         >
                           {buttonLabel}
                         </button>
-                      </div>
+                      </article>
                     );
                   })}
                 </div>
@@ -688,105 +783,83 @@ export default function DonorDashboard() {
         )}
 
         {activeTab === 'history' && (
-          <div className="sbdn-card p-5 sm:p-8 space-y-4">
-            <h2 className="sbdn-serif text-lg sm:text-xl font-semibold" style={{ color: '#1E2421' }}>
-              {tr('commitmentLogHeading', 'Your Emergency Commitment Log')}
-            </h2>
-            <p className="text-xs" style={{ color: '#55605B' }}>
-              {tr('commitmentLogSub', 'History of hospital emergencies you have responded to.')}
-            </p>
-
+          <div className="sbdn-card sbdn-in p-5 sm:p-8 space-y-6">
+            {heading(tr('commitmentLogHeading', 'Your Emergency Commitment Log'), tr('commitmentLogSub', 'History of hospital emergencies you have responded to.'))}
             {myResponses.length === 0 ? (
-              <div className="sbdn-subcard border-dashed p-8 text-center text-sm" style={{ color: '#55605B' }}>
-                {tr('noCommitmentResponses', "You haven't responded to any broadcasts yet.")}
-              </div>
+              <div className="sbdn-empty p-8 text-sm">{tr('noCommitmentResponses', "You haven't responded to any broadcasts yet.")}</div>
             ) : (
-              <div className="space-y-3">
+              <ol className="ml-2 space-y-4" style={{ borderLeft: '2px solid var(--sb-gold-soft)' }}>
                 {myResponses.map((item, index) => (
-                  <div
-                    key={index}
-                    className="sbdn-subcard p-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3"
-                  >
-                    <div className="min-w-0">
-                      <h4 className="font-semibold break-words" style={{ color: '#1E2421' }}>
-                        {item.location || tr('hospitalEmergencyWardDefault', 'Hospital Emergency Ward')}
-                      </h4>
-                      <p className="text-xs" style={{ color: '#55605B' }}>
-                        {t('bloodGroup')}: <span className="font-semibold">{item.blood_group}</span> |{' '}
-                        {tr('urgencyLabelPrefix', 'Urgency')}: {item.urgency_level}
-                      </p>
-                      <p className="text-[11px] mt-0.5" style={{ color: '#55605B' }}>
-                        {tr('committedOnPrefix', 'Committed On')}: {new Date(item.created_at).toLocaleDateString()}
-                      </p>
+                  <li key={index} className="relative pl-5 sm:pl-7">
+                    <span className="absolute top-5 w-3 h-3 rounded-full" style={{ left: -7, background: 'var(--sb-crimson)', boxShadow: '0 0 0 4px #FFFDF9' }} />
+                    <div className="sbdn-subcard p-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+                      <div className="min-w-0">
+                        <h4 className="font-semibold break-words">{item.location || tr('hospitalEmergencyWardDefault', 'Hospital Emergency Ward')}</h4>
+                        <p className="text-xs" style={{ color: 'var(--sb-muted)' }}>
+                          {t('bloodGroup')}: <strong>{item.blood_group}</strong> | {tr('urgencyLabelPrefix', 'Urgency')}: {item.urgency_level}
+                        </p>
+                        <p className="text-[11px] mt-0.5" style={{ color: 'var(--sb-muted)' }}>
+                          {tr('committedOnPrefix', 'Committed On')}: {new Date(item.created_at).toLocaleDateString()}
+                        </p>
+                      </div>
+                      <span className="sbdn-chip sbdn-chip-soft shrink-0">✓ {tr('confirmedCommitmentBadge', 'Confirmed Commitment')}</span>
                     </div>
-                    <span
-                      className="font-semibold text-xs px-3 py-1 rounded-full shrink-0"
-                      style={{ backgroundColor: '#B91C1C', color: '#F5EEE2' }}
-                    >
-                      {tr('confirmedCommitmentBadge', 'Confirmed Commitment')}
-                    </span>
-                  </div>
+                  </li>
                 ))}
-              </div>
+              </ol>
             )}
           </div>
         )}
 
         {activeTab === 'appointments' && (
-          <div className="sbdn-card p-5 sm:p-8 space-y-4">
-            <div>
-              <h2 className="sbdn-serif text-lg sm:text-xl font-semibold" style={{ color: '#1E2421' }}>
-                {tr('scheduledAppointmentsHeading', 'Your Scheduled Donation Appointments')}
-              </h2>
-              <p className="text-xs" style={{ color: '#55605B' }}>
-                {tr('scheduledAppointmentsSub', 'Review appointments and download certificates once completed by the hospital.')}
-              </p>
-            </div>
+          <div className="sbdn-card sbdn-in p-5 sm:p-8 space-y-6">
+            {heading(
+              tr('scheduledAppointmentsHeading', 'Your Scheduled Donation Appointments'),
+              tr('scheduledAppointmentsSub', 'Review appointments and download certificates once completed by the hospital.')
+            )}
 
             {appointments.length === 0 ? (
-              <div className="sbdn-subcard border-dashed p-8 text-center text-sm" style={{ color: '#55605B' }}>
-                {tr('noScheduledAppointments', 'No active donation appointments scheduled yet.')}
-              </div>
+              <div className="sbdn-empty p-8 text-sm">{tr('noScheduledAppointments', 'No active donation appointments scheduled yet.')}</div>
             ) : (
-              <div className="space-y-4">
+              <div className="space-y-5">
                 {appointments.map((appt, index) => {
                   const isCompleted = appt.status === 'Completed';
                   const apptKey = appt.id ?? `appt-${index}`;
                   const locationKeyword = appt.hospital_address || appt.location || appt.hospital_name || '';
                   const resolved = resolvedLocations[apptKey];
                   const lookupState = geocodingStatus[apptKey];
-
                   const mapLat = resolved?.lat ?? appt.latitude;
                   const mapLng = resolved?.lng ?? appt.longitude;
+                  const date = new Date(appt.appointment_date);
 
                   return (
-                    <div key={apptKey} className="sbdn-subcard p-4 sm:p-5 flex flex-col gap-4">
-                      <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
-                        <div className="space-y-1 min-w-0">
-                          <span
-                            className="inline-block text-xs font-semibold px-3 py-0.5 rounded-full"
-                            style={{ backgroundColor: '#EDE5D5', color: '#B91C1C', border: '1px solid #DDD5C5' }}
-                          >
-                            {tr('statusLabelPrefix', 'Status')}: {appt.status || tr('statusScheduledDefault', 'Scheduled')}
-                          </span>
-                          <h4 className="font-semibold text-base mt-1 break-words" style={{ color: '#1E2421' }}>
-                            {appt.hospital_name}
-                          </h4>
-                          <p className="text-xs break-words" style={{ color: '#55605B' }}>
-                            {tr('addressPrefix', 'Address')}: {appt.hospital_address || appt.location || tr('mainHospitalWardDefault', 'Main Hospital Ward')}
-                          </p>
-                          <p className="text-xs" style={{ color: '#55605B' }}>
-                            {tr('contactPrefix', 'Contact')}: <span>{appt.hospital_phone || tr('availableViaPortalDefault', 'Available via portal')}</span>
-                          </p>
-                          <p className="text-xs font-semibold mt-2" style={{ color: '#B91C1C' }}>
-                            {tr('scheduledTimePrefix', 'Scheduled Time')}:{' '}
-                            <span>
-                              {new Date(appt.appointment_date).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}
+                    <article key={apptKey} className="sbdn-subcard p-4 sm:p-5 flex flex-col gap-4">
+                      <div className="flex flex-col lg:flex-row justify-between lg:items-center gap-4">
+                        <div className="flex items-start gap-4 min-w-0">
+                          <div className="sbdn-hero w-16 h-16 shrink-0 flex flex-col items-center justify-center" style={{ borderRadius: 16 }}>
+                            <span className="sbdn-serif text-xl font-semibold leading-none">{date.getDate() || '—'}</span>
+                            <span className="text-[11px] uppercase mt-1" style={{ color: 'var(--sb-gold-soft)' }}>
+                              {Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString([], { month: 'short' })}
                             </span>
-                          </p>
+                          </div>
+                          <div className="space-y-1 min-w-0">
+                            <span className="sbdn-chip sbdn-chip-soft">
+                              {tr('statusLabelPrefix', 'Status')}: {appt.status || tr('statusScheduledDefault', 'Scheduled')}
+                            </span>
+                            <h4 className="font-semibold text-base break-words">{appt.hospital_name}</h4>
+                            <p className="text-xs break-words" style={{ color: 'var(--sb-muted)' }}>
+                              {tr('addressPrefix', 'Address')}: {appt.hospital_address || appt.location || tr('mainHospitalWardDefault', 'Main Hospital Ward')}
+                            </p>
+                            <p className="text-xs" style={{ color: 'var(--sb-muted)' }}>
+                              {tr('contactPrefix', 'Contact')}: {appt.hospital_phone || tr('availableViaPortalDefault', 'Available via portal')}
+                            </p>
+                            <p className="text-xs font-semibold" style={{ color: 'var(--sb-crimson)' }}>
+                              {tr('scheduledTimePrefix', 'Scheduled Time')}: {date.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}
+                            </p>
+                          </div>
                         </div>
 
-                        <div className="flex flex-col sm:flex-row items-center gap-2 w-full lg:w-auto shrink-0">
+                        <div className="flex flex-col sm:flex-row gap-2 w-full lg:w-auto shrink-0">
                           {appt.status !== 'Confirmed' && !isCompleted && (
                             <button
                               type="button"
@@ -799,8 +872,7 @@ export default function DonorDashboard() {
                                   toast.error(tr('appointmentConfirmErrorToast', 'Failed to confirm appointment.'));
                                 }
                               }}
-                              className="w-full sm:w-auto px-4 py-2.5 rounded-[12px] text-xs font-semibold transition cursor-pointer"
-                              style={{ backgroundColor: '#B91C1C', color: '#F5EEE2' }}
+                              className="sbdn-btn sbdn-btn-primary inline-flex px-5"
                             >
                               {tr('acceptAppointmentBtn', 'Accept Appointment')}
                             </button>
@@ -823,18 +895,14 @@ export default function DonorDashboard() {
                                 fetchLeaderboard();
                                 toast.success(tr('certificateDownloadedToast', 'Official Certificate downloaded successfully!'));
                               }}
-                              className="w-full sm:w-auto px-4 py-2.5 rounded-[12px] text-xs font-semibold transition cursor-pointer"
-                              style={{ backgroundColor: '#B91C1C', color: '#F5EEE2' }}
+                              className="sbdn-btn sbdn-btn-primary inline-flex px-5"
                             >
-                              {t('downloadCertificate')}
+                              🏅 {t('downloadCertificate')}
                             </button>
                           ) : (
-                            <div
-                              className="w-full sm:w-auto px-4 py-2.5 rounded-[12px] text-xs font-semibold text-center"
-                              style={{ backgroundColor: '#EDE5D5', color: '#55605B', border: '1px solid #DDD5C5' }}
-                            >
+                            <span className="sbdn-btn sbdn-btn-muted inline-flex px-5" style={{ cursor: 'default', transform: 'none' }}>
                               {tr('waitForCompletionLabel', 'Wait for completion')}
-                            </div>
+                            </span>
                           )}
 
                           {appt.status !== 'Cancelled' && !isCompleted && (
@@ -849,8 +917,7 @@ export default function DonorDashboard() {
                                   toast.error(tr('appointmentCancelErrorToast', 'Failed to cancel appointment.'));
                                 }
                               }}
-                              className="w-full sm:w-auto px-4 py-2.5 rounded-[12px] text-xs font-semibold transition cursor-pointer"
-                              style={{ backgroundColor: '#EDE5D5', color: '#1E2421', border: '1px solid #DDD5C5' }}
+                              className="sbdn-btn sbdn-btn-ghost inline-flex px-5"
                             >
                               {tr('declineBtn', 'Decline')}
                             </button>
@@ -858,71 +925,51 @@ export default function DonorDashboard() {
                         </div>
                       </div>
 
-                      <div className="mt-2 pt-3 space-y-2 min-w-0" style={{ borderTop: '1px solid #DDD5C5' }}>
+                      <div className="pt-3 space-y-2 min-w-0" style={{ borderTop: '1px solid var(--sb-line)' }}>
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="min-w-0">
-                            <p className="text-xs font-semibold break-words" style={{ color: '#1E2421' }}>
+                            <p className="text-xs font-semibold break-words">
                               {tr('hospitalNavMapTitle', 'Hospital Navigation Map')}
                               {locationKeyword ? (
-                                <>
-                                  {' '}
-                                  — {tr('searchedKeywordPrefix', 'searched keyword')}:{' '}
-                                  <span style={{ color: '#B91C1C' }}>&ldquo;{locationKeyword}&rdquo;</span>
-                                </>
+                                <> — {tr('searchedKeywordPrefix', 'searched keyword')}: <span style={{ color: 'var(--sb-crimson)' }}>&ldquo;{locationKeyword}&rdquo;</span></>
                               ) : null}
                             </p>
                             {lookupState === 'searching' && (
-                              <p className="text-xs" style={{ color: '#55605B' }}>
+                              <p className="text-xs" style={{ color: 'var(--sb-muted)' }}>
                                 {tr('searchingCoordsPrefix', 'Searching map coordinates for')} &ldquo;{locationKeyword}&rdquo;...
                               </p>
                             )}
                             {resolved?.displayName && lookupState === 'found' && (
-                              <p className="text-xs truncate max-w-2xl" style={{ color: '#55605B' }}>
+                              <p className="text-xs line-clamp-2" style={{ color: 'var(--sb-muted)' }}>
                                 {tr('locatedPrefix', 'Located')}: {resolved.displayName}
                               </p>
                             )}
                             {lookupState === 'not_found' && (
-                              <p className="text-xs" style={{ color: '#55605B' }}>
+                              <p className="text-xs" style={{ color: 'var(--sb-muted)' }}>
                                 {tr('exactMatchNotFoundPrefix', 'Exact match not found for')} &ldquo;{locationKeyword}&rdquo;;{' '}
                                 {tr('showingDefaultCoordsSuffix', 'showing default/saved coordinates.')}
                               </p>
                             )}
                           </div>
-
                           {(locationKeyword || appt.hospital_name) && (
                             <button
                               type="button"
                               onClick={() => {
-                                geocodeCache.delete(
-                                  `${locationKeyword.trim().toLowerCase()}|${(appt.hospital_name || '').trim().toLowerCase()}`
-                                );
-                                locateAppointmentKeyword(
-                                  apptKey,
-                                  locationKeyword,
-                                  appt.hospital_name,
-                                  appt.latitude,
-                                  appt.longitude
-                                );
+                                geocodeCache.delete(`${locationKeyword.trim().toLowerCase()}|${(appt.hospital_name || '').trim().toLowerCase()}`);
+                                locateAppointmentKeyword(apptKey, locationKeyword, appt.hospital_name, appt.latitude, appt.longitude);
                               }}
-                              className="px-3 py-1.5 rounded-[10px] text-xs font-semibold transition cursor-pointer shrink-0"
-                              style={{ backgroundColor: '#EDE5D5', color: '#B91C1C', border: '1px solid #DDD5C5' }}
+                              className="sbdn-btn sbdn-btn-ghost inline-flex px-4 shrink-0"
+                              style={{ minHeight: 38, fontSize: 12 }}
                             >
-                              {lookupState === 'searching'
-                                ? tr('searchingBtn', 'Searching...')
-                                : tr('reSearchLocationBtn', 'Re-search Location')}
+                              {lookupState === 'searching' ? tr('searchingBtn', 'Searching...') : tr('reSearchLocationBtn', 'Re-search Location')}
                             </button>
                           )}
                         </div>
-
-                        <div className="sbdn-scroll-x">
-                          <MapView
-                            latitude={mapLat}
-                            longitude={mapLng}
-                            popupText={resolved?.displayName || appt.hospital_name}
-                          />
+                        <div className="sbdn-scroll-x rounded-2xl overflow-hidden">
+                          <MapView latitude={mapLat} longitude={mapLng} popupText={resolved?.displayName || appt.hospital_name} />
                         </div>
                       </div>
-                    </div>
+                    </article>
                   );
                 })}
               </div>
@@ -931,123 +978,45 @@ export default function DonorDashboard() {
         )}
 
         {activeTab === 'leaderboard' && (
-          <div className="sbdn-card p-5 sm:p-8 space-y-6">
-            <h2 className="sbdn-serif text-lg sm:text-xl font-semibold" style={{ color: '#1E2421' }}>
-              {tr('donorImpactLeaderboardHeading', 'Donor Impact Leaderboard')}
-            </h2>
+          <div className="sbdn-card sbdn-in p-5 sm:p-8 space-y-6">
+            {heading(tr('donorImpactLeaderboardHeading', 'Donor Impact Leaderboard'))}
             {leaderboard.length === 0 ? (
-              <div className="py-12 text-center text-sm" style={{ color: '#55605B' }}>
-                {tr('loadingDonorRankings', 'Loading donor rankings...')}
-              </div>
+              <div className="sbdn-empty py-12 text-sm">{tr('loadingDonorRankings', 'Loading donor rankings...')}</div>
             ) : (
-              <div className="space-y-3">
-                {leaderboard.map((donor) => (
-                  <div
-                    key={donor.id}
-                    className="sbdn-subcard p-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3"
-                  >
-                    <div className="flex items-center gap-4 min-w-0">
-                      <div
-                        className="sbdn-serif w-10 h-10 rounded-[12px] flex items-center justify-center font-semibold text-sm shrink-0"
-                        style={{ backgroundColor: '#EDE5D5', color: '#B91C1C', border: '1px solid #DDD5C5' }}
-                      >
-                        #{donor.rank}
-                      </div>
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <h4 className="font-semibold text-sm break-words" style={{ color: '#1E2421' }}>
-                            {donor.name}
-                          </h4>
-                          <span
-                            className="font-semibold text-xs px-2.5 py-0.5 rounded-full"
-                            style={{ backgroundColor: '#B91C1C', color: '#F5EEE2' }}
-                          >
-                            {donor.blood_group}
-                          </span>
-                          <span
-                            className="font-semibold text-xs px-2.5 py-0.5 rounded-full"
-                            style={{ backgroundColor: '#EDE5D5', color: '#1E2421', border: '1px solid #DDD5C5' }}
-                          >
-                            {donor.statusTitle}
-                          </span>
-                        </div>
-                        <p className="text-xs italic mt-0.5 break-words" style={{ color: '#55605B' }}>
-                          &ldquo;{donor.motivationalComment}&rdquo;
-                        </p>
-                      </div>
-                    </div>
-                    <div
-                      className="text-left sm:text-right w-full sm:w-auto flex sm:flex-col justify-between pt-2 sm:pt-0 shrink-0"
-                      style={{ borderTop: '1px solid #DDD5C5' }}
-                    >
-                      <p className="text-sm font-semibold" style={{ color: '#B91C1C' }}>
-                        {donor.reward_points} {tr('ptsSuffix', 'pts')}
-                      </p>
-                      <p className="text-xs font-medium" style={{ color: '#55605B' }}>
-                        {donor.total_donations} {tr('donationsSuffix', 'Donations')}
-                      </p>
-                    </div>
-                  </div>
-                ))}
-              </div>
+              <LeaderboardList leaderboard={leaderboard} tr={tr} highlightId={user.id} />
             )}
           </div>
         )}
 
         {activeTab === 'profile' && (
-          <div className="space-y-6 min-w-0">
+          <div className="space-y-6 min-w-0 sbdn-in">
             <div className="sbdn-card p-5 sm:p-8 space-y-6">
-              <h2 className="sbdn-serif text-lg sm:text-xl font-semibold" style={{ color: '#1E2421' }}>
-                {tr('donorHealthProfileHeading', 'Donor Health Profile & Eligibility')}
-              </h2>
+              {heading(tr('donorHealthProfileHeading', 'Donor Health Profile & Eligibility'))}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="sbdn-subcard p-4">
-                  <p className="text-xs font-semibold uppercase" style={{ color: '#55605B' }}>
-                    {t('fullName')}
-                  </p>
-                  <p className="text-base font-semibold mt-1 truncate" style={{ color: '#1E2421' }}>
-                    {user.name}
-                  </p>
-                </div>
-                <div className="sbdn-subcard p-4">
-                  <p className="text-xs font-semibold uppercase" style={{ color: '#55605B' }}>
-                    {t('emailAddress')}
-                  </p>
-                  <p className="text-base font-semibold mt-1 truncate" style={{ color: '#1E2421' }}>
-                    {user.email}
-                  </p>
-                </div>
-                <div className="sbdn-subcard p-4">
-                  <p className="text-xs font-semibold uppercase" style={{ color: '#55605B' }}>
-                    {tr('registeredBloodGroupLabel', 'Registered Blood Group')}
-                  </p>
-                  <p className="text-base font-semibold mt-1" style={{ color: '#B91C1C' }}>
-                    {user.blood_group || tr('notSpecifiedDefault', 'Not Specified')}
-                  </p>
-                </div>
-                <div className="sbdn-subcard p-4">
-                  <p className="text-xs font-semibold uppercase" style={{ color: '#55605B' }}>
-                    {tr('currentStandbyStatusLabel', 'Current Standby Status')}
-                  </p>
-                  <p className="text-base font-semibold mt-1" style={{ color: '#B91C1C' }}>
-                    {isAvailable
-                      ? tr('activeAndAvailableText', 'Active & Available')
-                      : tr('restingUnavailableText', 'Resting / Unavailable')}
-                  </p>
-                </div>
+                {[
+                  [t('fullName'), user.name],
+                  [t('emailAddress'), user.email],
+                  [tr('registeredBloodGroupLabel', 'Registered Blood Group'), user.blood_group || tr('notSpecifiedDefault', 'Not Specified')],
+                  [
+                    tr('currentStandbyStatusLabel', 'Current Standby Status'),
+                    isAvailable ? tr('activeAndAvailableText', 'Active & Available') : tr('restingUnavailableText', 'Resting / Unavailable'),
+                  ],
+                ].map(([label, value]) => (
+                  <div key={label} className="sbdn-subcard p-4">
+                    <p className="sbdn-label">{label}</p>
+                    <p className="text-base font-semibold mt-1 break-words">{value}</p>
+                  </div>
+                ))}
                 {user.next_eligible_date && (
-                  <div className="sm:col-span-2 sbdn-subcard p-4" style={{ borderColor: '#B91C1C' }}>
-                    <p className="text-xs font-semibold uppercase" style={{ color: '#B91C1C' }}>
-                      {tr('nextEligibleDateLabel', 'Next Eligible Donation Date')}
-                    </p>
-                    <p className="text-base font-semibold mt-1" style={{ color: '#1E2421' }}>
+                  <div className="sm:col-span-2 sbdn-subcard p-4" style={{ borderColor: 'var(--sb-gold)' }}>
+                    <p className="sbdn-label">{tr('nextEligibleDateLabel', 'Next Eligible Donation Date')}</p>
+                    <p className="text-base font-semibold mt-1">
                       {new Date(user.next_eligible_date).toLocaleDateString([], { dateStyle: 'full' })}
                     </p>
                   </div>
                 )}
               </div>
             </div>
-
             <EligibilityChatbot />
           </div>
         )}
