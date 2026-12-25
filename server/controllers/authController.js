@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import pool from '../config/db.js';
@@ -22,6 +23,12 @@ function extractEthPhoneVariants(rawInput) {
   };
 }
 
+// Password reset limits (kept in memory, so they reset when the server restarts)
+const OTP_RESEND_WAIT_MS = 60 * 1000;
+const OTP_MAX_ATTEMPTS = 5;
+const otpSentAt = new Map();
+const otpFailures = new Map();
+
 // REGISTER USER OR HOSPITAL + NOTIFY ADMINS
 export const register = async (req, res) => {
   try {
@@ -41,6 +48,11 @@ export const register = async (req, res) => {
       latitude,
       longitude,
     } = req.body;
+
+    // Admin accounts must never be created from the public sign-up form.
+    if (!['donor', 'hospital'].includes(role)) {
+      return res.status(400).json({ error: 'Invalid account type.' });
+    }
 
     const existingEmail = await pool.query('SELECT id FROM users WHERE LOWER(email) = LOWER($1)', [email]);
     if (existingEmail.rows.length > 0) {
@@ -176,7 +188,8 @@ export const login = async (req, res) => {
 
     const token = jwt.sign(
       { id: user.id, role: user.role },
-      process.env.JWT_SECRET || 'super_secret_jwt_key',
+  // old
+process.env.JWT_SECRET || 'super_secret_jwt_key',
       { expiresIn: '1d' }
     );
 
@@ -230,7 +243,12 @@ export const requestPasswordResetOTP = async (req, res) => {
     }
 
     const user = userCheck.rows[0];
-    const otpCode = Math.floor(100000 + Math.random() * 900000).toString();
+
+    if (Date.now() - (otpSentAt.get(user.id) || 0) < OTP_RESEND_WAIT_MS) {
+      return res.status(429).json({ error: 'Please wait one minute before requesting another code.' });
+    }
+
+    const otpCode = crypto.randomInt(100000, 1000000).toString();
     const expiryTime = new Date(Date.now() + 10 * 60 * 1000);
 
     await pool.query(
@@ -238,12 +256,24 @@ export const requestPasswordResetOTP = async (req, res) => {
       [otpCode, expiryTime, user.id]
     );
 
-    const emailPromise = user.email ? sendOTPEmail(user.email, otpCode).catch(() => {}) : Promise.resolve();
-    const smsPromise = user.phone
-      ? sendSMS(user.phone, `[SBDN Security] Your password reset code is: ${otpCode}. Valid for 10 minutes.`).catch(() => {})
-      : Promise.resolve();
+    otpFailures.delete(user.id);
 
-    await Promise.allSettled([emailPromise, smsPromise]);
+    // Send to both email and phone. It is enough for one of them to get through.
+    const sends = [];
+    if (user.email) sends.push((async () => sendOTPEmail(user.email, otpCode))());
+    if (user.phone) {
+      sends.push(sendSMS(user.phone, `[SBDN Security] Your password reset code is: ${otpCode}. Valid for 10 minutes.`));
+    }
+
+    const results = await Promise.allSettled(sends);
+    const delivered = results.some(
+      (r) => r.status === 'fulfilled' && r.value !== false && r.value?.success !== false
+    );
+    if (!delivered) {
+      console.error('OTP delivery failed on every channel for user', user.id);
+      return res.status(502).json({ error: 'We could not send the code. Please try again shortly.' });
+    }
+    otpSentAt.set(user.id, Date.now());
 
     res.json({ message: 'OTP verification code successfully sent to your registered email and phone!' });
   } catch (err) {
@@ -277,7 +307,13 @@ export const verifyOTPAndResetPassword = async (req, res) => {
 
     const user = userCheck.rows[0];
 
-    if (!user.reset_otp || user.reset_otp !== otp.trim()) {
+    if (!user.reset_otp || user.reset_otp !== String(otp).trim()) {
+      const failures = (otpFailures.get(user.id) || 0) + 1;
+      otpFailures.set(user.id, failures);
+      if (user.reset_otp && failures >= OTP_MAX_ATTEMPTS) {
+        await pool.query('UPDATE users SET reset_otp = NULL, otp_expiry = NULL WHERE id = $1', [user.id]);
+        return res.status(429).json({ error: 'Too many wrong attempts. Please request a new code.' });
+      }
       return res.status(400).json({ error: 'Invalid OTP verification code.' });
     }
 
@@ -292,6 +328,8 @@ export const verifyOTPAndResetPassword = async (req, res) => {
       'UPDATE users SET password_hash = $1, reset_otp = NULL, otp_expiry = NULL WHERE id = $2',
       [hashedPassword, user.id]
     );
+    otpFailures.delete(user.id);
+    otpSentAt.delete(user.id);
 
     res.json({ message: 'Password successfully reset! You can now log in with your new credentials.' });
   } catch (err) {

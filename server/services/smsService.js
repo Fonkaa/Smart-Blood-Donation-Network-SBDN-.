@@ -22,8 +22,15 @@ export const sendSMS = async (phone, message) => {
         'Authorization': `Bearer ${process.env.AFROMESSAGE_TOKEN}`,
         'Content-Type': 'application/json',
         'Accept': 'application/json'
-      }
+      },
+      timeout: 10000 // never wait more than 10 seconds for the SMS provider
     });
+
+    // The provider can reject a message while still answering with HTTP 200.
+    if (response.data?.acknowledge === 'error') {
+      console.error('❌ AfroMessage rejected the message:', response.data);
+      return { success: false, error: 'Rejected by SMS provider' };
+    }
 
     console.log(`📱 AfroMessage SMS successfully dispatched to ${phoneNumber}:`, response.data);
     return { success: true, data: response.data };
@@ -32,5 +39,4 @@ export const sendSMS = async (phone, message) => {
     console.error('❌ AfroMessage Error Data:', error.response?.data || error.message);
     return { success: false, error: error.message };
   }
-  
 };

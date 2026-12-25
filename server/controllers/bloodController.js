@@ -157,20 +157,12 @@ export const createRequest = async (req, res) => {
 
     const nearbyDonors = matchingDonors.rows.filter(isWithinRadius);
 
+    // 1) In-app alerts first. 2) Email and SMS are sent after the hospital gets its reply.
+    const outbound = [];
+
     for (const donor of matchingDonors.rows) {
       const isNear = isWithinRadius(donor);
       const proximityLabel = isNear ? 'within 100m' : 'matching blood group';
-
-      try {
-        sendEmergencyAlertEmail(donor.email, donor.name, hospitalName, blood_group, units_needed, location);
-      } catch (emailErr) {
-        console.error(`Failed to send email to ${donor.email}:`, emailErr);
-      }
-
-      if (donor.phone) {
-        const smsAlertText = `SBDN EMERGENCY! ${hospitalName} urgently needs ${units_needed} unit(s) of ${blood_group} at ${location} (${proximityLabel}). Please log in to respond.`;
-        await sendSMS(donor.phone, smsAlertText);
-      }
 
       const alertTitle = isNear
         ? `URGENT: ${blood_group} Needed Within 100m`
@@ -187,6 +179,8 @@ export const createRequest = async (req, res) => {
         title: alertTitle,
         message: alertMsg,
       });
+
+      outbound.push({ donor, proximityLabel });
     }
 
     const adminUsers = await pool.query("SELECT id FROM users WHERE role = 'admin'");
@@ -208,6 +202,27 @@ export const createRequest = async (req, res) => {
       request: newRequest,
       notifiedCount: matchingDonors.rows.length,
       nearbyCount: nearbyDonors.length,
+    });
+
+    // Every donor gets both channels. One failure never stops the others.
+    const sends = outbound.flatMap(({ donor, proximityLabel }) => {
+      const tasks = [];
+      if (donor.email) {
+        tasks.push(
+          (async () =>
+            sendEmergencyAlertEmail(donor.email, donor.name, hospitalName, blood_group, units_needed, location))()
+        );
+      }
+      if (donor.phone) {
+        const smsAlertText = `SBDN EMERGENCY! ${hospitalName} urgently needs ${units_needed} unit(s) of ${blood_group} at ${location} (${proximityLabel}). Please log in to respond.`;
+        tasks.push(sendSMS(donor.phone, smsAlertText));
+      }
+      return tasks;
+    });
+
+    Promise.allSettled(sends).then((results) => {
+      const failed = results.filter((r) => r.status === 'rejected' || r.value?.success === false).length;
+      if (failed) console.error(`Emergency alerts: ${failed} of ${results.length} email/SMS sends failed.`);
     });
   } catch (err) {
     console.error('Error creating blood request:', err);
@@ -299,11 +314,13 @@ export const completeDonation = async (req, res) => {
   try {
     const { appointmentId } = req.params;
 
+    // Only the hospital that owns the request may complete the appointment.
     const apptRes = await pool.query(
-      `SELECT id, request_id, donor_id, status
-       FROM donation_appointments
-       WHERE id = $1`,
-      [appointmentId]
+      `SELECT da.id, da.request_id, da.donor_id, da.status
+       FROM donation_appointments da
+       JOIN blood_requests br ON br.id = da.request_id
+       WHERE da.id = $1 AND br.hospital_id = $2`,
+      [appointmentId, req.user.id]
     );
     const appt = apptRes.rows[0];
 

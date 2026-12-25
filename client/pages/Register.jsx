@@ -195,6 +195,25 @@ export default function Register() {
     }
   };
 
+  // 'idle' | 'loading' | 'done' | 'error'
+  const [locationState, setLocationState] = useState('idle');
+
+  const useMyLocation = () => {
+    if (!navigator.geolocation) {
+      setLocationState('error');
+      return;
+    }
+    setLocationState('loading');
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        setFormData((prev) => ({ ...prev, latitude: String(coords.latitude), longitude: String(coords.longitude) }));
+        setLocationState('done');
+      },
+      () => setLocationState('error'),
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  };
+
   const field = (name, label, props = {}) => (
     <div>
       <label htmlFor={`reg-${name}`} className="sbdn-label">
@@ -313,6 +332,16 @@ export default function Register() {
               {field('address', tr('addressLocationLabel', 'Address / Location'), {
                 placeholder: tr('addressPlaceholder', 'Addis Ababa, Bole Sub-City'),
               })}
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <button type="button" className="sbdn-link text-xs" onClick={useMyLocation} disabled={locationState === 'loading'}>
+                  📍 {tr('useMyLocationBtn', 'Use my current location')}
+                </button>
+                <span className="text-xs" role="status" style={{ color: locationState === 'error' ? '#A3122A' : '#6B605C' }}>
+                  {locationState === 'loading' && tr('locationLoading', 'Getting your location...')}
+                  {locationState === 'done' && `✓ ${tr('locationSaved', 'Location saved')}`}
+                  {locationState === 'error' && tr('locationError', 'Location unavailable. Allow location access and try again.')}
+                </span>
+              </div>
             </div>
           </section>
 

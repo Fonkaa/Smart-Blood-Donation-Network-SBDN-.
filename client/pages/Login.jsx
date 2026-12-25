@@ -45,20 +45,10 @@ export default function Login() {
     return val === key ? fallback : val;
   };
 
+  // Keep what the person types. Phone numbers are converted to +251 when the form is sent.
   const handleIdentifierChange = (e) => {
-    const nextVal = e.target.value;
     if (error) setError('');
-
-    if (nextVal === '') {
-      setIdentifier('');
-      return;
-    }
-
-    if (looksLikePhoneInput(nextVal)) {
-      setIdentifier(formatPhoneWithPlus251(nextVal));
-    } else {
-      setIdentifier(nextVal);
-    }
+    setIdentifier(e.target.value);
   };
 
   const isPhoneMode = looksLikePhoneInput(identifier);
