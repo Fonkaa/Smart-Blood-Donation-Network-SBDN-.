@@ -45,12 +45,12 @@ export default function EligibilityChatbot({ onClose }) {
     const updated = { ...answers, [key]: value };
     setAnswers(updated);
 
-    if (key === 'age' && value < 16) {
+    if (key === 'age' && value < 18) {
       setResult({
         status: 'deferred',
         reason: tr(
           'eligAgeDeferralReason',
-          'You must be at least 16 years old to donate blood (16-17 requires parental consent).'
+          'You must be at least 18 years old to donate blood.'
         ),
       });
       setStep(5);
@@ -156,11 +156,11 @@ export default function EligibilityChatbot({ onClose }) {
               )}
             </div>
             <div className="sbc-options">
-              <button type="button" onClick={() => handleAnswer('age', 15)} className="sbc-option">
-                {tr('eligUnderPrefix', 'Under')} <span>16</span> {tr('eligYearsOldSuffix', 'years old')}
+              <button type="button" onClick={() => handleAnswer('age', 17)} className="sbc-option">
+                {tr('eligUnderPrefix', 'Under')} <span>18</span> {tr('eligYearsOldSuffix', 'years old')}
               </button>
               <button type="button" onClick={() => handleAnswer('age', 22)} className="sbc-option">
-                <span>16</span> {tr('eligYearsOrOlderSuffix', 'years or older')}
+                <span>18</span> {tr('eligYearsOrOlderSuffix', 'years or older')}
               </button>
             </div>
           </div>

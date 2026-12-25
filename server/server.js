@@ -14,7 +14,7 @@ import donorRoutes from './routes/donorRoutes.js';
 import notificationRoutes from './routes/notificationRoutes.js';
 import inventoryRoutes from './routes/inventoryRoutes.js';
 import transferRoutes from './routes/transferRoutes.js';
-
+import publicRoutes from './routes/publicRoutes.js';
 dotenv.config();
 
 const app = express();
@@ -59,6 +59,8 @@ app.use('/api/reports', reportRoutes);
 app.use('/api/donor', donorRoutes);
 app.use('/api/hospital', inventoryRoutes);
 app.use('/api/transfers', transferRoutes);
+
+app.use('/api/public', publicRoutes);
 
 const seedAdminAccount = async () => {
   try {

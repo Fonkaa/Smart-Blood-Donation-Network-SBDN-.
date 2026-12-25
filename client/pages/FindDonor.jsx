@@ -68,7 +68,7 @@ export default function FindDonor() {
   const fetchDonors = async () => {
     setLoading(true);
     try {
-      const res = await API.get(`/blood/search-donors?blood_group=${bloodGroup}&is_available=${onlyAvailable}`);
+      const res = await API.get(`/blood/search-donors?blood_group=${encodeURIComponent(bloodGroup)}&is_available=${onlyAvailable}`);
       setDonors(res.data);
     } catch (err) {
       console.error('Failed to search donors', err);

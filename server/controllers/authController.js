@@ -54,6 +54,16 @@ export const register = async (req, res) => {
       return res.status(400).json({ error: 'Invalid account type.' });
     }
 
+    // Donors must be 18 or older. Checked here too because the form can be bypassed.
+    if (role === 'donor') {
+      const birth = new Date(date_of_birth);
+      const latestAllowed = new Date();
+      latestAllowed.setFullYear(latestAllowed.getFullYear() - 18);
+      if (!date_of_birth || Number.isNaN(birth.getTime()) || birth > latestAllowed) {
+        return res.status(400).json({ error: 'Donors must be at least 18 years old.' });
+      }
+    }
+
     const existingEmail = await pool.query('SELECT id FROM users WHERE LOWER(email) = LOWER($1)', [email]);
     if (existingEmail.rows.length > 0) {
       return res.status(400).json({ error: 'Email already registered.' });
@@ -188,8 +198,7 @@ export const login = async (req, res) => {
 
     const token = jwt.sign(
       { id: user.id, role: user.role },
-  // old
-process.env.JWT_SECRET || 'super_secret_jwt_key',
+      process.env.JWT_SECRET,
       { expiresIn: '1d' }
     );
 

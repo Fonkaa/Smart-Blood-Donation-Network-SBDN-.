@@ -29,11 +29,13 @@ function formatPhoneWithPlus251(rawPhone) {
   let subscriberDigits = digitsOnly;
   if (subscriberDigits.startsWith('251')) {
     subscriberDigits = subscriberDigits.slice(3);
-  } else if (subscriberDigits.startsWith('0')) {
+  }
+  // Also covers "+251 0912..." typed after the country code.
+  if (subscriberDigits.startsWith('0')) {
     subscriberDigits = subscriberDigits.slice(1);
   }
 
-  return `+251${subscriberDigits.slice(0, 9)}`;
+  return `+251${subscriberDigits}`;
 }
 
 export default function Register() {
@@ -65,7 +67,8 @@ export default function Register() {
   const handleChange = (e) => {
     const { name, value } = e.target;
     if (name === 'phone') {
-      const nextPhone = value === '' ? '' : formatPhoneWithPlus251(value);
+      // Keep what was typed so it can be edited and deleted; it is converted to +251 on submit.
+      const nextPhone = value.replace(/[^\d+\s]/g, '');
       setFormData((prev) => ({ ...prev, phone: nextPhone }));
     } else {
       setFormData((prev) => ({ ...prev, [name]: value }));

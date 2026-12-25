@@ -190,6 +190,13 @@ function ConfirmModal({ title, message, confirmLabel, cancelLabel, onConfirm, on
   );
 }
 
+// Text from the database must never be read as HTML inside the printed report.
+const escapeHtml = (value) =>
+  String(value ?? '').replace(
+    /[&<>"']/g,
+    (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]
+  );
+
 export default function HospitalDashboard() {
   const [user, setUser] = useState(null);
   const [formData, setFormData] = useState({
@@ -593,9 +600,9 @@ export default function HospitalDashboard() {
       .map(
         (i) => `
         <tr>
-          <td><b>${i.blood_group}</b></td>
-          <td>${i.component_type || tr('compWholeBlood', 'Whole Blood')}</td>
-          <td>${i.units_available ?? 0}</td>
+          <td><b>${escapeHtml(i.blood_group)}</b></td>
+          <td>${escapeHtml(i.component_type || tr('compWholeBlood', 'Whole Blood'))}</td>
+          <td>${escapeHtml(i.units_available ?? 0)}</td>
           <td>${(i.units_available ?? 0) <= 2 ? tr('stockLow', 'Low Stock') : tr('stockStable', 'Stable')}</td>
         </tr>
       `
@@ -612,21 +619,23 @@ export default function HospitalDashboard() {
             : donorsList
                 .map(
                   (d) =>
-                    `${d.name || tr('donorDefaultLabel', 'Donor')} (${d.blood_group || req.blood_group}) - ${
+                    escapeHtml(
+                      `${d.name || tr('donorDefaultLabel', 'Donor')} (${d.blood_group || req.blood_group}) - ${
                       d.appointment_status || tr('statusRespondedDefault', 'Responded')
                     } - ${d.phone || naText}`
+                    )
                 )
                 .join('<br/>');
 
         return `
           <tr>
-            <td><b>${req.blood_group}</b> (${req.units_needed} ${tr('unitSingularSuffix', 'Unit(s)')})</td>
-            <td>${req.urgency_level || tr('urgencyHighDefault', 'High')}</td>
-            <td>${req.location || tr('mainWardDefault', 'Main Ward')}</td>
+            <td><b>${escapeHtml(req.blood_group)}</b> (${escapeHtml(req.units_needed)} ${tr('unitSingularSuffix', 'Unit(s)')})</td>
+            <td>${escapeHtml(req.urgency_level || tr('urgencyHighDefault', 'High'))}</td>
+            <td>${escapeHtml(req.location || tr('mainWardDefault', 'Main Ward'))}</td>
             <td>${
               fulfilled
                 ? tr('pdfFulfilledHiddenStatus', 'Fulfilled (Hidden from other donors)')
-                : req.status || tr('statusActiveDefault', 'Active')
+                : escapeHtml(req.status || tr('statusActiveDefault', 'Active'))
             }</td>
             <td>${donorsSummary}</td>
           </tr>
@@ -646,14 +655,14 @@ export default function HospitalDashboard() {
 
         return `
           <tr>
-            <td><b>${trItem.blood_group}</b></td>
-            <td>${trItem.units_requested ?? 0}</td>
-            <td>${isAcceptedTransferred ? trItem.units_requested ?? 0 : 0}</td>
-            <td>${trItem.status || tr('statusPendingDefault', 'Pending')}</td>
+            <td><b>${escapeHtml(trItem.blood_group)}</b></td>
+            <td>${escapeHtml(trItem.units_requested ?? 0)}</td>
+            <td>${escapeHtml(isAcceptedTransferred ? trItem.units_requested ?? 0 : 0)}</td>
+            <td>${escapeHtml(trItem.status || tr('statusPendingDefault', 'Pending'))}</td>
             <td>${
               isProvider
-                ? `${tr('requestedByPrefix', 'Requested BY')}: ${trItem.requester_name}`
-                : `${tr('requestedFromPrefix', 'Requested FROM')}: ${trItem.provider_name}`
+                ? `${tr('requestedByPrefix', 'Requested BY')}: ${escapeHtml(trItem.requester_name)}`
+                : `${tr('requestedFromPrefix', 'Requested FROM')}: ${escapeHtml(trItem.provider_name)}`
             }</td>
             <td>${trItem.created_at ? new Date(trItem.created_at).toLocaleString() : naText}</td>
           </tr>
@@ -684,7 +693,7 @@ export default function HospitalDashboard() {
         </head>
         <body>
           <h1>${tr('hospPdfHeading', 'HOSPITAL BLOOD BANK & EXCHANGE REPORT (PDF)')}</h1>
-          <h2>${hospitalLabel} — ${t('appName')}</h2>
+          <h2>${escapeHtml(hospitalLabel)} — ${t('appName')}</h2>
           <div class="meta">
             <strong>${tr('pdfGeneratedOn', 'Generated On')}:</strong> ${generatedAt} &nbsp;|&nbsp;
             <strong>${tr('pdfProximityRadiusLabel', 'Proximity Radius')}:</strong> ${PROXIMITY_RADIUS_METERS}m &nbsp;|&nbsp;

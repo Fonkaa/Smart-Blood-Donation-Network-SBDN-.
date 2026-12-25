@@ -131,7 +131,7 @@ function CountUp({ value }) {
 }
 
 export default function Home() {
-  const [stats, setStats] = useState({ totalDonors: 120, totalHospitals: 15, totalRequests: 45 });
+  const [stats, setStats] = useState(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const { lang, changeLanguage, t } = useLanguage();
   const navigate = useNavigate();
@@ -177,10 +177,10 @@ export default function Home() {
 
   const fetchPublicStats = async () => {
     try {
-      const res = await API.get('/admin/stats');
+      const res = await API.get('/public/stats');
       setStats(res.data);
     } catch (err) {
-      setStats({ totalDonors: 120, totalHospitals: 15, totalRequests: 45 });
+      setStats(null);
     }
   };
 
@@ -311,14 +311,14 @@ export default function Home() {
         <section aria-label="Live Metrics" className="sbdn-wrap" style={{ marginTop: -28, position: 'relative' }}>
           <div className="sbdn-panel grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-[#E6DCCB]">
             {[
-              [tr('statDonorsLabel', 'Active standby donors'), stats.totalDonors || 120, tr('statDonorsSub', 'Verified and ready to respond')],
-              [tr('statHospitalsLabel', 'Partner hospitals'), stats.totalHospitals || 15, tr('statHospitalsSub', 'Inter-hospital blood exchange')],
-              [tr('statEmergenciesLabel', 'Emergencies handled'), stats.totalRequests || 45, tr('statEmergenciesSub', 'Lives saved and stock replenished')],
+              [tr('statDonorsLabel', 'Active standby donors'), stats?.totalDonors, tr('statDonorsSub', 'Verified and ready to respond')],
+              [tr('statHospitalsLabel', 'Partner hospitals'), stats?.totalHospitals, tr('statHospitalsSub', 'Inter-hospital blood exchange')],
+              [tr('statEmergenciesLabel', 'Emergencies handled'), stats?.totalRequests, tr('statEmergenciesSub', 'Lives saved and stock replenished')],
             ].map(([label, value, sub]) => (
               <div key={label} className="p-6 md:p-8 text-center">
                 <p className="text-[11px] font-bold uppercase tracking-[.14em]" style={{ color: 'var(--sb-muted)' }}>{label}</p>
                 <p className="sbdn-serif font-semibold my-2 leading-none" style={{ fontSize: 'clamp(2.75rem,5vw,4rem)', color: 'var(--sb-crimson)' }}>
-                  <CountUp value={value} />+
+                  {value == null ? '—' : <><CountUp value={value} />+</>}
                 </p>
                 <p className="text-sm" style={{ color: 'var(--sb-muted)' }}>{sub}</p>
               </div>

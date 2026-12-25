@@ -348,6 +348,13 @@ function LeaderboardList({ leaderboard, tr, highlightId }) {
   );
 }
 
+// Text from the database must never be read as HTML inside the printed report.
+const escapeHtml = (value) =>
+  String(value ?? '').replace(
+    /[&<>"']/g,
+    (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]
+  );
+
 export default function AdminDashboard() {
   const [user, setUser] = useState(null);
   const [stats, setStats] = useState({
@@ -565,8 +572,8 @@ export default function AdminDashboard() {
         .map(
           (row) => `
           <tr>
-            <td>${row.date}</td>
-            <td>${row.requests}</td>
+            <td>${escapeHtml(row.date)}</td>
+            <td>${escapeHtml(row.requests)}</td>
           </tr>
         `
         )
@@ -576,8 +583,8 @@ export default function AdminDashboard() {
         .map(
           (row) => `
           <tr>
-            <td><b>${row.group}</b></td>
-            <td>${row.count}</td>
+            <td><b>${escapeHtml(row.group)}</b></td>
+            <td>${escapeHtml(row.count)}</td>
           </tr>
         `
         )
@@ -599,10 +606,10 @@ export default function AdminDashboard() {
 
           return `
           <tr>
-            <td>${u.hospital_name || u.name || tr('notApplicableShort', 'N/A')}</td>
-            <td style="text-transform: capitalize;">${u.role || tr('notApplicableShort', 'N/A')}</td>
-            <td>${u.email || tr('notApplicableShort', 'N/A')}</td>
-            <td>${u.role === 'donor' ? (u.blood_group || tr('notApplicableShort', 'N/A')) : `${tr('licensePrefix', 'License')}: ${u.license_number || tr('notApplicableShort', 'N/A')}`}</td>
+            <td>${escapeHtml(u.hospital_name || u.name || tr('notApplicableShort', 'N/A'))}</td>
+            <td style="text-transform: capitalize;">${escapeHtml(u.role || tr('notApplicableShort', 'N/A'))}</td>
+            <td>${escapeHtml(u.email || tr('notApplicableShort', 'N/A'))}</td>
+            <td>${u.role === 'donor' ? escapeHtml(u.blood_group || tr('notApplicableShort', 'N/A')) : `${tr('licensePrefix', 'License')}: ${escapeHtml(u.license_number || tr('notApplicableShort', 'N/A'))}`}</td>
             <td>${statusCell}</td>
           </tr>
         `;
@@ -613,12 +620,12 @@ export default function AdminDashboard() {
         .map(
           (d, idx) => `
           <tr>
-            <td>#${d.rank ?? idx + 1}</td>
-            <td>${d.name || tr('notApplicableShort', 'N/A')}</td>
-            <td>${d.blood_group || tr('notApplicableShort', 'N/A')}</td>
-            <td>${d.statusTitle || d.current_badge || tr('notApplicableShort', 'N/A')}</td>
-            <td>${d.reward_points ?? 0}</td>
-            <td>${d.total_donations ?? 0}</td>
+            <td>#${escapeHtml(d.rank ?? idx + 1)}</td>
+            <td>${escapeHtml(d.name || tr('notApplicableShort', 'N/A'))}</td>
+            <td>${escapeHtml(d.blood_group || tr('notApplicableShort', 'N/A'))}</td>
+            <td>${escapeHtml(d.statusTitle || d.current_badge || tr('notApplicableShort', 'N/A'))}</td>
+            <td>${escapeHtml(d.reward_points ?? 0)}</td>
+            <td>${escapeHtml(d.total_donations ?? 0)}</td>
           </tr>
         `
         )

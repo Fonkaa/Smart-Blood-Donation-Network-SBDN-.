@@ -284,15 +284,12 @@ export default function DashboardLayout({ role, user, children, activeTab, setAc
     changeLanguage(e.target.value);
   };
 
-  const formattedTabTitle = activeTab
-    ? activeTab
-        .split('-')
-        .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-        .join(' ')
-    : t('dashboard');
-
   const safeNavItems = Array.isArray(navItems) ? navItems : [];
-  const portalLabel = `${role} ${t('portal') === 'portal' ? 'Portal' : t('portal')}`;
+  // The page title uses the translated menu label of the open tab.
+  const formattedTabTitle =
+    safeNavItems.find((item) => item.id === activeTab)?.label || t('dashboard');
+  const roleKey = { donor: 'roleDonor', hospital: 'roleHospital', admin: 'roleAdmin' }[role];
+  const portalLabel = `${roleKey ? t(roleKey) : role || ''} ${t('portal')}`;
   const displayName = user?.hospital_name || user?.name || '';
   const displayEmail = user?.email || '';
   const showBloodGroup = Boolean(user?.blood_group && role !== 'hospital');
