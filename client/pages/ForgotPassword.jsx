@@ -105,8 +105,15 @@ export default function ForgotPassword() {
     }
   };
 
+  // The drop in the side panel fills as the two recovery steps are completed.
+  const level = loading
+    ? 0.97
+    : step === 1
+    ? 0.28 + (identifier.trim() ? 0.22 : 0)
+    : 0.62 + (otp.length === 6 ? 0.15 : 0) + (newPassword ? 0.15 : 0);
+
   return (
-    <AuthLayout page="forgot" onLanguageChange={handleLanguageChange}>
+    <AuthLayout page="forgot" onLanguageChange={handleLanguageChange} level={level}>
       <div className="space-y-5">
         <div className="sbdn-steps" aria-label={`Step ${step} of 2`}>
           <i className="on" />

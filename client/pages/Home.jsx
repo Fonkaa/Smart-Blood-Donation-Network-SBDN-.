@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import API from '../services/api';
 import { useLanguage } from '../context/LanguageContext';
+import LifelineStory from '../components/LifelineStory';
 
 const SBDN_CSS = `
 @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap');
@@ -266,7 +267,7 @@ export default function Home() {
 
       <main>
         {/* HERO */}
-        <section id="about" className="sbdn-dark sbdn-pad relative overflow-hidden">
+        <section id="about" className="sbdn-dark sbdn-pad relative overflow-hidden" style={{ paddingTop: 'clamp(32px,4.5vw,60px)' }}>
           <div className="sbdn-wrap grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
             <div className="lg:col-span-7 space-y-6 sbdn-in">
               <p className="sbdn-eyebrow"><span className="sbdn-live" />{tr('heroEyebrow', 'National blood and emergency coordination grid')}</p>
@@ -284,24 +285,8 @@ export default function Home() {
               </div>
             </div>
 
-            <div className="lg:col-span-5 relative sbdn-in">
-              <div className="sbdn-arch">
-                <img
-                  src="https://images.unsplash.com/photo-1615461066841-6116e61058f4?auto=format&fit=crop&q=80&w=1000"
-                  alt="Gloved medical professional preparing blood donation vials and donor arm care"
-                  className="w-full h-[380px] sm:h-[540px] object-cover"
-                />
-              </div>
-              <div className="sbdn-float absolute left-3 right-3 sm:-left-6 sm:right-10 bottom-4 p-4 flex items-center gap-4">
-                <span className="sbdn-drop"><span>O−</span></span>
-                <div className="min-w-0">
-                  <p className="text-[11px] font-semibold uppercase tracking-widest truncate" style={{ color: 'var(--sb-muted)' }}>
-                    {tr('exampleEmergencyRequest', 'Example emergency request')}
-                  </p>
-                  <p className="sbdn-serif text-lg font-semibold truncate">{tr('bloodGroupONegative', 'Blood group O-negative')}</p>
-                </div>
-                <span className="sbdn-live ml-auto" style={{ color: 'var(--sb-crimson)' }} />
-              </div>
+            <div className="lg:col-span-5 relative sbdn-in min-w-0">
+              <LifelineStory />
             </div>
           </div>
           <PulseLine className="w-full h-16 mt-10 -mb-8 opacity-60" />

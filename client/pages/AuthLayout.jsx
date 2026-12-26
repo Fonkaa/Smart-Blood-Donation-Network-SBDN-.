@@ -1,118 +1,170 @@
-import React, { memo, useState } from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 
+// Shared frame for the register and password recovery pages, matching the login page.
 const AUTH_STYLES = `
-  @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600;700&display=swap');
+.au-root { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; overflow-x: clip; color: #1F1A19; font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  background: radial-gradient(900px 500px at 100% 0%, rgba(231,211,168,.35), transparent 60%), #FBF7F0; }
+.sbdn-serif { font-family: 'Fraunces', Georgia, serif; }
+.au-top { width: min(1280px, 100%); margin: 0 auto; padding: 16px clamp(14px, 3vw, 24px); display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-shrink: 0; }
+.au-brand { display: inline-flex; align-items: center; gap: 11px; min-width: 0; color: #1F1A19; text-decoration: none; font-weight: 600; font-size: 17px; }
+.au-mark { width: 40px; height: 40px; flex-shrink: 0; border-radius: 13px; display: grid; place-items: center; background: linear-gradient(145deg, #B8172F, #5E0915); box-shadow: 0 10px 20px -10px rgba(124,13,31,.8); }
+.au-lang { min-height: 40px; padding: 0 14px; flex-shrink: 0; border-radius: 99px; border: 1px solid #E6DCCB; background: #FFFDF9; color: #1F1A19; font: 600 12.5px 'Inter', sans-serif; cursor: pointer; }
+.au-main { flex: 1; display: flex; justify-content: center; align-items: center; padding: 0 clamp(14px, 3vw, 24px) 16px; }
+.au-shell { width: 100%; max-width: 1072px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); padding: 10px; gap: 10px; border-radius: 34px; background: #FFFDF9; border: 1px solid #E6DCCB;
+  box-shadow: 0 2px 4px rgba(42,7,13,.04), 0 50px 90px -50px rgba(42,7,13,.45); animation: au-in .7s cubic-bezier(.2,.7,.2,1) both; }
+.au-register .au-shell { max-width: 1232px; grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); }
+.au-form { display: flex; flex-direction: column; justify-content: center; min-width: 0; padding: clamp(22px, 3.4vw, 46px) clamp(16px, 3vw, 46px); }
+.au-register .au-form { padding: 24px clamp(14px, 2.4vw, 34px); }
+.au-panel { position: relative; isolation: isolate; overflow: hidden; min-width: 0; min-height: 560px; border-radius: 26px; color: #FBF7F0; padding: clamp(20px, 2.6vw, 34px); display: flex; flex-direction: column; justify-content: space-between; gap: 12px;
+  background: radial-gradient(circle at 50% 54%, #8E1426 0%, #560A17 42%, #2A070D 80%); }
+.au-panel::after { content: ''; position: absolute; inset: 11px; z-index: -1; border: 1px solid rgba(231,211,168,.26); border-radius: 18px; pointer-events: none; }
+.au-eyebrow { margin: 0; font-size: 10.5px; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; color: #E7D3A8; }
+.au-headline { font-size: clamp(24px, 2.6vw, 36px); line-height: 1.14; font-weight: 600; letter-spacing: -.018em; margin: 12px 0 8px; }
+.au-copytext { margin: 0; max-width: 400px; font-size: 13px; line-height: 1.65; color: rgba(251,247,240,.78); }
+.au-motto { margin: 4px 0 0; font-size: 12px; color: rgba(251,247,240,.8); text-align: center; }
+.lx-art { position: relative; flex: 1 1 0; min-height: 0; width: 100%; max-width: 300px; margin: 0 auto; }
+.lx-art svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.lx-level { transition: transform 1.3s cubic-bezier(.3,.8,.25,1); }
+.lx-wave { animation: au-wave 4.5s linear infinite; }
+.lx-wave.back { animation: au-wave 7s linear infinite reverse; }
+.lx-bubble { opacity: 0; animation: au-bubble 4s ease-in infinite; }
+.lx-halo { fill: none; stroke: #E7D3A8; transform-origin: 110px 150px; opacity: 0; animation: au-halo 4.2s ease-out infinite; }
+.lx-group { position: absolute; width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; background: rgba(251,247,240,.09); border: 1px solid rgba(231,211,168,.45); animation: au-bob 5s ease-in-out infinite; }
+.au-ecg { width: 100%; height: 30px; flex-shrink: 0; }
+.au-ecg path { fill: none; stroke: #E7D3A8; stroke-width: 1.6; stroke-linejoin: round; stroke-dasharray: 100; animation: au-beat 3.6s linear infinite; }
 
-  .sbdn-auth-root { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; overflow-x: clip; color: #1F1A19; font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-    background: radial-gradient(900px 500px at 100% 0%, rgba(231,211,168,.35), transparent 60%), #FBF7F0; }
-  .sbdn-serif { font-family: 'Fraunces', Georgia, serif; }
-  .sbdn-auth-top { width: min(1320px, 100%); margin: 0 auto; padding: 16px clamp(16px, 3vw, 40px); display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-  .sbdn-auth-brand { display: inline-flex; align-items: center; gap: 11px; min-width: 0; text-decoration: none; color: #1F1A19; font-weight: 600; font-size: 18px; }
-  .sbdn-auth-brandmark { width: 40px; height: 40px; border-radius: 13px; display: grid; place-items: center; flex-shrink: 0; background: linear-gradient(145deg, #B8172F, #5E0915); box-shadow: 0 10px 20px -10px rgba(124,13,31,.8); }
-  .sbdn-auth-language { border: 1px solid #E6DCCB; background: #FFFDF9; color: #1F1A19; border-radius: 999px; min-height: 38px; padding: 0 14px; font: 600 12.5px 'Inter', sans-serif; cursor: pointer; flex-shrink: 0; }
+.sbdn-title { font: 500 clamp(24px, 2.6vw, 32px)/1.15 'Fraunces', Georgia, serif; letter-spacing: -.015em; margin: 0; }
+.sbdn-sub { margin: 6px 0 0; font-size: 13.5px; line-height: 1.55; color: #6B605C; }
+.sbdn-label { display: block; margin-bottom: 5px; font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #6B605C; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sbdn-input { width: 100%; min-width: 0; height: 48px; padding: 0 14px; border-radius: 14px; border: 1px solid #E6DCCB; background: #FFFDF9; color: #1F1A19; font-size: 14px; font-weight: 500; transition: border-color .2s, box-shadow .2s; }
+.sbdn-input:hover { border-color: #D2BF97; }
+.sbdn-input:focus { outline: none; border-color: #A3122A; box-shadow: 0 0 0 4px rgba(163,18,42,.09); }
+.sbdn-pass { position: relative; }
+.sbdn-pass .sbdn-input { padding-right: 46px; }
+.sbdn-eye { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 38px; height: 38px; display: grid; place-items: center; border: 0; border-radius: 10px; background: transparent; color: #7A6F6A; cursor: pointer; }
+.sbdn-btn { position: relative; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 50px; padding: 0 28px; border: 0; border-radius: 16px; cursor: pointer; font-weight: 600; font-size: 14px; color: #FFF8EE;
+  background: linear-gradient(135deg, #B8172F, #6E0A1A); box-shadow: 0 16px 28px -16px rgba(124,13,31,.9); transition: transform .2s, filter .2s; }
+.sbdn-btn:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.07); }
+.sbdn-btn:disabled { opacity: .72; cursor: wait; }
+.sbdn-spinner { width: 15px; height: 15px; border-radius: 50%; border: 2px solid rgba(255,248,238,.4); border-top-color: #FFF8EE; animation: au-spin .7s linear infinite; }
+.sbdn-link { color: #A3122A; font-weight: 600; text-decoration: none; background: none; border: 0; padding: 0; cursor: pointer; }
+.sbdn-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.sbdn-muted-link { color: #6B605C; font-weight: 500; text-decoration: none; }
+.sbdn-muted-link:hover { color: #1F1A19; }
+.sbdn-foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; border-top: 1px solid #E6DCCB; padding-top: 14px; font-size: 12.5px; color: #6B605C; }
+.sbdn-alert { padding: 10px 14px; border-radius: 13px; border: 1px solid rgba(163,18,42,.25); background: #FCEEEE; color: #7C0D1F; font-size: 12.5px; font-weight: 500; line-height: 1.45; }
+.sbdn-chip { position: relative; cursor: pointer; }
+.sbdn-chip input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.sbdn-chip span { display: flex; align-items: center; justify-content: center; height: 42px; padding: 0 6px; border-radius: 12px; border: 1px solid #E6DCCB; background: #FFFDF9; font-size: 13px; font-weight: 700; transition: all .2s; }
+.sbdn-chip:hover span { border-color: #B8924F; }
+.sbdn-chip input:checked + span { background: linear-gradient(135deg, #B8172F, #7C0D1F); border-color: transparent; color: #FFF8EE; box-shadow: 0 10px 18px -12px rgba(124,13,31,.9); }
+.sbdn-chip input:focus-visible + span { outline: 2px solid #B8924F; outline-offset: 2px; }
+.sbdn-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 16px; background: #F3ECE0; }
+.sbdn-seg button { min-height: 40px; padding: 6px 16px; border: 0; border-radius: 12px; background: transparent; color: #6B605C; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.sbdn-seg button[aria-pressed='true'] { background: #FFFDF9; color: #A3122A; box-shadow: 0 6px 14px -8px rgba(42,7,13,.35); }
+.sbdn-section { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; font: 600 14px 'Fraunces', Georgia, serif; }
+.sbdn-section::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, #E7D3A8, transparent); }
+.sbdn-steps { display: flex; justify-content: center; gap: 6px; }
+.sbdn-steps i { width: 30px; height: 4px; border-radius: 9px; background: #E6DCCB; transition: background .3s; }
+.sbdn-steps i.on { background: #A3122A; }
+.au-root button:focus-visible, .au-root a:focus-visible, .au-root select:focus-visible { outline: 2px solid #B8924F; outline-offset: 3px; }
+@keyframes au-spin { to { transform: rotate(360deg); } }
+@keyframes au-wave { to { transform: translateX(-220px); } }
+@keyframes au-bubble { 0% { transform: translateY(0); opacity: 0; } 25% { opacity: .7; } 100% { transform: translateY(-85px); opacity: 0; } }
+@keyframes au-halo { 0% { transform: scale(.8); opacity: .55; } 100% { transform: scale(1.4); opacity: 0; } }
+@keyframes au-bob { 50% { transform: translateY(-9px); } }
+@keyframes au-beat { 0% { stroke-dashoffset: 100; } 55%, 80% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: -100; } }
+@keyframes au-in { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
 
-  .sbdn-auth-main { width: min(1320px, 100%); margin: 0 auto; padding: 0 clamp(16px, 3vw, 40px) 12px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(20px, 3vw, 48px); flex: 1; }
-  .sbdn-auth-main.is-register { grid-template-columns: minmax(0, .72fr) minmax(0, 1.28fr); }
-  .sbdn-auth-visual { position: relative; overflow: hidden; isolation: isolate; border-radius: 28px; color: #FBF7F0; padding: clamp(24px, 3vw, 44px); display: flex; flex-direction: column; justify-content: space-between; gap: 18px;
-    background: radial-gradient(circle at 50% 56%, #8E1426 0%, #560A17 40%, #2A070D 78%); box-shadow: 0 40px 70px -40px rgba(42,7,13,.7); }
-  .sbdn-auth-visual::before { content: ''; position: absolute; inset: 12px; border: 1px solid rgba(231,211,168,.28); border-radius: 18px; pointer-events: none; }
-  .sbdn-auth-eyebrow { display: flex; align-items: center; gap: 10px; font-size: 10.5px; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; color: #E7D3A8; }
-  .sbdn-auth-eyebrow::before { content: ''; width: 26px; height: 1px; background: #B8924F; flex-shrink: 0; }
-  .sbdn-auth-headline { font: 600 clamp(28px, 3.2vw, 46px)/1.08 'Fraunces', Georgia, serif; letter-spacing: -.02em; margin: 14px 0 10px; max-width: 460px; }
-  .sbdn-auth-copy { margin: 0; max-width: 410px; font-size: 14px; line-height: 1.65; color: rgba(251,247,240,.78); }
-  .sbdn-blood-art { position: relative; width: min(270px, 80%); aspect-ratio: 1; margin: 0 auto; display: grid; place-items: center; pointer-events: none; flex-shrink: 0; }
-  .sbdn-orbit { position: absolute; inset: 3%; border-radius: 50%; border: 1px solid rgba(231,211,168,.3); animation: sbdn-spin 30s linear infinite; }
-  .sbdn-orbit.two { inset: 17%; border-style: dashed; border-color: rgba(251,247,240,.22); animation-direction: reverse; animation-duration: 40s; }
-  .sbdn-orbit::before { content: ''; position: absolute; top: 13%; left: 15%; width: 7px; height: 7px; border-radius: 50%; background: #E7D3A8; box-shadow: 0 0 14px #E7D3A8; }
-  .sbdn-drop-glow { position: absolute; width: 46%; height: 46%; border-radius: 50%; background: rgba(230,52,70,.4); filter: blur(38px); animation: sbdn-glow 4s ease-in-out infinite; }
-  .sbdn-auth-drop { position: relative; width: 38%; filter: drop-shadow(0 16px 24px rgba(16,4,8,.55)); animation: sbdn-float 5s ease-in-out infinite; }
-  .sbdn-ecg { width: 100%; height: 34px; color: #E7D3A8; opacity: .75; }
-  .sbdn-ecg path { stroke-dasharray: 100; animation: sbdn-beat 3.6s linear infinite; }
-  .sbdn-visual-bottom { display: flex; align-items: center; gap: 12px; font-size: 12.5px; color: rgba(251,247,240,.8); margin-top: 12px; }
-  .sbdn-visual-icon { width: 36px; height: 36px; border-radius: 12px; border: 1px solid rgba(231,211,168,.35); color: #E7D3A8; display: grid; place-items: center; flex-shrink: 0; }
+/* Desktop: everything fits the window. Scrolling is only a safety net for very short windows. */
+@media (min-width: 861px) {
+  .au-root { height: 100vh; height: 100dvh; min-height: 0; overflow-y: auto; }
+  .au-top { padding-top: clamp(6px, 1.4vh, 16px); padding-bottom: clamp(6px, 1.4vh, 16px); }
+  .au-main { min-height: 0; align-items: safe center; padding-bottom: clamp(6px, 1.4vh, 16px); }
+  .au-shell { height: 100%; max-height: 700px; grid-template-rows: minmax(0, 1fr); }
+  .au-form, .au-panel { min-height: 0; }
+  .au-form { justify-content: safe center; padding-top: clamp(8px, 2.4vh, 34px); padding-bottom: clamp(8px, 2.4vh, 34px); }
+  .au-register .au-form { padding-top: clamp(6px, 1.8vh, 22px); padding-bottom: clamp(6px, 1.8vh, 22px); }
+  .au-register .space-y-5 > :not(:last-child) { margin-top: 0; margin-bottom: clamp(6px, 1.7vh, 18px); }
+  .au-register .space-y-3 > :not(:last-child) { margin-top: 0; margin-bottom: clamp(5px, 1.3vh, 12px); }
+}
+@media (min-width: 861px) and (max-height: 800px) {
+  .au-register .sbdn-sub, .au-register .sbdn-section { display: none; }
+  .au-register .sbdn-input { height: 42px; }
+  .au-register .sbdn-chip span { height: 36px; }
+  .au-register .sbdn-btn { min-height: 44px; }
+  .au-register .sbdn-title { font-size: 23px; }
+  .au-register .sbdn-seg button { min-height: 34px; }
+  .au-register .sbdn-foot { padding-top: 8px; }
+  .au-register .sbdn-label { margin-bottom: 3px; }
+}
+@media (min-width: 861px) and (max-height: 660px) {
+  .au-copytext, .au-motto, .lx-group { display: none; }
+  .au-root:not(.au-register) .sbdn-sub { margin-top: 2px; }
+  .au-register .sbdn-input { height: 38px; }
+  .au-register .sbdn-chip span { height: 32px; }
+  .au-register .sbdn-btn { min-height: 40px; }
+  .au-register .space-y-5 > :not(:last-child) { margin-bottom: 6px; }
+  .au-register .space-y-3 > :not(:last-child) { margin-bottom: 4px; }
+  .au-register .au-eligibility { display: none; }
+}
 
-  .sbdn-auth-content { width: 100%; max-width: 500px; margin: auto; min-width: 0; animation: sbdn-enter .55s cubic-bezier(.2,.7,.2,1) both; }
-  .sbdn-auth-content.is-register { max-width: 780px; }
-  .sbdn-auth-card { background: #FFFDF9; border: 1px solid #E6DCCB; border-radius: 26px; padding: clamp(20px, 3vw, 38px); box-shadow: 0 2px 4px rgba(42,7,13,.04), 0 34px 70px -40px rgba(42,7,13,.4); }
-  .sbdn-auth-footer { text-align: center; padding: 10px 18px 16px; font-size: 11.5px; color: #6B605C; }
-
-  .sbdn-title { font: 600 clamp(23px, 2.4vw, 30px)/1.15 'Fraunces', Georgia, serif; letter-spacing: -.01em; margin: 0; }
-  .sbdn-sub { margin: 6px 0 0; font-size: 13.5px; line-height: 1.55; color: #6B605C; }
-  .sbdn-label { display: block; margin-bottom: 6px; font-size: 11px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: #6B605C; }
-  .sbdn-input { width: 100%; min-width: 0; min-height: 46px; padding: 10px 14px; border-radius: 13px; border: 1px solid #E6DCCB; background: #FBF7F0; color: #1F1A19; font-size: 14px; font-weight: 500; transition: border-color .2s, box-shadow .2s, background-color .2s; }
-  .sbdn-input:hover { border-color: #D9C9A6; }
-  .sbdn-input:focus { outline: none; background: #fff; border-color: #A3122A; box-shadow: 0 0 0 4px rgba(163,18,42,.1); }
-  .sbdn-pass { position: relative; }
-  .sbdn-pass .sbdn-input { padding-right: 48px; }
-  .sbdn-eye { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 40px; height: 40px; display: grid; place-items: center; border: 0; border-radius: 10px; background: transparent; color: #6B605C; cursor: pointer; }
-  .sbdn-btn { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 50px; padding: 0 26px; border: 0; border-radius: 999px; cursor: pointer; font-weight: 600; font-size: 14px; color: #FFF8EE;
-    background: linear-gradient(135deg, #B8172F, #7C0D1F); box-shadow: 0 14px 26px -14px rgba(124,13,31,.85); transition: transform .2s, box-shadow .2s, filter .2s; }
-  .sbdn-btn:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.08); }
-  .sbdn-btn:active:not(:disabled) { transform: scale(.98); }
-  .sbdn-btn:disabled { opacity: .7; cursor: wait; }
-  .sbdn-spinner { width: 15px; height: 15px; border-radius: 50%; border: 2px solid rgba(255,248,238,.4); border-top-color: #FFF8EE; animation: sbdn-spin .7s linear infinite; }
-  .sbdn-link { color: #A3122A; font-weight: 600; text-decoration: none; background: none; border: 0; padding: 0; cursor: pointer; }
-  .sbdn-link:hover { text-decoration: underline; }
-  .sbdn-muted-link { color: #6B605C; font-weight: 500; text-decoration: none; }
-  .sbdn-muted-link:hover { color: #1F1A19; }
-  .sbdn-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; border-top: 1px solid #E6DCCB; padding-top: 16px; font-size: 12.5px; color: #6B605C; }
-  .sbdn-alert { display: flex; gap: 10px; align-items: flex-start; padding: 11px 14px; border-radius: 13px; border: 1px solid rgba(163,18,42,.28); background: #FCEEEE; color: #7C0D1F; font-size: 12.5px; font-weight: 500; line-height: 1.5; }
-  .sbdn-alert::before { content: '!'; width: 18px; height: 18px; border-radius: 50%; background: #A3122A; color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 11px; flex-shrink: 0; }
-  .sbdn-chip { position: relative; cursor: pointer; }
-  .sbdn-chip input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-  .sbdn-chip span { display: flex; align-items: center; justify-content: center; min-height: 42px; padding: 0 8px; border-radius: 12px; border: 1px solid #E6DCCB; background: #FBF7F0; font-size: 13px; font-weight: 700; transition: all .2s; }
-  .sbdn-chip:hover span { border-color: #B8924F; }
-  .sbdn-chip input:checked + span { background: linear-gradient(135deg, #B8172F, #7C0D1F); border-color: transparent; color: #FFF8EE; box-shadow: 0 10px 18px -12px rgba(124,13,31,.9); }
-  .sbdn-chip input:focus-visible + span { outline: 2px solid #B8924F; outline-offset: 2px; }
-  .sbdn-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 16px; background: #F3ECE0; }
-  .sbdn-seg button { min-height: 42px; padding: 6px 14px; border: 0; border-radius: 12px; background: transparent; color: #6B605C; font-size: 12.5px; font-weight: 600; cursor: pointer; transition: all .2s; }
-  .sbdn-seg button[aria-pressed='true'] { background: #FFFDF9; color: #A3122A; box-shadow: 0 6px 14px -8px rgba(42,7,13,.35); }
-  .sbdn-section { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; font: 600 15px 'Fraunces', Georgia, serif; }
-  .sbdn-section::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, #E7D3A8, transparent); }
-  .sbdn-steps { display: flex; justify-content: center; gap: 6px; }
-  .sbdn-steps i { width: 28px; height: 4px; border-radius: 9px; background: #E6DCCB; transition: background .3s; }
-  .sbdn-steps i.on { background: #A3122A; }
-  .sbdn-auth-root button:focus-visible, .sbdn-auth-root a:focus-visible, .sbdn-auth-language:focus-visible { outline: 2px solid #B8924F; outline-offset: 3px; }
-
-  @keyframes sbdn-spin { to { transform: rotate(360deg); } }
-  @keyframes sbdn-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
-  @keyframes sbdn-glow { 0%, 100% { opacity: .55; transform: scale(.92); } 50% { opacity: 1; transform: scale(1.1); } }
-  @keyframes sbdn-beat { 0% { stroke-dashoffset: 100; } 55%, 80% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: -100; } }
-  @keyframes sbdn-enter { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
-
-  @media (max-width: 980px) {
-    .sbdn-auth-main, .sbdn-auth-main.is-register { grid-template-columns: minmax(0, 1fr); max-width: 720px; gap: 16px; align-content: start; }
-    .sbdn-auth-visual { padding: 24px 26px; gap: 8px; border-radius: 22px; }
-    .sbdn-auth-visual::before { inset: 8px; border-radius: 15px; }
-    .sbdn-blood-art, .sbdn-visual-bottom { display: none; }
-    .sbdn-auth-content { max-width: none !important; }
-  }
-  @media (max-width: 640px) {
-    .sbdn-auth-headline { font-size: 26px; margin: 10px 0 6px; }
-    .sbdn-auth-copy { font-size: 12.5px; }
-    .sbdn-ecg { height: 24px; }
-    .sbdn-input { font-size: 16px; }
-    .sbdn-auth-brand { font-size: 16px; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .sbdn-orbit, .sbdn-auth-drop, .sbdn-drop-glow, .sbdn-ecg path, .sbdn-auth-content { animation: none !important; }
-    .sbdn-btn, .sbdn-input { transition: none !important; }
-  }
+/* Phones and small tablets: one column, normal scrolling. */
+@media (max-width: 860px) {
+  .au-shell, .au-register .au-shell { grid-template-columns: minmax(0, 1fr); max-width: 560px; border-radius: 28px; padding: 8px; gap: 0; }
+  .au-panel { order: -1; min-height: 0; border-radius: 21px; padding: 20px; display: grid; grid-template-columns: minmax(0, 1fr) 100px; align-items: center; gap: 6px 8px; }
+  .au-panel::after { inset: 7px; border-radius: 15px; }
+  .au-headline { font-size: 21px; margin: 8px 0 0; }
+  .au-eyebrow { font-size: 9px; letter-spacing: .14em; }
+  .au-copytext, .au-motto, .lx-group { display: none; }
+  .lx-art { flex: none; width: 100px; height: 122px; }
+  .au-ecg { grid-column: 1 / -1; height: 22px; }
+  .au-form, .au-register .au-form { padding: 22px 14px 16px; }
+  .sbdn-input { font-size: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .au-root *, .au-root *::before, .au-root *::after { animation: none !important; transition: none !important; }
+}
 `;
 
-function renderAccentHeadline(text) {
-  const trimmed = String(text || '').trim();
-  const lastSpace = trimmed.lastIndexOf(' ');
-  if (lastSpace === -1) return <span style={{ color: '#E7D3A8' }}>{trimmed}</span>;
-  const lead = trimmed.slice(0, lastSpace + 1);
-  const accent = trimmed.slice(lastSpace + 1);
+// Decorative: the liquid rises as the form is completed.
+const DROP_PATH = 'M110 10C91 45 28 112 28 169a82 82 0 1 0 164 0c0-57-63-124-82-159Z';
+const WAVE = 'M0 0Q55 -13 110 0T220 0T330 0T440 0V270H0Z';
+
+function FillingDrop({ level }) {
   return (
-    <>
-      {lead}
-      <span style={{ color: '#E7D3A8' }}>{accent}</span>
-    </>
+    <div className="lx-art" aria-hidden="true">
+      <svg viewBox="0 0 220 270">
+        <defs>
+          <clipPath id="lx-clip"><path d={DROP_PATH} /></clipPath>
+          <linearGradient id="lx-blood" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#F0485F" />
+            <stop offset="1" stopColor="#8A0E22" />
+          </linearGradient>
+        </defs>
+        {[0, 1.4, 2.8].map((delay) => (
+          <circle key={delay} className="lx-halo" cx="110" cy="150" r="100" style={{ animationDelay: `${delay}s` }} />
+        ))}
+        <path d={DROP_PATH} fill="rgba(251,247,240,.08)" />
+        <g clipPath="url(#lx-clip)">
+          <g className="lx-level" style={{ transform: `translateY(${251 - level * 225}px)` }}>
+            <path className="lx-wave back" d={WAVE} fill="#FF8A8F" opacity=".45" />
+            <g transform="translate(0 7)"><path className="lx-wave" d={WAVE} fill="url(#lx-blood)" /></g>
+          </g>
+          {[[78, 232, 5, 0], [128, 240, 3.5, 1.3], [152, 222, 4.5, 2.2], [102, 246, 2.5, 3]].map(([x, y, r, delay]) => (
+            <circle key={delay} className="lx-bubble" cx={x} cy={y} r={r} fill="#FFE3E0" style={{ animationDelay: `${delay}s` }} />
+          ))}
+        </g>
+        <path d={DROP_PATH} fill="none" stroke="#E7D3A8" strokeWidth="2.5" />
+        <path d="M70 118c-13 21-21 40-21 58 0 13 4 24 11 33" fill="none" stroke="#FFF0E8" strokeOpacity=".55" strokeWidth="9" strokeLinecap="round" />
+      </svg>
+      {[['O−', { top: '10%', left: '2%' }, 0], ['A+', { top: '24%', right: '0%' }, 1.2], ['B+', { bottom: '14%', left: '0%' }, 2.1], ['AB+', { bottom: '6%', right: '4%' }, 0.6]].map(([name, pos, delay]) => (
+        <span key={name} className="lx-group" style={{ ...pos, animationDelay: `${delay}s` }}>{name}</span>
+      ))}
+    </div>
   );
 }
 
@@ -134,117 +186,58 @@ export function PasswordInput({ showLabel = 'Show password', hideLabel = 'Hide p
   );
 }
 
-const VisualOrbitalPanel = memo(function VisualOrbitalPanel({ eyebrow, headline, copy, footerText }) {
-  return (
-    <aside className="sbdn-auth-visual" aria-label="SBDN blood donation message">
-      <div>
-        <div className="sbdn-auth-eyebrow">{eyebrow}</div>
-        <h1 className="sbdn-auth-headline">{renderAccentHeadline(headline)}</h1>
-        <p className="sbdn-auth-copy">{copy}</p>
-      </div>
-
-      <div className="sbdn-blood-art" aria-hidden="true">
-        <div className="sbdn-drop-glow" />
-        <div className="sbdn-orbit" />
-        <div className="sbdn-orbit two" />
-        <svg className="sbdn-auth-drop" viewBox="0 0 220 270" fill="none">
-          <defs>
-            <linearGradient id="sbdnBlood" x1="55" y1="20" x2="170" y2="250" gradientUnits="userSpaceOnUse">
-              <stop stopColor="#FF9C94" />
-              <stop offset=".4" stopColor="#D92B42" />
-              <stop offset="1" stopColor="#7C0D1F" />
-            </linearGradient>
-          </defs>
-          <path d="M110 10C91 45 28 112 28 169a82 82 0 1 0 164 0c0-57-63-124-82-159Z" fill="url(#sbdnBlood)" stroke="#E7D3A8" strokeOpacity=".7" strokeWidth="2.5" />
-          <path d="M73 115c-13 21-21 40-21 58 0 13 4 24 11 33" stroke="#FFF0E8" strokeOpacity=".55" strokeWidth="11" strokeLinecap="round" />
-        </svg>
-      </div>
-
-      <div>
-        <svg className="sbdn-ecg" viewBox="0 0 600 40" preserveAspectRatio="none" fill="none" aria-hidden="true">
-          <path pathLength="100" d="M0 20H210l12-7 12 7h20l10 14 14-32 14 30 9-12h28l14-9 14 9H600" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
-        </svg>
-        <div className="sbdn-visual-bottom">
-          <span className="sbdn-visual-icon">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-              <path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z" />
-              <path d="m9 12 2 2 4-4" />
-            </svg>
-          </span>
-          <span>{footerText}</span>
-        </div>
-      </div>
-    </aside>
-  );
-});
-
-export default function AuthLayout({ children, page = 'login', onLanguageChange }) {
+export default function AuthLayout({ children, page = 'register', onLanguageChange, level = 0.4 }) {
   const { lang, changeLanguage, t } = useLanguage();
-  const isRegister = page === 'register';
   const tr = (key, fallback) => {
     const value = t(key);
     return value === key ? fallback : value;
   };
 
-  const eyebrow = tr('authEyebrow', 'SMART BLOOD DONATION NETWORK');
-  const isForgot = page === 'forgot';
-  const headline = isForgot
-    ? tr('authForgotHeadline', 'Get back to saving lives.')
-    : isRegister
+  const isRegister = page === 'register';
+  const headline = isRegister
     ? tr('authRegisterHeadline', 'Stand ready to save lives.')
-    : tr('authLoginHeadline', 'Every drop can bring hope.');
-  const copy = isForgot
-    ? tr('authForgotCopy', 'Reset your password securely with a one-time code.')
-    : isRegister
-    ? tr(
-        'authRegisterCopy',
-        'Join verified donors and hospitals across Ethiopia in one fast onboarding flow.'
-      )
-    : tr(
-        'authLoginCopy',
-        'Connecting donors, hospitals, and communities to make lifesaving blood easier to find.'
-      );
-  const footerText = tr(
-    'authVisualFooter',
-    'One network. Stronger communities. More lives saved.'
-  );
+    : tr('authForgotHeadline', 'Get back to saving lives.');
+  const copy = isRegister
+    ? tr('authRegisterCopy', 'Join verified donors and hospitals across Ethiopia in one fast onboarding flow.')
+    : tr('authForgotCopy', 'Reset your password securely with a one-time code.');
 
   return (
-    <main className="sbdn-auth-root">
+    <main className={`au-root ${isRegister ? 'au-register' : ''}`}>
       <style>{AUTH_STYLES}</style>
 
-      <header className="sbdn-auth-top">
-        <Link to="/" className="sbdn-auth-brand">
-          <span className="sbdn-auth-brandmark" aria-hidden="true">
+      <header className="au-top">
+        <Link to="/" className="au-brand">
+          <span className="au-mark" aria-hidden="true">
             <svg width="19" height="19" viewBox="0 0 24 24" fill="#FFF8EE">
               <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" />
             </svg>
           </span>
           <span className="sbdn-serif truncate">{t('sbdnEnterprise')}</span>
         </Link>
-
-        <select
-          aria-label="Select language"
-          value={lang}
-          onChange={onLanguageChange || ((e) => changeLanguage(e.target.value))}
-          className="sbdn-auth-language notranslate"
-        >
+        <select aria-label="Select language" value={lang} onChange={onLanguageChange || ((e) => changeLanguage(e.target.value))} className="au-lang notranslate">
           <option value="en">English</option>
           <option value="am">አማርኛ</option>
           <option value="om">Afaan Oromoo</option>
         </select>
       </header>
 
-      <section className={`sbdn-auth-main ${isRegister ? 'is-register' : ''}`}>
-        <VisualOrbitalPanel eyebrow={eyebrow} headline={headline} copy={copy} footerText={footerText} />
-        <div className={`sbdn-auth-content ${isRegister ? 'is-register' : ''}`}>
-          <div className="sbdn-auth-card">{children}</div>
+      <div className="au-main">
+        <div className="au-shell">
+          <section className="au-form">{children}</section>
+          <aside className="au-panel">
+            <div>
+              <p className="au-eyebrow">{tr('authEyebrow', 'Smart Blood Donation Network')}</p>
+              <h1 className="au-headline sbdn-serif">{headline}</h1>
+              <p className="au-copytext">{copy}</p>
+            </div>
+            <FillingDrop level={level} />
+            <svg className="au-ecg" viewBox="0 0 600 40" preserveAspectRatio="none" aria-hidden="true">
+              <path pathLength="100" d="M0 20H210l12-7 12 7h20l10 14 14-32 14 30 9-12h28l14-9 14 9H600" vectorEffect="non-scaling-stroke" />
+            </svg>
+            <p className="au-motto">{tr('authVisualFooter', 'One network. Stronger communities. More lives saved.')}</p>
+          </aside>
         </div>
-      </section>
-
-      <footer className="sbdn-auth-footer">
-        {tr('loginFooterCopyright', '© 2026 SBDN Ethiopia. All rights reserved.')}
-      </footer>
+      </div>
     </main>
   );
 }

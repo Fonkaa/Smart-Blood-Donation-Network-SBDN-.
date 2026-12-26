@@ -217,6 +217,14 @@ export default function Register() {
     );
   };
 
+  // The drop in the side panel fills as the required fields are completed.
+  const requiredFields = [
+    'name', 'email', 'phone', 'password', 'address',
+    ...(role === 'donor' ? ['date_of_birth', 'weight_kg'] : ['hospital_name', 'license_number']),
+  ];
+  const filled = requiredFields.filter((key) => String(formData[key]).trim()).length;
+  const level = busy ? 0.97 : 0.2 + (0.7 * filled) / requiredFields.length;
+
   const field = (name, label, props = {}) => (
     <div>
       <label htmlFor={`reg-${name}`} className="sbdn-label">
@@ -243,7 +251,7 @@ export default function Register() {
   );
 
   return (
-    <AuthLayout page="register">
+    <AuthLayout page="register" level={level}>
       <div className="space-y-5">
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           <div className="min-w-0">
@@ -270,13 +278,13 @@ export default function Register() {
         <form className="space-y-5" onSubmit={onFormSubmit}>
           <section>
             <h3 className="sbdn-section">{tr('regAccountSection', 'Account details')}</h3>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-[1fr_1.25fr_1fr_1fr] gap-3">
               {field('name', t('fullName'), { autoComplete: 'name', placeholder: tr('fullNamePlaceholder', 'Abebe Kebede') })}
               {field('email', t('emailAddress'), { type: 'email', autoComplete: 'email', placeholder: 'name@example.com' })}
               {field('phone', tr('uniquePhoneLabel', 'Unique Phone Number'), {
                 inputMode: 'tel',
                 autoComplete: 'tel',
-                placeholder: tr('phonePlaceholder', '+251912345678'),
+                placeholder: '0912345678',
               })}
               <div>
                 <label htmlFor="reg-password" className="sbdn-label">
@@ -332,14 +340,14 @@ export default function Register() {
                   })}
                 </div>
               )}
-              {field('address', tr('addressLocationLabel', 'Address / Location'), {
-                placeholder: tr('addressPlaceholder', 'Addis Ababa, Bole Sub-City'),
-              })}
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                <button type="button" className="sbdn-link text-xs" onClick={useMyLocation} disabled={locationState === 'loading'}>
+              <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end gap-x-3 gap-y-1">
+                {field('address', tr('addressLocationLabel', 'Address / Location'), {
+                  placeholder: tr('addressPlaceholder', 'Addis Ababa, Bole Sub-City'),
+                })}
+                <button type="button" className="sbdn-link text-xs sm:h-10 text-left" onClick={useMyLocation} disabled={locationState === 'loading'}>
                   📍 {tr('useMyLocationBtn', 'Use my current location')}
                 </button>
-                <span className="text-xs" role="status" style={{ color: locationState === 'error' ? '#A3122A' : '#6B605C' }}>
+                <span className="text-xs sm:col-span-2 empty:hidden" role="status" style={{ color: locationState === 'error' ? '#A3122A' : '#6B605C' }}>
                   {locationState === 'loading' && tr('locationLoading', 'Getting your location...')}
                   {locationState === 'done' && `✓ ${tr('locationSaved', 'Location saved')}`}
                   {locationState === 'error' && tr('locationError', 'Location unavailable. Allow location access and try again.')}
@@ -349,7 +357,7 @@ export default function Register() {
           </section>
 
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <p className="text-xs" style={{ color: '#6B605C' }}>
+            <p className="au-eligibility text-xs" style={{ color: '#6B605C' }}>
               {role === 'hospital'
                 ? `${tr('licenseFormatHintPrefix', 'Format:')} ABC- ${tr('licenseFormatHintSuffix', 'followed by a unique number.')}`
                 : tr('donorEligibilityHint', '18+ age and 50+ kg weight required for standby eligibility.')}
