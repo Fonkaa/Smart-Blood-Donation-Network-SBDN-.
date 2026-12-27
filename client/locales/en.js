@@ -112,9 +112,9 @@ export default {
   navWelfare: "Donor welfare",
   navOperations: "Operations",
   becomeDonor: "Become a donor",
-  registerAsDonorShort: "Register as donor",
+  registerAsDonorShort: "Register",
   hospitalPortalAccess: "Hospital portal access",
-  staffSignIn: "Staff sign in",
+  staffSignIn: "sign in",
 
   // Hero & Stats
   heroEyebrow: "National blood and emergency coordination grid",

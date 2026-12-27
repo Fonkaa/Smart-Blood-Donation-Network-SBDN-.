@@ -112,9 +112,9 @@ export default {
   navWelfare: "Eegumsa kennaa",
   navOperations: "Akkaataa hojii",
   becomeDonor: "Kennaa ta'aa",
-  registerAsDonorShort: "Akka kennaatti galmaa'i",
+  registerAsDonorShort: "Kennaa ta'aa",
   hospitalPortalAccess: "Seensa poortali hospitaalaa",
-  staffSignIn: "Seensa hojjettootaa",
+  staffSignIn: "Seeni",
 
   // Hero & Stats
   heroEyebrow: "Marsaa qindoomina dhiigaa fi tasaa biyyaalessaa",

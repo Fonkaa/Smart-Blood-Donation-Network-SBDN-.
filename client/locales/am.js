@@ -112,9 +112,9 @@ export default {
   navWelfare: "የለጋሾች ደህንነት",
   navOperations: "አሠራር",
   becomeDonor: "ለጋሽ ይሁኑ",
-  registerAsDonorShort: "እንደ ለጋሽ ይመዝገቡ",
+  registerAsDonorShort: "ይመዝገቡ",
   hospitalPortalAccess: "የሆስፒታል ፖርታል መግቢያ",
-  staffSignIn: "የሰራተኞች መግቢያ",
+  staffSignIn: "መግቢያ",
 
   // Hero & Stats
   heroEyebrow: "ብሔራዊ የደም እና የአስቸኳይ ጊዜ ማስተባበሪያ መረብ",
