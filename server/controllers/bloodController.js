@@ -69,11 +69,20 @@ export const getActiveRequests = async (req, res) => {
       WHERE UPPER(TRIM(br.status)) = 'ACTIVE'
         AND UPPER(TRIM(br.blood_group)) = UPPER(TRIM($1))
         AND ($2::timestamptz IS NULL OR br.created_at >= $2::timestamptz)
-        AND NOT EXISTS (
-          SELECT 1
+        -- keep the request until every unit is donated (1 donor = 1 unit)
+        AND (
+          SELECT COUNT(DISTINCT da.donor_id)
           FROM donation_appointments da
           WHERE da.request_id = br.id
             AND UPPER(TRIM(da.status)) = 'COMPLETED'
+        ) < GREATEST(COALESCE(br.units_needed, 1), 1)
+        -- hide it from a donor who has already donated to it
+        AND NOT EXISTS (
+          SELECT 1
+          FROM donation_appointments mine
+          WHERE mine.request_id = br.id
+            AND mine.donor_id = $3
+            AND UPPER(TRIM(mine.status)) = 'COMPLETED'
         )
       ORDER BY br.created_at DESC;
     `;
@@ -148,20 +157,12 @@ export const createRequest = async (req, res) => {
 
     const nearbyDonors = matchingDonors.rows.filter(isWithinRadius);
 
+    // 1) In-app alerts first. 2) Email and SMS are sent after the hospital gets its reply.
+    const outbound = [];
+
     for (const donor of matchingDonors.rows) {
       const isNear = isWithinRadius(donor);
       const proximityLabel = isNear ? 'within 100m' : 'matching blood group';
-
-      try {
-        sendEmergencyAlertEmail(donor.email, donor.name, hospitalName, blood_group, units_needed, location);
-      } catch (emailErr) {
-        console.error(`Failed to send email to ${donor.email}:`, emailErr);
-      }
-
-      if (donor.phone) {
-        const smsAlertText = `SBDN EMERGENCY! ${hospitalName} urgently needs ${units_needed} unit(s) of ${blood_group} at ${location} (${proximityLabel}). Please log in to respond.`;
-        await sendSMS(donor.phone, smsAlertText);
-      }
 
       const alertTitle = isNear
         ? `URGENT: ${blood_group} Needed Within 100m`
@@ -178,6 +179,8 @@ export const createRequest = async (req, res) => {
         title: alertTitle,
         message: alertMsg,
       });
+
+      outbound.push({ donor, proximityLabel });
     }
 
     const adminUsers = await pool.query("SELECT id FROM users WHERE role = 'admin'");
@@ -199,6 +202,27 @@ export const createRequest = async (req, res) => {
       request: newRequest,
       notifiedCount: matchingDonors.rows.length,
       nearbyCount: nearbyDonors.length,
+    });
+
+    // Every donor gets both channels. One failure never stops the others.
+    const sends = outbound.flatMap(({ donor, proximityLabel }) => {
+      const tasks = [];
+      if (donor.email) {
+        tasks.push(
+          (async () =>
+            sendEmergencyAlertEmail(donor.email, donor.name, hospitalName, blood_group, units_needed, location))()
+        );
+      }
+      if (donor.phone) {
+        const smsAlertText = `SBDN EMERGENCY! ${hospitalName} urgently needs ${units_needed} unit(s) of ${blood_group} at ${location} (${proximityLabel}). Please log in to respond.`;
+        tasks.push(sendSMS(donor.phone, smsAlertText));
+      }
+      return tasks;
+    });
+
+    Promise.allSettled(sends).then((results) => {
+      const failed = results.filter((r) => r.status === 'rejected' || r.value?.success === false).length;
+      if (failed) console.error(`Emergency alerts: ${failed} of ${results.length} email/SMS sends failed.`);
     });
   } catch (err) {
     console.error('Error creating blood request:', err);
@@ -285,16 +309,18 @@ export const respondToEmergency = async (req, res) => {
   }
 };
 
-// COMPLETE DONATION & AWARD +50 POINTS STRICTLY TO THE DONATING USER (Marks appointment Completed, marks request Fulfilled, hides from other donors of same blood group)
+// COMPLETE DONATION & AWARD +50 POINTS STRICTLY TO THE DONATING USER (Marks appointment Completed; marks request Fulfilled only when all requested units are donated)
 export const completeDonation = async (req, res) => {
   try {
     const { appointmentId } = req.params;
 
+    // Only the hospital that owns the request may complete the appointment.
     const apptRes = await pool.query(
-      `SELECT id, request_id, donor_id, status
-       FROM donation_appointments
-       WHERE id = $1`,
-      [appointmentId]
+      `SELECT da.id, da.request_id, da.donor_id, da.status
+       FROM donation_appointments da
+       JOIN blood_requests br ON br.id = da.request_id
+       WHERE da.id = $1 AND br.hospital_id = $2`,
+      [appointmentId, req.user.id]
     );
     const appt = apptRes.rows[0];
 
@@ -312,15 +338,26 @@ export const completeDonation = async (req, res) => {
     );
 
     let fulfilledBloodGroup = null;
+    let requestClosed = false;
     if (appt.request_id) {
+      // Close the request only when completed donations reach units_needed.
       const reqUpdated = await pool.query(
-        `UPDATE blood_requests
+        `UPDATE blood_requests br
          SET status = 'Fulfilled'
-         WHERE id = $1
-         RETURNING id, blood_group, status`,
+         WHERE br.id = $1
+           AND (
+             SELECT COUNT(DISTINCT da.donor_id)
+             FROM donation_appointments da
+             WHERE da.request_id = br.id
+               AND UPPER(TRIM(da.status)) = 'COMPLETED'
+           ) >= GREATEST(COALESCE(br.units_needed, 1), 1)
+         RETURNING br.id`,
         [appt.request_id]
       );
-      fulfilledBloodGroup = reqUpdated.rows[0]?.blood_group || null;
+      requestClosed = reqUpdated.rows.length > 0;
+
+      const groupRes = await pool.query('SELECT blood_group FROM blood_requests WHERE id = $1', [appt.request_id]);
+      fulfilledBloodGroup = groupRes.rows[0]?.blood_group || null;
     }
 
     let updatedDonor = null;
@@ -344,14 +381,19 @@ export const completeDonation = async (req, res) => {
       updatedDonor = donorUpdate.rows[0] || null;
     }
 
-    io.emit('request_fulfilled', {
-      requestId: appt.request_id,
-      bloodGroup: fulfilledBloodGroup,
-      status: 'Fulfilled',
-      hideFromOtherDonors: true,
-    });
+    // Donor dashboards remove a request when they receive its id, so send it only once it is closed.
+    const closedRequestId = requestClosed ? appt.request_id : null;
+
+    if (requestClosed) {
+      io.emit('request_fulfilled', {
+        requestId: closedRequestId,
+        bloodGroup: fulfilledBloodGroup,
+        status: 'Fulfilled',
+        hideFromOtherDonors: true,
+      });
+    }
     io.emit('donation_completed', {
-      requestId: appt.request_id,
+      requestId: closedRequestId,
       donorId: appt.donor_id,
       bloodGroup: fulfilledBloodGroup,
       pointsAwarded: wasAlreadyCompleted ? 0 : REWARD_POINTS_PER_DONATION,
@@ -365,6 +407,7 @@ export const completeDonation = async (req, res) => {
       donor: updatedDonor,
       requestId: appt.request_id,
       bloodGroup: fulfilledBloodGroup,
+      requestClosed,
     });
   } catch (err) {
     console.error('Error completing donation:', err);

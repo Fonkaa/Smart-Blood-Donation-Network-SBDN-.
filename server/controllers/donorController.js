@@ -3,11 +3,11 @@ import pool from '../config/db.js';
 export const getDonorProfileStats = async (req, res) => {
   try {
     const donorId = req.user.id;
-    
+
     // Fetch donor stats including next_eligible_date
     const userResult = await pool.query(
-      `SELECT name, email, blood_group, reward_points, total_donations, current_badge, is_available, next_eligible_date 
-       FROM users WHERE id = $1`, 
+      `SELECT name, email, blood_group, reward_points, total_donations, current_badge, is_available, next_eligible_date
+       FROM users WHERE id = $1`,
       [donorId]
     );
 
@@ -17,7 +17,7 @@ export const getDonorProfileStats = async (req, res) => {
 
     // Fetch donation history commitments
     const historyResult = await pool.query(
-      `SELECT er.created_at, br.blood_group, br.urgency_level, br.location 
+      `SELECT er.created_at, br.blood_group, br.urgency_level, br.location
        FROM emergency_responses er
        JOIN blood_requests br ON er.request_id = br.id
        WHERE er.donor_id = $1
