@@ -18,7 +18,21 @@ import {
 
 const BLOOD_GROUPS = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
 const COMPONENT_TYPES = ['Whole Blood', 'Red Blood Cells', 'Plasma', 'Platelets'];
+const COMPONENT_SHELF_LIFE_DAYS = {
+  'Whole Blood': 35,
+  'Red Blood Cells': 42,
+  Plasma: 365,
+  Platelets: 5,
+};
 const PROXIMITY_RADIUS_METERS = 100;
+
+function suggestExpiryDate(collectedAt, componentType) {
+  if (!collectedAt) return '';
+  const dt = new Date(collectedAt);
+  if (Number.isNaN(dt.getTime())) return '';
+  dt.setDate(dt.getDate() + (COMPONENT_SHELF_LIFE_DAYS[componentType] ?? 35));
+  return dt.toISOString().slice(0, 10);
+}
 
 function haversineMeters(lat1, lon1, lat2, lon2) {
   const toRad = (deg) => (deg * Math.PI) / 180;
@@ -213,6 +227,10 @@ export default function HospitalDashboard() {
     blood_group: 'A+',
     component_type: 'Whole Blood',
     units_available: 0,
+    batch_number: '',
+    collected_at: '',
+    expiry_date: '',
+    low_stock_threshold: 2,
   });
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('inventory');
@@ -232,6 +250,18 @@ export default function HospitalDashboard() {
       return;
     }
     setUser(storedUser);
+
+    API.get('/auth/me')
+      .then((res) => {
+        if (res.data?.id) {
+          const merged = { ...storedUser, ...res.data };
+          setUser(merged);
+          localStorage.setItem('user', JSON.stringify(merged));
+        }
+      })
+      .catch(() => {
+        // Keep cached user state if profile refresh is unavailable
+      });
 
     fetchHospitalData();
     fetchTransfers();
@@ -373,8 +403,20 @@ export default function HospitalDashboard() {
       fetchNetworkInventory();
     } catch (err) {
       toast.dismiss(loadingToast);
-      toast.error(tr('inventoryUpdateErrorToast', 'Failed to update inventory stock.'));
+      toast.error(err.response?.data?.error || tr('inventoryUpdateErrorToast', 'Failed to update inventory stock.'));
     }
+  };
+
+  const loadInventoryItemIntoForm = (item) => {
+    setInventoryForm({
+      blood_group: item.blood_group,
+      component_type: item.component_type || 'Whole Blood',
+      units_available: Number(item.units_available) || 0,
+      batch_number: item.batch_number || '',
+      collected_at: item.collected_at ? String(item.collected_at).slice(0, 10) : '',
+      expiry_date: item.expiry_date ? String(item.expiry_date).slice(0, 10) : '',
+      low_stock_threshold: Number.isFinite(Number(item.low_stock_threshold)) ? Number(item.low_stock_threshold) : 2,
+    });
   };
 
   const markBroadcastFulfilledForOtherDonors = async (appointmentId) => {
@@ -717,10 +759,23 @@ export default function HospitalDashboard() {
 
   const groupTotals = BLOOD_GROUPS.map((group) => {
     const items = inventory.filter((i) => i.blood_group === group);
-    return { group, items, total: items.reduce((s, i) => s + (Number(i.units_available) || 0), 0) };
+    const total = items.reduce((s, i) => s + (Number(i.units_available) || 0), 0);
+    const threshold = items.length
+      ? Math.max(...items.map((i) => (Number.isFinite(Number(i.low_stock_threshold)) ? Number(i.low_stock_threshold) : 2)))
+      : 2;
+    const hasExpired = items.some((i) => i.expiry_status === 'expired' && (Number(i.units_available) || 0) > 0);
+    const hasExpiringSoon = items.some((i) => i.expiry_status === 'expiring_soon' && (Number(i.units_available) || 0) > 0);
+    return { group, items, total, low: total <= threshold, hasExpired, hasExpiringSoon };
   });
   const totalStock = groupTotals.reduce((s, g) => s + g.total, 0);
-  const lowGroups = groupTotals.filter((g) => g.total <= 2).length;
+  const lowGroups = groupTotals.filter((g) => g.low).length;
+  const expiredUnits = inventory
+    .filter((i) => i.expiry_status === 'expired' && (Number(i.units_available) || 0) > 0)
+    .reduce((s, i) => s + (Number(i.units_available) || 0), 0);
+  const expiringSoonUnits = inventory
+    .filter((i) => i.expiry_status === 'expiring_soon' && (Number(i.units_available) || 0) > 0)
+    .reduce((s, i) => s + (Number(i.units_available) || 0), 0);
+  const isHospitalVerified = user.is_verified !== false;
   const openRequests = myRequests.filter((r) => !isRequestFulfilledOrCompleted(r)).length;
   const responderCount = myRequests.reduce((s, r) => s + (r.responses?.length || 0), 0);
 
@@ -783,12 +838,67 @@ export default function HospitalDashboard() {
           </div>
         </section>
 
+        {!isHospitalVerified && (
+          <div
+            role="alert"
+            className="sbdn-card p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+            style={{ borderColor: '#D98A93', background: '#FDF3F2', color: '#7C0D1F' }}
+          >
+            <div className="space-y-0.5">
+              <p className="font-semibold text-sm">
+                ⚠️ {tr('hospPendingVerifyTitle', 'Hospital License Pending Administrator Verification')}
+              </p>
+              <p className="text-xs opacity-90">
+                {tr(
+                  'hospPendingVerifyBody',
+                  'You can manage your blood bank inventory now. Emergency broadcasts and inter-hospital stock transfers unlock once an administrator verifies your license.'
+                )}
+              </p>
+            </div>
+            <span className="sbdn-chip sbdn-chip-solid shrink-0 self-start sm:self-center">
+              {tr('hospPendingVerifyBadge', 'Pending Review')}
+            </span>
+          </div>
+        )}
+
         {activeTab === 'inventory' && (
           <div className="sbdn-card sbdn-in p-5 sm:p-8 space-y-6">
             {sectionHead(
               tr('hospInventoryHeading', 'Hospital Blood Bank Inventory & Stock'),
-              tr('hospInventorySub', 'Units available per blood group and component type.'),
+              tr('hospInventorySub', 'Units available per blood group and component type, with batch & expiry tracking (FEFO).'),
               exportButton
+            )}
+
+            {(expiredUnits > 0 || expiringSoonUnits > 0 || lowGroups > 0) && (
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div
+                  className="sbdn-subcard px-4 py-3 flex items-center justify-between gap-2"
+                  style={expiredUnits > 0 ? { borderColor: '#B8172F', background: '#FCEEEE' } : undefined}
+                >
+                  <span className="text-xs font-semibold">{tr('expiredUnitsLabel', 'Expired Units')}</span>
+                  <span className="sbdn-serif text-xl font-bold" style={{ color: expiredUnits > 0 ? '#A3122A' : 'var(--sb-muted)' }}>
+                    {expiredUnits}
+                  </span>
+                </div>
+                <div
+                  className="sbdn-subcard px-4 py-3 flex items-center justify-between gap-2"
+                  style={expiringSoonUnits > 0 ? { borderColor: '#B8924F', background: '#FBF3E2' } : undefined}
+                >
+                  <span className="text-xs font-semibold">{tr('expiringSoonLabel', 'Expiring ≤ 7 Days')}</span>
+                  <span className="sbdn-serif text-xl font-bold" style={{ color: expiringSoonUnits > 0 ? '#8C6621' : 'var(--sb-muted)' }}>
+                    {expiringSoonUnits}
+                  </span>
+                </div>
+                <div
+                  className="sbdn-subcard px-4 py-3 flex items-center justify-between gap-2"
+                  style={lowGroups > 0 ? { borderColor: '#D98A93', background: '#FDF3F2' } : undefined}
+                >
+                  <span className="text-xs font-semibold">{tr('lowStockGroupsLabel', 'Low Stock Groups')}</span>
+                  <span className="sbdn-serif text-xl font-bold" style={{ color: lowGroups > 0 ? '#A3122A' : 'var(--sb-muted)' }}>
+                    {lowGroups}
+                  </span>
+                </div>
+              </div>
             )}
 
             <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
@@ -808,40 +918,118 @@ export default function HospitalDashboard() {
                   <span className="sbdn-label mb-1.5">{tr('componentTypeLabel', 'Component Type')}</span>
                   <select
                     value={inventoryForm.component_type}
-                    onChange={(e) => setInventoryForm({ ...inventoryForm, component_type: e.target.value })}
+                    onChange={(e) => {
+                      const nextComp = e.target.value;
+                      setInventoryForm((prev) => ({
+                        ...prev,
+                        component_type: nextComp,
+                        expiry_date: prev.collected_at ? suggestExpiryDate(prev.collected_at, nextComp) : prev.expiry_date,
+                      }));
+                    }}
                     className="sbdn-field cursor-pointer"
                   >
                     {COMPONENT_TYPES.map((comp) => <option key={comp} value={comp}>{compLabelOf(comp)}</option>)}
                   </select>
                 </label>
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="block">
+                    <span className="sbdn-label mb-1.5">{tr('unitsAvailableLabel', 'Units Available')}</span>
+                    <input
+                      type="number"
+                      min="0"
+                      inputMode="numeric"
+                      value={inventoryForm.units_available}
+                      onFocus={(e) => e.target.select()}
+                      onChange={(e) => setInventoryForm({ ...inventoryForm, units_available: parseInt(e.target.value, 10) || 0 })}
+                      className="sbdn-field"
+                      required
+                    />
+                  </label>
+                  <label className="block">
+                    <span className="sbdn-label mb-1.5">{tr('lowStockThresholdLabel', 'Alert Min Units')}</span>
+                    <input
+                      type="number"
+                      min="0"
+                      inputMode="numeric"
+                      value={inventoryForm.low_stock_threshold}
+                      onChange={(e) => setInventoryForm({ ...inventoryForm, low_stock_threshold: parseInt(e.target.value, 10) || 0 })}
+                      className="sbdn-field"
+                    />
+                  </label>
+                </div>
                 <label className="block">
-                  <span className="sbdn-label mb-1.5">{tr('unitsAvailableLabel', 'Units Available')}</span>
+                  <span className="sbdn-label mb-1.5">{tr('batchNumberLabel', 'Batch / Bag ID (Optional)')}</span>
                   <input
-                    type="number"
-                    min="0"
-                    inputMode="numeric"
-                    value={inventoryForm.units_available}
-                    onFocus={(e) => e.target.select()}
-                    onChange={(e) => setInventoryForm({ ...inventoryForm, units_available: parseInt(e.target.value, 10) || 0 })}
+                    type="text"
+                    placeholder="BAG-2026-001"
+                    value={inventoryForm.batch_number}
+                    onChange={(e) => setInventoryForm({ ...inventoryForm, batch_number: e.target.value })}
                     className="sbdn-field"
-                    required
                   />
                 </label>
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="block">
+                    <span className="sbdn-label mb-1.5">{tr('collectedDateLabel', 'Collected Date')}</span>
+                    <input
+                      type="date"
+                      value={inventoryForm.collected_at}
+                      onChange={(e) => {
+                        const nextDate = e.target.value;
+                        setInventoryForm((prev) => ({
+                          ...prev,
+                          collected_at: nextDate,
+                          expiry_date: suggestExpiryDate(nextDate, prev.component_type) || prev.expiry_date,
+                        }));
+                      }}
+                      className="sbdn-field"
+                    />
+                  </label>
+                  <label className="block">
+                    <span className="sbdn-label mb-1.5">{tr('expiryDateLabel', 'Expiry Date')}</span>
+                    <input
+                      type="date"
+                      value={inventoryForm.expiry_date}
+                      onChange={(e) => setInventoryForm({ ...inventoryForm, expiry_date: e.target.value })}
+                      className="sbdn-field"
+                    />
+                  </label>
+                </div>
+                <p className="text-[11px]" style={{ color: 'var(--sb-muted)' }}>
+                  {tr(
+                    'shelfLifeHint',
+                    'Default shelf life auto-fills from collection date (Whole Blood: 35d, RBC: 42d, Platelets: 5d, Plasma: 365d).'
+                  )}
+                </p>
                 <button type="submit" className="sbdn-btn sbdn-btn-primary flex w-full">
                   {tr('saveStockLevelBtn', 'Save Stock Level')}
                 </button>
               </form>
 
               <div className="xl:col-span-2 grid grid-cols-2 md:grid-cols-4 gap-3 min-w-0 self-start">
-                {groupTotals.map(({ group, items, total }) => {
-                  const low = total <= 2;
+                {groupTotals.map(({ group, items, total, low, hasExpired, hasExpiringSoon }) => {
                   const fill = total === 0 ? 0 : Math.min(100, Math.max(12, total * 5));
                   return (
-                    <div key={group} className="sbdn-subcard sbdn-lift p-3 sm:p-4 space-y-3" style={low ? { borderColor: '#D98A93', background: '#FDF3F2' } : undefined}>
+                    <div
+                      key={group}
+                      className="sbdn-subcard sbdn-lift p-3 sm:p-4 space-y-3"
+                      style={
+                        hasExpired || low
+                          ? { borderColor: '#D98A93', background: '#FDF3F2' }
+                          : hasExpiringSoon
+                          ? { borderColor: '#D6B676', background: '#FCF6E8' }
+                          : undefined
+                      }
+                    >
                       <div className="flex items-start justify-between gap-2">
                         <div className="sbdn-drop"><span>{group}</span></div>
-                        <span className={`sbdn-chip ${low ? 'sbdn-chip-solid' : 'sbdn-chip-soft'}`}>
-                          {low ? tr('stockLow', 'Low Stock') : tr('stockStable', 'Stable')}
+                        <span className={`sbdn-chip ${hasExpired || low ? 'sbdn-chip-solid' : 'sbdn-chip-soft'}`}>
+                          {hasExpired
+                            ? tr('stockExpired', 'Expired')
+                            : hasExpiringSoon
+                            ? tr('stockExpiring', 'Expiring')
+                            : low
+                            ? tr('stockLow', 'Low Stock')
+                            : tr('stockStable', 'Stable')}
                         </span>
                       </div>
                       <div>
@@ -851,13 +1039,44 @@ export default function HospitalDashboard() {
                           <div className="h-full rounded-full transition-all duration-700" style={{ width: `${fill}%`, background: 'linear-gradient(90deg,#7C0D1F,#C21F38)' }} />
                         </div>
                       </div>
-                      <div className="pt-2 space-y-1 text-xs" style={{ borderTop: '1px solid var(--sb-line)' }}>
+                      <div className="pt-2 space-y-1.5 text-xs" style={{ borderTop: '1px solid var(--sb-line)' }}>
                         {COMPONENT_TYPES.map((comp) => {
                           const found = items.find((i) => i.component_type === comp);
+                          const count = found ? Number(found.units_available) || 0 : 0;
                           return (
-                            <div key={comp} className="flex justify-between gap-2">
-                              <span style={{ color: 'var(--sb-muted)' }}>{compLabelOf(comp)}</span>
-                              <span className="font-semibold shrink-0">{found ? Number(found.units_available) || 0 : 0}</span>
+                            <div key={comp} className="space-y-0.5">
+                              <div className="flex justify-between gap-2 items-center">
+                                {found ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => loadInventoryItemIntoForm(found)}
+                                    className="text-left underline-offset-2 hover:underline truncate"
+                                    style={{ color: 'var(--sb-muted)' }}
+                                    title={tr('clickToEditStock', 'Click to edit stock & expiry details')}
+                                  >
+                                    {compLabelOf(comp)}
+                                  </button>
+                                ) : (
+                                  <span style={{ color: 'var(--sb-muted)' }}>{compLabelOf(comp)}</span>
+                                )}
+                                <span className="font-semibold shrink-0">{count}</span>
+                              </div>
+                              {found && count > 0 && found.expiry_status === 'expired' && (
+                                <p className="text-[10px] font-semibold" style={{ color: '#A3122A' }}>
+                                  Expired{found.batch_number ? ` · ${found.batch_number}` : ''}
+                                </p>
+                              )}
+                              {found && count > 0 && found.expiry_status === 'expiring_soon' && (
+                                <p className="text-[10px] font-semibold" style={{ color: '#8C6621' }}>
+                                  {found.days_until_expiry === 0 ? 'Expires today' : `Expires in ${found.days_until_expiry}d`}
+                                  {found.batch_number ? ` · ${found.batch_number}` : ''}
+                                </p>
+                              )}
+                              {found && count > 0 && found.expiry_status === 'fresh' && found.batch_number && (
+                                <p className="text-[10px]" style={{ color: 'var(--sb-muted)' }}>
+                                  {found.batch_number} · {found.days_until_expiry}d left
+                                </p>
+                              )}
                             </div>
                           );
                         })}
