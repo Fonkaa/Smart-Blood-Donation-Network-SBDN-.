@@ -53,15 +53,147 @@ html { scroll-behavior: smooth; }
 body { top: 0px !important; }
 .sbdn-page { background: var(--sb-ivory); color: var(--sb-ink); font-family: var(--sb-sans); line-height: 1.6; width: 100%; overflow-x: clip; }
 .sbdn-wrap { max-width: 1320px; margin-left: auto; margin-right: auto; padding-left: clamp(18px,5vw,64px); padding-right: clamp(18px,5vw,64px); width: 100%; }
-.sbdn-pad { padding-top: clamp(64px,9vw,120px); padding-bottom: clamp(64px,9vw,120px); scroll-margin-top: 72px; }
-.sbdn-header { background: rgba(251,247,240,.9); backdrop-filter: blur(14px); border-bottom: 1px solid var(--sb-line); }
-.sbdn-progress { position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 60; transform-origin: left; transform: scaleX(0); background: linear-gradient(90deg,#7C0D1F,#C21F38,#B8924F); }
+.sbdn-pad { padding-top: clamp(64px,9vw,120px); padding-bottom: clamp(64px,9vw,120px); scroll-margin-top: 88px; }
+.sbdn-header-shell { position: fixed; top: 0; left: 0; right: 0; z-index: 50; padding: clamp(10px,1.6vw,16px) clamp(12px,3.2vw,32px) 0; pointer-events: none; transition: padding .35s cubic-bezier(.22,1,.36,1); }
+.sbdn-header-shell.is-scrolled { padding-top: 10px; }
+.sbdn-header {
+  pointer-events: auto;
+  max-width: 1320px; margin: 0 auto;
+  border-radius: 999px;
+  padding: 8px 10px 8px 14px;
+  background: linear-gradient(135deg, rgba(64,12,22,.46), rgba(34,6,11,.36));
+  backdrop-filter: blur(22px) saturate(165%);
+  -webkit-backdrop-filter: blur(22px) saturate(165%);
+  border: 1px solid rgba(231,211,168,.26);
+  box-shadow:
+    inset 0 1px 0 rgba(255,248,238,.26),
+    inset 0 -1px 0 rgba(255,248,238,.06),
+    0 18px 40px -18px rgba(18,3,6,.62);
+  color: #FBF7F0;
+  transition:
+    background .38s cubic-bezier(.22,1,.36,1),
+    border-color .38s cubic-bezier(.22,1,.36,1),
+    box-shadow .38s cubic-bezier(.22,1,.36,1),
+    color .38s cubic-bezier(.22,1,.36,1),
+    padding .32s cubic-bezier(.22,1,.36,1);
+}
+.sbdn-header::before {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(180deg, rgba(255,255,255,.14) 0%, rgba(255,255,255,0) 48%);
+  opacity: .9; transition: opacity .35s ease;
+}
+.sbdn-header.is-scrolled {
+  padding: 7px 9px 7px 13px;
+  background: linear-gradient(135deg, rgba(255,253,249,.76), rgba(246,238,226,.64));
+  backdrop-filter: blur(24px) saturate(185%);
+  -webkit-backdrop-filter: blur(24px) saturate(185%);
+  border-color: rgba(184,146,79,.3);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.92),
+    inset 0 -1px 0 rgba(42,7,13,.04),
+    0 16px 38px -18px rgba(42,7,13,.28),
+    0 2px 6px -2px rgba(42,7,13,.08);
+  color: var(--sb-ink);
+}
+.sbdn-header.is-scrolled::before { opacity: .45; }
+.sbdn-brand-sub { color: var(--sb-gold-soft); transition: color .35s ease; }
+.sbdn-header.is-scrolled .sbdn-brand-sub { color: var(--sb-gold); }
+.sbdn-nav-pill {
+  padding: 4px; border-radius: 999px;
+  background: rgba(255,248,238,.08);
+  border: 1px solid rgba(255,248,238,.14);
+  box-shadow: inset 0 1px 0 rgba(255,248,238,.1);
+  transition: background .35s ease, border-color .35s ease;
+}
+.sbdn-header.is-scrolled .sbdn-nav-pill {
+  background: rgba(42,7,13,.045);
+  border-color: rgba(42,7,13,.08);
+  box-shadow: inset 0 1px 2px rgba(42,7,13,.04);
+}
+.sbdn-progress { position: fixed; top: 0; left: 0; right: 0; height: 2.5px; z-index: 60; transform-origin: left; transform: scaleX(0); background: linear-gradient(90deg,#7C0D1F,#C21F38,#E7D3A8); }
 @supports (animation-timeline: scroll()) { .sbdn-progress { animation: sbdn-scroll linear; animation-timeline: scroll(); } }
 @keyframes sbdn-scroll { to { transform: scaleX(1); } }
-.sbdn-drawer { background: var(--sb-ivory); border-top: 1px solid var(--sb-line); max-height: calc(100vh - 72px); overflow-y: auto; animation: sbdn-rise .25s ease both; }
-.sbdn-navlink { background: linear-gradient(var(--sb-gold),var(--sb-gold)) left bottom / 0 1.5px no-repeat; padding-bottom: 4px; transition: background-size .25s ease; }
-.sbdn-navlink:hover { background-size: 100% 1.5px; }
-.sbdn-select { min-height: 42px; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--sb-line); background: var(--sb-paper); color: var(--sb-ink); font-size: 14px; cursor: pointer; }
+.sbdn-drawer {
+  pointer-events: auto;
+  max-width: 1320px; margin: 10px auto 0;
+  border-radius: 26px;
+  background: linear-gradient(155deg, rgba(58,11,20,.84), rgba(30,5,10,.88));
+  backdrop-filter: blur(26px) saturate(175%);
+  -webkit-backdrop-filter: blur(26px) saturate(175%);
+  border: 1px solid rgba(231,211,168,.24);
+  box-shadow: inset 0 1px 0 rgba(255,248,238,.2), 0 28px 56px -22px rgba(18,3,6,.68);
+  color: #FBF7F0;
+  max-height: calc(100vh - 96px); overflow-y: auto; animation: sbdn-rise .24s cubic-bezier(.22,1,.36,1) both;
+}
+.sbdn-drawer.is-scrolled {
+  background: linear-gradient(155deg, rgba(255,253,249,.9), rgba(246,238,226,.86));
+  border-color: rgba(184,146,79,.28);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.92), 0 28px 56px -22px rgba(42,7,13,.3);
+  color: var(--sb-ink);
+}
+.sbdn-navlink {
+  position: relative; display: inline-flex; align-items: center;
+  padding: 7px 15px; border-radius: 999px;
+  color: rgba(251,247,240,.86); font-weight: 500; white-space: nowrap;
+  transition: color .2s ease, background-color .2s ease, box-shadow .2s ease;
+}
+.sbdn-navlink:hover { color: #FFFDF9; background: rgba(255,248,238,.12); }
+.sbdn-navlink.is-active {
+  color: #2A070D; background: rgba(251,247,240,.94); font-weight: 600;
+  box-shadow: 0 4px 12px -4px rgba(18,3,6,.35);
+}
+.sbdn-header.is-scrolled .sbdn-navlink { color: rgba(31,26,25,.78); }
+.sbdn-header.is-scrolled .sbdn-navlink:hover { color: var(--sb-crimson-2); background: rgba(163,18,42,.08); }
+.sbdn-header.is-scrolled .sbdn-navlink.is-active {
+  color: #FFF8EE;
+  background: linear-gradient(135deg, #B8172F, #7C0D1F);
+  box-shadow: 0 6px 14px -6px rgba(124,13,31,.6);
+}
+.sbdn-signin {
+  display: inline-flex; align-items: center; min-height: 40px; padding: 0 15px; border-radius: 999px;
+  color: #FBF7F0; font-size: 13.5px; font-weight: 600; white-space: nowrap;
+  border: 1px solid rgba(255,248,238,.22); background: rgba(255,248,238,.08);
+  transition: background .2s ease, border-color .2s ease, color .2s ease, transform .2s ease;
+}
+.sbdn-signin:hover { background: rgba(255,248,238,.18); border-color: rgba(231,211,168,.45); transform: translateY(-1px); }
+.sbdn-header.is-scrolled .sbdn-signin { color: var(--sb-ink); border-color: rgba(42,7,13,.14); background: rgba(255,253,249,.65); }
+.sbdn-header.is-scrolled .sbdn-signin:hover { border-color: var(--sb-gold); color: var(--sb-crimson-2); background: rgba(255,253,249,.95); }
+.sbdn-header-cta {
+  min-height: 40px; font-size: 13.5px; white-space: nowrap;
+  box-shadow: inset 0 1px 0 rgba(255,248,238,.3), 0 10px 22px -10px rgba(124,13,31,.82);
+}
+.sbdn-menu-btn {
+  width: 40px; height: 40px; min-height: 40px; border-radius: 999px;
+  border: 1px solid rgba(255,248,238,.22); background: rgba(255,248,238,.1);
+  color: #FBF7F0; display: inline-flex; align-items: center; justify-content: center;
+  cursor: pointer; transition: background .2s ease, border-color .2s ease, color .2s ease;
+}
+.sbdn-menu-btn:hover { background: rgba(255,248,238,.2); }
+.sbdn-header.is-scrolled .sbdn-menu-btn { border-color: rgba(42,7,13,.14); background: rgba(255,253,249,.7); color: var(--sb-ink); }
+.sbdn-header.is-scrolled .sbdn-menu-btn:hover { border-color: var(--sb-gold); background: rgba(255,253,249,.95); }
+.sbdn-select {
+  min-height: 40px; padding: 6px 30px 6px 32px; border-radius: 999px;
+  border: 1px solid rgba(255,248,238,.22);
+  background: rgba(255,248,238,.1);
+  color: #FBF7F0; font-size: 13px; font-weight: 500; cursor: pointer;
+  appearance: none; -webkit-appearance: none;
+  transition: background .2s ease, border-color .2s ease, color .2s ease;
+}
+.sbdn-select:hover { background: rgba(255,248,238,.18); border-color: rgba(231,211,168,.42); }
+.sbdn-select option { color: #1F1A19; background: #FFFDF9; }
+.sbdn-header.is-scrolled .sbdn-select {
+  border-color: rgba(42,7,13,.14); background: rgba(255,253,249,.72); color: var(--sb-ink);
+}
+.sbdn-header.is-scrolled .sbdn-select:hover { border-color: var(--sb-gold); background: rgba(255,253,249,.95); }
+.sbdn-drawer .sbdn-select { border-color: rgba(255,248,238,.24); background: rgba(255,248,238,.1); color: #FBF7F0; }
+.sbdn-drawer.is-scrolled .sbdn-select { border-color: rgba(42,7,13,.14); background: rgba(255,253,249,.8); color: var(--sb-ink); }
+.sbdn-lang-wrap { position: relative; display: inline-flex; align-items: center; }
+.sbdn-lang-icon { position: absolute; left: 11px; pointer-events: none; opacity: .82; }
+.sbdn-lang-caret { position: absolute; right: 11px; pointer-events: none; opacity: .75; }
+@media (max-width: 639px) {
+  .sbdn-header { padding: 7px 8px 7px 11px; }
+  .sbdn-header-shell { padding: 8px 10px 0; }
+}
 .sbdn-dark { background: radial-gradient(90% 120% at 85% 10%, #A3122A 0%, #5C0A17 48%, #2A070D 100%); color: #FBF7F0; }
 .sbdn-h1 { font-family: var(--sb-serif); font-size: clamp(2.35rem,5vw,4.4rem); line-height: 1.07; font-weight: 500; letter-spacing: -.025em; }
 .sbdn-h2 { font-family: var(--sb-serif); font-size: clamp(1.9rem,3.4vw,3rem); line-height: 1.14; font-weight: 500; letter-spacing: -.018em; }
@@ -134,6 +266,8 @@ function CountUp({ value }) {
 export default function Home() {
   const [stats, setStats] = useState(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [isScrolled, setIsScrolled] = useState(false);
+  const [activeSection, setActiveSection] = useState('');
   const { lang, changeLanguage, t } = useLanguage();
   const navigate = useNavigate();
 
@@ -154,6 +288,47 @@ export default function Home() {
 
     fetchPublicStats();
   }, [navigate]);
+
+  useEffect(() => {
+    const onScroll = () => {
+      const hero = document.getElementById('about');
+      if (hero) {
+        setIsScrolled(hero.getBoundingClientRect().bottom <= 84);
+      } else {
+        setIsScrolled(window.scrollY > 420);
+      }
+    };
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+    };
+  }, []);
+
+  useEffect(() => {
+    const sectionIds = ['importance', 'history', 'donor-welfare', 'how-it-works'];
+    const sections = sectionIds.map((id) => document.getElementById(id)).filter(Boolean);
+    if (!sections.length) return;
+
+    const sectionObserver = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort((a, b) => b.intersectionRatio - a.intersectionRatio);
+        if (visible[0]?.target?.id) {
+          setActiveSection(`#${visible[0].target.id}`);
+        } else if (window.scrollY < 260) {
+          setActiveSection('');
+        }
+      },
+      { rootMargin: '-25% 0px -55% 0px', threshold: [0.1, 0.35, 0.6] }
+    );
+
+    sections.forEach((sec) => sectionObserver.observe(sec));
+    return () => sectionObserver.disconnect();
+  }, []);
 
   useEffect(() => {
     const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -197,11 +372,21 @@ export default function Home() {
   ];
 
   const languageSelect = (
-    <select aria-label="Select language" value={lang} onChange={handleLanguageChange} className="sbdn-select sbdn-focus">
-      <option value="en">English</option>
-      <option value="am">አማርኛ</option>
-      <option value="om">Afaan Oromoo</option>
-    </select>
+    <span className="sbdn-lang-wrap">
+      <svg className="sbdn-lang-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="10" />
+        <path d="M2 12h20" />
+        <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
+      </svg>
+      <select aria-label="Select language" value={lang} onChange={handleLanguageChange} className="sbdn-select sbdn-focus">
+        <option value="en">English</option>
+        <option value="am">አማርኛ</option>
+        <option value="om">Afaan Oromoo</option>
+      </select>
+      <svg className="sbdn-lang-caret" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="m6 9 6 6 6-6" />
+      </svg>
+    </span>
   );
 
   return (
@@ -210,64 +395,101 @@ export default function Home() {
 
       <div className="sbdn-progress" aria-hidden="true" />
 
-      <header className="sbdn-header sticky top-0 z-50">
-        <div className="sbdn-wrap py-3 flex items-center justify-between gap-3">
-          <Link to="/" className="sbdn-focus flex items-center gap-3 min-w-0">
-            <span className="sbdn-drop w-9 h-9 sm:w-11 sm:h-11"><span aria-hidden="true">+</span></span>
-            <span className="min-w-0">
-              <span className="sbdn-serif block font-semibold text-lg sm:text-xl leading-tight truncate">
-                <span className="sm:hidden">{tr('sbdnShort', 'SBDN')}</span>
-                <span className="hidden sm:inline">{t('sbdnEnterprise')}</span>
+      <div className={`sbdn-header-shell${isScrolled ? ' is-scrolled' : ''}`}>
+        <header className={`sbdn-header relative${isScrolled ? ' is-scrolled' : ''}`}>
+          <div className="flex items-center justify-between gap-2 sm:gap-3">
+            <Link to="/" className="sbdn-focus rounded-full flex items-center gap-2.5 sm:gap-3 min-w-0 pr-1">
+              <span className="sbdn-drop w-9 h-9 sm:w-10 sm:h-10"><span aria-hidden="true">+</span></span>
+              <span className="min-w-0">
+                <span className="sbdn-serif block font-semibold text-base sm:text-lg leading-tight truncate">
+                  <span className="sm:hidden">{tr('sbdnShort', 'SBDN')}</span>
+                  <span className="hidden sm:inline">{t('sbdnEnterprise')}</span>
+                </span>
+                <span className="sbdn-brand-sub hidden sm:block text-[10px] tracking-[.17em] uppercase truncate">
+                  {tr('navSubtitle', 'Ethiopian National Health Grid')}
+                </span>
               </span>
-              <span className="hidden sm:block text-[11px] tracking-[.16em] uppercase truncate" style={{ color: 'var(--sb-gold)' }}>
-                {tr('navSubtitle', 'Ethiopian National Health Grid')}
-              </span>
-            </span>
-          </Link>
-
-          <nav aria-label="Main Navigation" className="hidden xl:flex items-center gap-8 text-sm font-medium">
-            {navLinks.map(([href, label]) => <a key={href} href={href} className="sbdn-navlink sbdn-focus">{label}</a>)}
-          </nav>
-
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-            <div className="hidden md:block">{languageSelect}</div>
-            <Link to="/login" className="sbdn-navlink sbdn-focus hidden md:inline-block text-sm font-semibold">{t('signIn')}</Link>
-            <Link to="/register" className="sbdn-btn sbdn-btn-primary inline-flex px-4 sm:px-6">
-              <span className="sm:hidden">{tr('registerShort', 'Register')}</span>
-              <span className="hidden sm:inline">{tr('becomeDonor', 'Become a donor')}</span>
             </Link>
-            <button
-              type="button"
-              aria-label={mobileMenuOpen ? t('close') : 'Open menu'}
-              aria-expanded={mobileMenuOpen}
-              onClick={() => setMobileMenuOpen((prev) => !prev)}
-              className="sbdn-btn sbdn-btn-ghost inline-flex xl:hidden w-12 text-xl"
-            >
-              <span aria-hidden="true">{mobileMenuOpen ? '✕' : '☰'}</span>
-            </button>
-          </div>
-        </div>
 
-        {mobileMenuOpen && (
-          <div className="sbdn-drawer xl:hidden px-6 py-4">
-            <nav aria-label="Mobile Navigation" className="flex flex-col">
+            <nav aria-label="Main Navigation" className="sbdn-nav-pill hidden xl:flex items-center gap-1 text-[13.5px]">
               {navLinks.map(([href, label]) => (
-                <a key={href} href={href} onClick={() => setMobileMenuOpen(false)} className="sbdn-serif text-xl py-3" style={{ borderBottom: '1px solid var(--sb-line)' }}>
+                <a
+                  key={href}
+                  href={href}
+                  aria-current={activeSection === href ? 'true' : undefined}
+                  className={`sbdn-navlink sbdn-focus${activeSection === href ? ' is-active' : ''}`}
+                >
                   {label}
                 </a>
               ))}
             </nav>
-            <div className="pt-4 flex items-center justify-between gap-4">
+
+            <div className="flex items-center gap-2 shrink-0">
+              <div className="hidden md:block">{languageSelect}</div>
+              <Link to="/login" className="sbdn-signin sbdn-focus hidden md:inline-flex">{t('signIn')}</Link>
+              <Link to="/register" className="sbdn-btn sbdn-btn-primary sbdn-header-cta inline-flex px-4 sm:px-5">
+                <span className="sm:hidden">{tr('registerShort', 'Register')}</span>
+                <span className="hidden sm:inline">{tr('becomeDonor', 'Become a donor')}</span>
+                <span aria-hidden="true" className="hidden sm:inline text-xs opacity-90">→</span>
+              </Link>
+              <button
+                type="button"
+                aria-label={mobileMenuOpen ? t('close') : 'Open menu'}
+                aria-expanded={mobileMenuOpen}
+                onClick={() => setMobileMenuOpen((prev) => !prev)}
+                className="sbdn-menu-btn sbdn-focus xl:hidden"
+              >
+                {mobileMenuOpen ? (
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+                    <path d="M18 6 6 18M6 6l12 12" />
+                  </svg>
+                ) : (
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+                    <path d="M4 7h16M4 12h16M4 17h11" />
+                  </svg>
+                )}
+              </button>
+            </div>
+          </div>
+        </header>
+
+        {mobileMenuOpen && (
+          <div className={`sbdn-drawer xl:hidden px-5 py-4${isScrolled ? ' is-scrolled' : ''}`}>
+            <nav aria-label="Mobile Navigation" className="flex flex-col">
+              {navLinks.map(([href, label]) => (
+                <a
+                  key={href}
+                  href={href}
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="sbdn-serif text-lg py-3 flex items-center justify-between transition-opacity hover:opacity-80"
+                  style={{ borderBottom: isScrolled ? '1px solid rgba(42,7,13,.1)' : '1px solid rgba(255,248,238,.12)' }}
+                >
+                  <span>{label}</span>
+                  <span aria-hidden="true" className="text-sm opacity-60">→</span>
+                </a>
+              ))}
+            </nav>
+            <div className="pt-4 flex flex-wrap items-center justify-between gap-3">
               {languageSelect}
-              <Link to="/login" className="font-semibold" style={{ color: 'var(--sb-crimson)' }}>{t('signIn')} →</Link>
+              <Link
+                to="/login"
+                onClick={() => setMobileMenuOpen(false)}
+                className="font-semibold text-sm px-4 py-2 rounded-full transition-opacity hover:opacity-85"
+                style={{
+                  color: isScrolled ? 'var(--sb-crimson)' : '#FFF8EE',
+                  background: isScrolled ? 'rgba(163,18,42,.08)' : 'rgba(255,248,238,.12)',
+                }}
+              >
+                {t('signIn')} →
+              </Link>
             </div>
           </div>
         )}
-      </header>
+      </div>
 
       <main>
         {/* HERO */}
-        <section id="about" className="sbdn-dark sbdn-pad relative overflow-hidden" style={{ paddingTop: 'clamp(32px,4.5vw,60px)' }}>
+        <section id="about" className="sbdn-dark sbdn-pad relative overflow-hidden" style={{ paddingTop: 'clamp(108px,11.5vw,138px)' }}>
           <div className="sbdn-wrap grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
             <div className="lg:col-span-7 space-y-6 sbdn-in">
               <p className="sbdn-eyebrow"><span className="sbdn-live" />{tr('heroEyebrow', 'National blood and emergency coordination grid')}</p>
