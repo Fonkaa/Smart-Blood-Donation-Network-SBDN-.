@@ -54,7 +54,22 @@ export const register = async (req, res) => {
       return res.status(400).json({ error: 'Invalid account type.' });
     }
 
-    // Donors must be 18 or older. Checked here too because the form can be bypassed.
+    const trimmedName = String(name || '').trim();
+    const trimmedEmail = String(email || '').trim().toLowerCase();
+    const trimmedAddress = address ? String(address).trim() : null;
+    const trimmedHospitalName = hospital_name ? String(hospital_name).trim() : null;
+
+    if (!trimmedName) {
+      return res.status(400).json({ error: 'Full name is required.' });
+    }
+    if (!trimmedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      return res.status(400).json({ error: 'Please provide a valid email address.' });
+    }
+    if (!password || String(password).length < 6) {
+      return res.status(400).json({ error: 'Password must be at least 6 characters long.' });
+    }
+
+    // Donors must be 18 or older and weigh at least 50 kg. Checked here too because the form can be bypassed.
     if (role === 'donor') {
       const birth = new Date(date_of_birth);
       const latestAllowed = new Date();
@@ -62,28 +77,43 @@ export const register = async (req, res) => {
       if (!date_of_birth || Number.isNaN(birth.getTime()) || birth > latestAllowed) {
         return res.status(400).json({ error: 'Donors must be at least 18 years old.' });
       }
+      const weight = parseFloat(weight_kg);
+      if (Number.isNaN(weight) || weight < 50) {
+        return res.status(400).json({ error: 'Donor weight must be at least 50 kg.' });
+      }
     }
 
-    const existingEmail = await pool.query('SELECT id FROM users WHERE LOWER(email) = LOWER($1)', [email]);
+    if (role === 'hospital' && !trimmedHospitalName) {
+      return res.status(400).json({ error: 'Hospital name is required.' });
+    }
+
+    const existingEmail = await pool.query('SELECT id FROM users WHERE LOWER(email) = LOWER($1)', [trimmedEmail]);
     if (existingEmail.rows.length > 0) {
       return res.status(400).json({ error: 'Email already registered.' });
     }
 
     const phoneVariants = extractEthPhoneVariants(phone);
-    const normalizedPhone = phoneVariants ? phoneVariants.international : String(phone || '').trim();
+    if (!phoneVariants) {
+      return res.status(400).json({
+        error: 'Phone number must be 9 digits after +251 (starting with 7 or 9) or 10 digits starting with 07 or 09.',
+      });
+    }
+    const normalizedPhone = phoneVariants.international;
 
-    if (phoneVariants) {
-      const existingPhone = await pool.query(
-        'SELECT id FROM users WHERE phone = $1 OR phone = $2',
-        [phoneVariants.local, phoneVariants.international]
-      );
-      if (existingPhone.rows.length > 0) {
-        return res.status(400).json({ error: 'Phone number already registered.' });
-      }
+    const existingPhone = await pool.query(
+      'SELECT id FROM users WHERE phone = $1 OR phone = $2',
+      [phoneVariants.local, phoneVariants.international]
+    );
+    if (existingPhone.rows.length > 0) {
+      return res.status(400).json({ error: 'Phone number already registered.' });
     }
 
     const normalizedLicense =
       role === 'hospital' && license_number ? String(license_number).trim().toUpperCase() : null;
+
+    if (role === 'hospital' && !normalizedLicense) {
+      return res.status(400).json({ error: 'Hospital license number is required.' });
+    }
 
     if (normalizedLicense) {
       const existingLicense = await pool.query(
@@ -109,16 +139,16 @@ export const register = async (req, res) => {
 
     const values = [
       role,
-      name,
-      email,
+      trimmedName,
+      trimmedEmail,
       hashedPassword,
       normalizedPhone,
       blood_group || null,
       date_of_birth || null,
       weight_kg || null,
       gender || null,
-      address || null,
-      hospital_name || null,
+      trimmedAddress,
+      trimmedHospitalName,
       normalizedLicense,
       latitude || 9.03,
       longitude || 38.74,
@@ -134,7 +164,7 @@ export const register = async (req, res) => {
         [
           admin.id,
           `👤 New ${role.charAt(0).toUpperCase() + role.slice(1)} Registered`,
-          `${name} (${email}) has joined the SBDN network.`,
+          `${trimmedName} (${trimmedEmail}) has joined the SBDN network.`,
         ]
       );
     }

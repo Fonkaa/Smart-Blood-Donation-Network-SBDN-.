@@ -1,12 +1,17 @@
 import axios from 'axios';
 
-// Automatically use localhost for development and Render for production
+const normalizeApiUrl = (url) => {
+  const trimmed = String(url || '').trim().replace(/\/+$/, '');
+  if (!trimmed) return '';
+  return trimmed.endsWith('/api') ? trimmed : `${trimmed}/api`;
+};
+
+// Automatically use local backend for development and VITE_API_URL / Render for production
 const getBaseUrl = () => {
-  // Vite's DEV flag checks if you are running locally via npm run dev
   if (import.meta.env.DEV) {
-    return 'http://localhost:5000/api';
+    return normalizeApiUrl(import.meta.env.VITE_LOCAL_API_URL) || 'http://localhost:5001/api';
   }
-  return import.meta.env.VITE_API_URL || 'https://blood-donation-ztka.onrender.com/api';
+  return normalizeApiUrl(import.meta.env.VITE_API_URL) || 'https://blood-donation-ztka.onrender.com/api';
 };
 
 const API = axios.create({

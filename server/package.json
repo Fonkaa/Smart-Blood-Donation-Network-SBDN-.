@@ -6,7 +6,7 @@
   "main": "api/index.js",
   "scripts": {
     "start": "node server.js",
-    "dev": "npx kill-port 5000 && nodemon server.js",
+    "dev": "nodemon server.js",
     "local": "node server.js"
   },
   "dependencies": {

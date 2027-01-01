@@ -207,7 +207,7 @@ export default function DashboardLayout({ role, user, children, activeTab, setAc
 
     const socketUrl =
       import.meta.env.VITE_SOCKET_URL ||
-      (import.meta.env.DEV ? 'http://localhost:5000' : 'https://blood-donation-ztka.onrender.com');
+      (import.meta.env.DEV ? 'http://localhost:5001' : 'https://blood-donation-ztka.onrender.com');
 
     const socket = io(socketUrl, {
       reconnectionAttempts: 5,

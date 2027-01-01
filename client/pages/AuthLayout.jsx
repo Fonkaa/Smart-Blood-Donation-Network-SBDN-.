@@ -42,6 +42,9 @@ const AUTH_STYLES = `
 .sbdn-input { width: 100%; min-width: 0; height: 48px; padding: 0 14px; border-radius: 14px; border: 1px solid #E6DCCB; background: #FFFDF9; color: #1F1A19; font-size: 14px; font-weight: 500; transition: border-color .2s, box-shadow .2s; }
 .sbdn-input:hover { border-color: #D2BF97; }
 .sbdn-input:focus { outline: none; border-color: #A3122A; box-shadow: 0 0 0 4px rgba(163,18,42,.09); }
+.sbdn-input[aria-invalid="true"] { border-color: #A3122A; background: #FFF8F8; }
+.sbdn-input[aria-invalid="true"]:focus { box-shadow: 0 0 0 4px rgba(163,18,42,.14); }
+.sbdn-field-error { margin: 4px 0 0; font-size: 11.5px; font-weight: 500; line-height: 1.35; color: #A3122A; }
 .sbdn-pass { position: relative; }
 .sbdn-pass .sbdn-input { padding-right: 46px; }
 .sbdn-eye { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 38px; height: 38px; display: grid; place-items: center; border: 0; border-radius: 10px; background: transparent; color: #7A6F6A; cursor: pointer; }

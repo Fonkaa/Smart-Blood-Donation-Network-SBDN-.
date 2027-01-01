@@ -16,7 +16,7 @@ const pool = new Pool({
   },
   max: 10,
   idleTimeoutMillis: 20000, // Recycle idle clients every 20s before serverless/proxy drops them
-  connectionTimeoutMillis: 10000,
+  connectionTimeoutMillis: 30000, // Allow enough time for Neon serverless cold starts
   keepAlive: true,
 });
 

@@ -56,12 +56,20 @@ export default function Register() {
     longitude: '38.7400',
   });
   const [error, setError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState({});
   const { t } = useLanguage();
   const navigate = useNavigate();
 
   const tr = (key, fallback) => {
     const val = t(key);
     return val === key ? fallback : val;
+  };
+
+  const focusField = (name) => {
+    const el = document.getElementById(`reg-${name}`);
+    if (el) {
+      el.focus({ preventScroll: false });
+    }
   };
 
   const handleChange = (e) => {
@@ -73,70 +81,101 @@ export default function Register() {
     } else {
       setFormData((prev) => ({ ...prev, [name]: value }));
     }
+    if (fieldErrors[name]) {
+      setFieldErrors((prev) => {
+        const next = { ...prev };
+        delete next[name];
+        return next;
+      });
+    }
     if (error) setError('');
   };
 
   const handleRoleSwitch = (nextRole) => {
     setRole(nextRole);
     setError('');
+    setFieldErrors({});
   };
 
   const validateForm = () => {
+    const nextFieldErrors = {};
+
+    if (!formData.name.trim()) {
+      nextFieldErrors.name = tr('regNameRequiredError', 'Please enter your full name.');
+    }
+
+    const emailTrimmed = formData.email.trim();
+    if (!emailTrimmed || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailTrimmed)) {
+      nextFieldErrors.email = tr('regEmailInvalidError', 'Please enter a valid email address.');
+    }
+
     const normalizedPhone = formatPhoneWithPlus251(formData.phone);
     if (!PLUS251_PHONE_REGEX.test(normalizedPhone)) {
-      return tr(
+      nextFieldErrors.phone = tr(
         'regPhoneValidationError',
         'Please enter a valid unique phone number in +251 format (9 digits after +251 starting with 7 or 9).'
       );
     }
 
+    if (!formData.password || formData.password.length < 6) {
+      nextFieldErrors.password = tr(
+        'regPasswordLengthError',
+        'Password must be at least 6 characters long.'
+      );
+    }
+
     if (role === 'donor') {
-      const issues = [];
       const age = calculateAge(formData.date_of_birth);
       const weight = parseFloat(formData.weight_kg);
 
       if (age === null || age < 18) {
-        issues.push(
+        nextFieldErrors.date_of_birth =
           age === null
             ? tr('regDobInvalidError', 'Please enter a valid date of birth (donor must be at least 18 years old).')
-            : tr('regAgeUnder18Error', 'Donor must be at least 18 years old (current age: {age}).').replace('{age}', age)
-        );
+            : tr('regAgeUnder18Error', 'Donor must be at least 18 years old (current age: {age}).').replace('{age}', age);
       }
 
       if (Number.isNaN(weight) || weight <= 0 || weight < 50) {
-        issues.push(
+        nextFieldErrors.weight_kg =
           Number.isNaN(weight) || weight <= 0
             ? tr('regWeightInvalidError', 'Please enter a valid weight (50 kg or greater required).')
-            : tr('regWeightUnder50Error', 'Registration blocked: donor weight must be 50 kg or greater (entered: {weight} kg).').replace('{weight}', weight)
-        );
-      }
-
-      if (issues.length > 0) {
-        return issues.join(' ');
+            : tr('regWeightUnder50Error', 'Registration blocked: donor weight must be 50 kg or greater (entered: {weight} kg).').replace('{weight}', weight);
       }
     }
 
     if (role === 'hospital') {
+      if (!formData.hospital_name.trim()) {
+        nextFieldErrors.hospital_name = tr('regHospitalNameRequiredError', 'Please enter the hospital name.');
+      }
       const normalizedLicense = formData.license_number.trim().toUpperCase();
       if (!LICENSE_REGEX.test(normalizedLicense)) {
-        return tr(
+        nextFieldErrors.license_number = tr(
           'regLicenseFormatError',
           'Hospital license number must start with "ABC-" followed by numbers (for example, ABC-1024) and be unique.'
         );
       }
     }
 
-    return '';
+    if (!formData.address.trim()) {
+      nextFieldErrors.address = tr('regAddressRequiredError', 'Please enter your address or location.');
+    }
+
+    return nextFieldErrors;
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
+    setFieldErrors({});
 
-    const validationMessage = validateForm();
-    if (validationMessage) {
-      setError(validationMessage);
-      toast.error(validationMessage);
+    const nextFieldErrors = validateForm();
+    const errorKeys = Object.keys(nextFieldErrors);
+    if (errorKeys.length > 0) {
+      const summaryMessage = Object.values(nextFieldErrors).join(' ');
+      setFieldErrors(nextFieldErrors);
+      setError(summaryMessage);
+      toast.error(nextFieldErrors[errorKeys[0]]);
+      focusField(errorKeys[0]);
       return;
     }
 
@@ -146,10 +185,16 @@ export default function Register() {
     try {
       const payload = {
         ...formData,
+        name: formData.name.trim(),
+        email: formData.email.trim().toLowerCase(),
+        address: formData.address.trim(),
         phone: normalizedPhone,
         role,
         ...(role === 'hospital'
-          ? { license_number: formData.license_number.trim().toUpperCase() }
+          ? {
+              hospital_name: formData.hospital_name.trim(),
+              license_number: formData.license_number.trim().toUpperCase(),
+            }
           : {}),
       };
 
@@ -167,21 +212,54 @@ export default function Register() {
         role === 'hospital' &&
         /license/i.test(backendError) &&
         /(unique|already exists|duplicate|in use|registered)/i.test(backendError);
+      const isDuplicateEmail =
+        /email/i.test(backendError) &&
+        /(unique|already exists|duplicate|in use|registered)/i.test(backendError);
 
-      let errorMsg = backendError || tr('registrationFailedDefault', 'Registration failed. Please check your inputs.');
-      if (isDuplicatePhone) {
+      let errorMsg = '';
+      const mappedFieldErrors = {};
+
+      if (!err.response) {
+        errorMsg = tr(
+          'regServerUnreachable',
+          'Cannot reach the backend server. Please make sure the server is running and try again.'
+        );
+      } else if (isDuplicatePhone) {
         errorMsg = tr(
           'duplicatePhoneError',
           'Phone number "{phone}" is already registered. Please enter a unique phone number.'
         ).replace('{phone}', normalizedPhone);
+        mappedFieldErrors.phone = errorMsg;
       } else if (isDuplicateLicense) {
         errorMsg = tr(
           'duplicateLicenseError',
           'License number "{license}" is already registered. Please enter a unique ABC-<number> license.'
         ).replace('{license}', formData.license_number.trim().toUpperCase());
+        mappedFieldErrors.license_number = errorMsg;
+      } else if (isDuplicateEmail) {
+        errorMsg = backendError;
+        mappedFieldErrors.email = errorMsg;
+      } else if (backendError) {
+        errorMsg = backendError;
+        if (/email/i.test(backendError)) mappedFieldErrors.email = errorMsg;
+        else if (/phone/i.test(backendError)) mappedFieldErrors.phone = errorMsg;
+        else if (/password/i.test(backendError)) mappedFieldErrors.password = errorMsg;
+        else if (/name/i.test(backendError) && /hospital/i.test(backendError)) mappedFieldErrors.hospital_name = errorMsg;
+        else if (/name/i.test(backendError)) mappedFieldErrors.name = errorMsg;
+        else if (/license/i.test(backendError)) mappedFieldErrors.license_number = errorMsg;
+        else if (/18|birth|age/i.test(backendError)) mappedFieldErrors.date_of_birth = errorMsg;
+        else if (/weight|50/i.test(backendError)) mappedFieldErrors.weight_kg = errorMsg;
+      } else {
+        errorMsg = tr(
+          'regUnexpectedServerError',
+          'Server returned an unexpected response (HTTP {status}). Please make sure the backend API is running on the right port.'
+        ).replace('{status}', err.response.status);
       }
 
       setError(errorMsg);
+      setFieldErrors(mappedFieldErrors);
+      const firstMappedField = Object.keys(mappedFieldErrors)[0];
+      if (firstMappedField) focusField(firstMappedField);
       toast.error(errorMsg);
     }
   };
@@ -225,23 +303,33 @@ export default function Register() {
   const filled = requiredFields.filter((key) => String(formData[key]).trim()).length;
   const level = busy ? 0.97 : 0.2 + (0.7 * filled) / requiredFields.length;
 
-  const field = (name, label, props = {}) => (
-    <div>
-      <label htmlFor={`reg-${name}`} className="sbdn-label">
-        {label}
-      </label>
-      <input
-        id={`reg-${name}`}
-        name={name}
-        type="text"
-        required
-        value={formData[name]}
-        onChange={handleChange}
-        className="sbdn-input"
-        {...props}
-      />
-    </div>
-  );
+  const field = (name, label, props = {}) => {
+    const fieldError = fieldErrors[name];
+    return (
+      <div>
+        <label htmlFor={`reg-${name}`} className="sbdn-label">
+          {label}
+        </label>
+        <input
+          id={`reg-${name}`}
+          name={name}
+          type="text"
+          required
+          value={formData[name]}
+          onChange={handleChange}
+          aria-invalid={fieldError ? 'true' : undefined}
+          aria-describedby={fieldError ? `reg-${name}-error` : undefined}
+          className="sbdn-input"
+          {...props}
+        />
+        {fieldError && (
+          <p id={`reg-${name}-error`} className="sbdn-field-error">
+            {fieldError}
+          </p>
+        )}
+      </div>
+    );
+  };
 
   const chip = (name, value, label) => (
     <label key={value} className="sbdn-chip">
@@ -275,7 +363,7 @@ export default function Register() {
           </div>
         )}
 
-        <form className="space-y-5" onSubmit={onFormSubmit}>
+        <form className="space-y-5" onSubmit={onFormSubmit} noValidate>
           <section>
             <h3 className="sbdn-section">{tr('regAccountSection', 'Account details')}</h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-[1fr_1.25fr_1fr_1fr] gap-3">
@@ -297,10 +385,17 @@ export default function Register() {
                   autoComplete="new-password"
                   value={formData.password}
                   onChange={handleChange}
+                  aria-invalid={fieldErrors.password ? 'true' : undefined}
+                  aria-describedby={fieldErrors.password ? 'reg-password-error' : undefined}
                   placeholder="••••••••"
                   showLabel={tr('showPassword', 'Show password')}
                   hideLabel={tr('hidePassword', 'Hide password')}
                 />
+                {fieldErrors.password && (
+                  <p id="reg-password-error" className="sbdn-field-error">
+                    {fieldErrors.password}
+                  </p>
+                )}
               </div>
             </div>
           </section>
@@ -340,11 +435,11 @@ export default function Register() {
                   })}
                 </div>
               )}
-              <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end gap-x-3 gap-y-1">
+              <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start gap-x-3 gap-y-1">
                 {field('address', tr('addressLocationLabel', 'Address / Location'), {
                   placeholder: tr('addressPlaceholder', 'Addis Ababa, Bole Sub-City'),
                 })}
-                <button type="button" className="sbdn-link text-xs sm:h-10 text-left" onClick={useMyLocation} disabled={locationState === 'loading'}>
+                <button type="button" className="sbdn-link text-xs sm:h-10 sm:mt-5 text-left" onClick={useMyLocation} disabled={locationState === 'loading'}>
                   📍 {tr('useMyLocationBtn', 'Use my current location')}
                 </button>
                 <span className="text-xs sm:col-span-2 empty:hidden" role="status" style={{ color: locationState === 'error' ? '#A3122A' : '#6B605C' }}>
