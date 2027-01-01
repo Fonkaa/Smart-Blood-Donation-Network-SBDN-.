@@ -23,11 +23,9 @@ function extractEthPhoneVariants(rawInput) {
   };
 }
 
-// Password reset limits (kept in memory, so they reset when the server restarts)
+// Password reset limits (persisted in PostgreSQL on users table)
 const OTP_RESEND_WAIT_MS = 60 * 1000;
 const OTP_MAX_ATTEMPTS = 5;
-const otpSentAt = new Map();
-const otpFailures = new Map();
 
 // REGISTER USER OR HOSPITAL + NOTIFY ADMINS
 export const register = async (req, res) => {
@@ -242,6 +240,7 @@ export const login = async (req, res) => {
         hospital_name: user.hospital_name,
         email: user.email,
         phone: user.phone,
+        is_verified: Boolean(user.is_verified),
       },
     });
   } catch (err) {
@@ -273,7 +272,7 @@ export const requestPasswordResetOTP = async (req, res) => {
     const searchPhoneInternational = phoneVariants ? phoneVariants.international : searchKey;
 
     const userCheck = await pool.query(
-      'SELECT id, name, email, phone FROM users WHERE LOWER(email) = LOWER($1) OR phone = $2 OR phone = $3',
+      'SELECT id, name, email, phone, otp_last_sent_at FROM users WHERE LOWER(email) = LOWER($1) OR phone = $2 OR phone = $3',
       [searchKey, searchPhoneLocal, searchPhoneInternational]
     );
 
@@ -283,7 +282,7 @@ export const requestPasswordResetOTP = async (req, res) => {
 
     const user = userCheck.rows[0];
 
-    if (Date.now() - (otpSentAt.get(user.id) || 0) < OTP_RESEND_WAIT_MS) {
+    if (user.otp_last_sent_at && Date.now() - new Date(user.otp_last_sent_at).getTime() < OTP_RESEND_WAIT_MS) {
       return res.status(429).json({ error: 'Please wait one minute before requesting another code.' });
     }
 
@@ -291,11 +290,9 @@ export const requestPasswordResetOTP = async (req, res) => {
     const expiryTime = new Date(Date.now() + 10 * 60 * 1000);
 
     await pool.query(
-      'UPDATE users SET reset_otp = $1, otp_expiry = $2 WHERE id = $3',
+      'UPDATE users SET reset_otp = $1, otp_expiry = $2, otp_failed_attempts = 0 WHERE id = $3',
       [otpCode, expiryTime, user.id]
     );
-
-    otpFailures.delete(user.id);
 
     // Send to both email and phone. It is enough for one of them to get through.
     const sends = [];
@@ -312,7 +309,7 @@ export const requestPasswordResetOTP = async (req, res) => {
       console.error('OTP delivery failed on every channel for user', user.id);
       return res.status(502).json({ error: 'We could not send the code. Please try again shortly.' });
     }
-    otpSentAt.set(user.id, Date.now());
+    await pool.query('UPDATE users SET otp_last_sent_at = NOW() WHERE id = $1', [user.id]);
 
     res.json({ message: 'OTP verification code successfully sent to your registered email and phone!' });
   } catch (err) {
@@ -336,7 +333,7 @@ export const verifyOTPAndResetPassword = async (req, res) => {
     const searchPhoneInternational = phoneVariants ? phoneVariants.international : searchKey;
 
     const userCheck = await pool.query(
-      'SELECT id, reset_otp, otp_expiry FROM users WHERE LOWER(email) = LOWER($1) OR phone = $2 OR phone = $3',
+      'SELECT id, reset_otp, otp_expiry, otp_failed_attempts FROM users WHERE LOWER(email) = LOWER($1) OR phone = $2 OR phone = $3',
       [searchKey, searchPhoneLocal, searchPhoneInternational]
     );
 
@@ -347,12 +344,15 @@ export const verifyOTPAndResetPassword = async (req, res) => {
     const user = userCheck.rows[0];
 
     if (!user.reset_otp || user.reset_otp !== String(otp).trim()) {
-      const failures = (otpFailures.get(user.id) || 0) + 1;
-      otpFailures.set(user.id, failures);
+      const failures = Number(user.otp_failed_attempts || 0) + 1;
       if (user.reset_otp && failures >= OTP_MAX_ATTEMPTS) {
-        await pool.query('UPDATE users SET reset_otp = NULL, otp_expiry = NULL WHERE id = $1', [user.id]);
+        await pool.query(
+          'UPDATE users SET reset_otp = NULL, otp_expiry = NULL, otp_failed_attempts = 0 WHERE id = $1',
+          [user.id]
+        );
         return res.status(429).json({ error: 'Too many wrong attempts. Please request a new code.' });
       }
+      await pool.query('UPDATE users SET otp_failed_attempts = $1 WHERE id = $2', [failures, user.id]);
       return res.status(400).json({ error: 'Invalid OTP verification code.' });
     }
 
@@ -364,16 +364,40 @@ export const verifyOTPAndResetPassword = async (req, res) => {
     const hashedPassword = await bcrypt.hash(newPassword, salt);
 
     await pool.query(
-      'UPDATE users SET password_hash = $1, reset_otp = NULL, otp_expiry = NULL WHERE id = $2',
+      `UPDATE users
+       SET password_hash = $1,
+           reset_otp = NULL,
+           otp_expiry = NULL,
+           otp_failed_attempts = 0,
+           otp_last_sent_at = NULL
+       WHERE id = $2`,
       [hashedPassword, user.id]
     );
-    otpFailures.delete(user.id);
-    otpSentAt.delete(user.id);
 
     res.json({ message: 'Password successfully reset! You can now log in with your new credentials.' });
   } catch (err) {
     console.error('Verify OTP error:', err);
     res.status(500).json({ error: 'Failed to reset password using OTP.' });
+  }
+};
+
+// GET CURRENT AUTHENTICATED USER (keeps verification/profile state fresh)
+export const getCurrentUser = async (req, res) => {
+  try {
+    const result = await pool.query(
+      `SELECT id, name, email, phone, role, blood_group, hospital_name, license_number,
+              is_verified, is_available, address, latitude, longitude, next_eligible_date
+       FROM users
+       WHERE id = $1`,
+      [req.user.id]
+    );
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: 'User not found.' });
+    }
+    res.json(result.rows[0]);
+  } catch (err) {
+    console.error('Get current user error:', err);
+    res.status(500).json({ error: 'Failed to load account profile.' });
   }
 };
 

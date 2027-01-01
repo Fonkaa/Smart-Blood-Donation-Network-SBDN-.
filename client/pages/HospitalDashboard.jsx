@@ -296,32 +296,7 @@ export default function HospitalDashboard() {
     setFormData({ ...formData, [e.target.name]: e.target.value });
   };
 
-  const notifyNearbyDonorsWithin100m = async (createdRequest, coords) => {
-    let nearbyDonorIds = [];
-
-    try {
-      const usersRes = await API.get('/admin/users');
-      const allUsers = Array.isArray(usersRes.data) ? usersRes.data : [];
-
-      if (coords && !Number.isNaN(coords.lat) && !Number.isNaN(coords.lng)) {
-        nearbyDonorIds = allUsers
-          .filter((u) => {
-            if (u.role !== 'donor') return false;
-            if (u.blood_group && createdRequest.blood_group && u.blood_group !== createdRequest.blood_group) {
-              return false;
-            }
-            const dLat = parseFloat(u.latitude);
-            const dLng = parseFloat(u.longitude);
-            if (Number.isNaN(dLat) || Number.isNaN(dLng)) return false;
-            const distanceM = haversineMeters(coords.lat, coords.lng, dLat, dLng);
-            return distanceM <= PROXIMITY_RADIUS_METERS;
-          })
-          .map((u) => u.id);
-      }
-    } catch {
-      // Fallback to socket broadcast if directory lookup is restricted
-    }
-
+  const notifyNearbyDonorsWithin100m = (createdRequest, backendNearbyCount = 0) => {
     const reqBg = createdRequest?.blood_group || formData.blood_group;
     const reqUnits = createdRequest?.units_needed || formData.units_needed;
     const reqLoc = createdRequest?.location || formData.location;
@@ -334,7 +309,6 @@ export default function HospitalDashboard() {
       urgency_level: createdRequest?.urgency_level || formData.urgency_level,
       location: reqLoc,
       radiusMeters: PROXIMITY_RADIUS_METERS,
-      targetDonorIds: nearbyDonorIds,
       title: tr('alertTitle100m', 'Urgent {bg} Request Within 100m').replace('{bg}', reqBg),
       message: tr('alertMessage100m', '{hospital} needs {units} unit(s) of {bg} at {location}.')
         .replace('{hospital}', hospName)
@@ -343,16 +317,11 @@ export default function HospitalDashboard() {
         .replace('{location}', reqLoc),
     };
 
-    socket.emit('broadcast_100m_alert', alertPayload);
+    // Backend POST /blood/request already persists in-app notifications, emits emergency_alert
+    // via Socket.io, and dispatches Email + SMS to matching donors.
     socket.emit('new_emergency_broadcast', alertPayload);
 
-    try {
-      await API.post('/notifications/broadcast-100m', alertPayload);
-    } catch {
-      // Optional endpoint if backend handles notifications automatically on /blood/request
-    }
-
-    return nearbyDonorIds.length;
+    return Number(backendNearbyCount) || 0;
   };
 
   const handleCreateRequest = async (e) => {
@@ -372,7 +341,7 @@ export default function HospitalDashboard() {
 
       const res = await API.post('/blood/request', payload);
       const createdReq = res.data?.request || res.data || payload;
-      const nearbyCount = await notifyNearbyDonorsWithin100m(createdReq, coords);
+      const nearbyCount = notifyNearbyDonorsWithin100m(createdReq, res.data?.nearbyCount);
 
       toast.dismiss(loadingToast);
       toast.success(

@@ -415,6 +415,43 @@ export const completeDonation = async (req, res) => {
   }
 };
 
+// MARK A HOSPITAL'S OWN BLOOD REQUEST AS FULFILLED
+export const fulfillRequest = async (req, res) => {
+  try {
+    const { requestId } = req.params;
+    const hospitalId = req.user.id;
+
+    const updated = await pool.query(
+      `UPDATE blood_requests
+       SET status = 'Fulfilled'
+       WHERE id = $1 AND hospital_id = $2
+       RETURNING *;`,
+      [requestId, hospitalId]
+    );
+
+    if (updated.rows.length === 0) {
+      return res.status(404).json({ error: 'Blood request not found or unauthorized.' });
+    }
+
+    const requestRow = updated.rows[0];
+
+    io.emit('request_fulfilled', {
+      requestId: requestRow.id,
+      bloodGroup: requestRow.blood_group,
+      status: 'Fulfilled',
+      hideFromOtherDonors: true,
+    });
+
+    res.json({
+      message: 'Blood request marked as fulfilled.',
+      request: requestRow,
+    });
+  } catch (err) {
+    console.error('Error fulfilling blood request:', err);
+    res.status(500).json({ error: 'Failed to fulfill blood request.' });
+  }
+};
+
 // SMART SEARCH DONORS BY BLOOD GROUP & AVAILABILITY
 export const searchDonors = async (req, res) => {
   try {

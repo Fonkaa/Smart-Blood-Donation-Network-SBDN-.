@@ -9,8 +9,11 @@ export const getNetworkInventory = async (req, res) => {
       SELECT bi.*, u.hospital_name, u.phone, u.email, u.address, u.latitude, u.longitude
       FROM blood_inventory bi
       JOIN users u ON bi.hospital_id = u.id
-      WHERE bi.hospital_id != $1 AND bi.units_available > 0
-      ORDER BY bi.units_available DESC;
+      WHERE bi.hospital_id != $1
+        AND bi.units_available > 0
+        AND u.is_verified = TRUE
+        AND (bi.expiry_date IS NULL OR bi.expiry_date >= CURRENT_DATE)
+      ORDER BY bi.expiry_date ASC NULLS LAST, bi.units_available DESC;
     `;
     const result = await pool.query(query, [hospitalId]);
     res.json(result.rows);
@@ -25,6 +28,14 @@ export const requestStockTransfer = async (req, res) => {
   try {
     const requesterId = req.user.id;
     const { provider_hospital_id, blood_group, units_requested } = req.body;
+    const units = parseInt(units_requested, 10);
+
+    if (!provider_hospital_id || Number(provider_hospital_id) === Number(requesterId)) {
+      return res.status(400).json({ error: 'Please select a different partner hospital.' });
+    }
+    if (Number.isNaN(units) || units <= 0) {
+      return res.status(400).json({ error: 'Units requested must be at least 1.' });
+    }
 
     // 1. Fetch requester name
     const reqRes = await pool.query('SELECT hospital_name, name FROM users WHERE id = $1', [requesterId]);
@@ -36,7 +47,7 @@ export const requestStockTransfer = async (req, res) => {
       VALUES ($1, $2, $3, $4, 'Pending')
       RETURNING *;
     `;
-    const result = await pool.query(query, [requesterId, provider_hospital_id, blood_group, units_requested]);
+    const result = await pool.query(query, [requesterId, provider_hospital_id, blood_group, units]);
     const transferReq = result.rows[0];
 
     // 3. Notify provider hospital
