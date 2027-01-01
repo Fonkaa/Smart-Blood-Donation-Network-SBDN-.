@@ -70,8 +70,10 @@ const PATHS = {
 
 const CSS = `
 .sbl-card { position: relative; border-radius: 30px; padding: 16px 16px 18px; max-width: 540px; margin: 0 auto; color: #FBF7F0;
-  background: linear-gradient(165deg, rgba(255,248,238,.11), rgba(255,248,238,.03)); border: 1px solid rgba(231,211,168,.32);
-  box-shadow: 0 40px 80px -36px rgba(0,0,0,.75), inset 0 1px 0 rgba(255,248,238,.14); }
+  background: linear-gradient(165deg, rgba(46,9,16,.58), rgba(28,5,9,.46));
+  backdrop-filter: blur(18px) saturate(145%); -webkit-backdrop-filter: blur(18px) saturate(145%);
+  border: 1px solid rgba(231,211,168,.34);
+  box-shadow: 0 40px 80px -36px rgba(0,0,0,.78), inset 0 1px 0 rgba(255,248,238,.2); }
 .sbl-card::before { content: ''; position: absolute; inset: 8% 8% 22%; border-radius: 50%; pointer-events: none;
   background: radial-gradient(circle, rgba(231,56,82,.34), transparent 68%); animation: sbl-breathe 4s ease-in-out infinite; }
 .sbl-svg { display: block; width: 100%; height: auto; position: relative; overflow: visible; }

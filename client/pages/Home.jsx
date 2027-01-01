@@ -195,6 +195,42 @@ body { top: 0px !important; }
   .sbdn-header-shell { padding: 8px 10px 0; }
 }
 .sbdn-dark { background: radial-gradient(90% 120% at 85% 10%, #A3122A 0%, #5C0A17 48%, #2A070D 100%); color: #FBF7F0; }
+.sbdn-hero { position: relative; isolation: isolate; overflow: hidden; background: #2A070D; color: #FBF7F0; }
+.sbdn-hero-bg { position: absolute; inset: -2%; z-index: 0; pointer-events: none; }
+.sbdn-hero-bg img {
+  width: 100%; height: 100%; object-fit: cover; object-position: 68% 40%;
+  filter: saturate(1.06) contrast(1.03) brightness(.96);
+  transform: scale(1.04);
+  animation: sbdn-hero-zoom 22s ease-in-out infinite alternate;
+}
+.sbdn-hero-scrim {
+  position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background:
+    linear-gradient(96deg, rgba(36,6,11,.94) 0%, rgba(48,8,15,.82) 38%, rgba(82,10,22,.42) 64%, rgba(34,6,11,.56) 100%),
+    linear-gradient(180deg, rgba(32,5,10,.62) 0%, rgba(32,5,10,.08) 26%, rgba(32,5,10,.1) 66%, rgba(42,7,13,.88) 100%),
+    radial-gradient(58% 68% at 72% 42%, rgba(184,146,79,.16), transparent 68%);
+}
+.sbdn-hero-grain {
+  position: absolute; inset: 0; z-index: 2; pointer-events: none; opacity: .16;
+  background: radial-gradient(circle at 18% 24%, rgba(194,31,56,.26), transparent 46%),
+              radial-gradient(circle at 86% 78%, rgba(231,211,168,.18), transparent 42%);
+  mix-blend-mode: screen;
+}
+@keyframes sbdn-hero-zoom {
+  from { transform: scale(1.02) translate3d(0, 0, 0); }
+  to { transform: scale(1.09) translate3d(-1.2%, -0.6%, 0); }
+}
+@media (max-width: 1023px) {
+  .sbdn-hero-bg img { object-position: 70% 34%; }
+  .sbdn-hero-scrim {
+    background:
+      linear-gradient(180deg, rgba(34,6,11,.84) 0%, rgba(48,8,15,.68) 46%, rgba(42,7,13,.88) 100%),
+      radial-gradient(70% 55% at 65% 30%, rgba(184,146,79,.14), transparent 70%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sbdn-hero-bg img { animation: none !important; transform: none; }
+}
 .sbdn-h1 { font-family: var(--sb-serif); font-size: clamp(2.35rem,5vw,4.4rem); line-height: 1.07; font-weight: 500; letter-spacing: -.025em; }
 .sbdn-h2 { font-family: var(--sb-serif); font-size: clamp(1.9rem,3.4vw,3rem); line-height: 1.14; font-weight: 500; letter-spacing: -.018em; }
 .sbdn-h3 { font-family: var(--sb-serif); font-size: clamp(1.25rem,1.8vw,1.55rem); line-height: 1.28; font-weight: 600; }
@@ -489,19 +525,25 @@ export default function Home() {
 
       <main>
         {/* HERO */}
-        <section id="about" className="sbdn-dark sbdn-pad relative overflow-hidden" style={{ paddingTop: 'clamp(108px,11.5vw,138px)' }}>
-          <div className="sbdn-wrap grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+        <section id="about" className="sbdn-hero sbdn-pad" style={{ paddingTop: 'clamp(112px,11.5vw,144px)', minHeight: 'min(92vh, 860px)', display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
+          <div className="sbdn-hero-bg" aria-hidden="true">
+            <img src="/hero-bg.jpg" alt="" loading="eager" decoding="async" fetchPriority="high" />
+          </div>
+          <div className="sbdn-hero-scrim" aria-hidden="true" />
+          <div className="sbdn-hero-grain" aria-hidden="true" />
+
+          <div className="sbdn-wrap relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
             <div className="lg:col-span-7 space-y-6 sbdn-in">
-              <p className="sbdn-eyebrow"><span className="sbdn-live" />{tr('heroEyebrow', 'National blood and emergency coordination grid')}</p>
-              <h1 className="sbdn-h1">{tr('heroTitle', 'When a hospital runs short, a verified donor nearby is already on standby.')}</h1>
-              <p className="sbdn-prose">
+              <p className="sbdn-eyebrow" style={{ color: 'var(--sb-gold-soft)' }}><span className="sbdn-live" />{tr('heroEyebrow', 'National blood and emergency coordination grid')}</p>
+              <h1 className="sbdn-h1" style={{ textShadow: '0 8px 32px rgba(18,3,6,.45)' }}>{tr('heroTitle', 'When a hospital runs short, a verified donor nearby is already on standby.')}</h1>
+              <p className="sbdn-prose" style={{ color: 'rgba(251,247,240,.88)', textShadow: '0 2px 16px rgba(18,3,6,.45)' }}>
                 {tr('heroDesc', "The Smart Blood Donation Network (SBDN) connects regional hospitals with verified standby donors across Ethiopia. Requests reach the right people in moments, so surgery, trauma care and maternal emergencies don't wait on a phone tree.")}
               </p>
               <div className="flex flex-col sm:flex-row gap-3 pt-2">
-                <Link to="/register" className="sbdn-btn sbdn-btn-ivory inline-flex px-8" style={{ minHeight: 56, fontSize: 16 }}>
+                <Link to="/register" className="sbdn-btn sbdn-btn-ivory inline-flex px-8" style={{ minHeight: 56, fontSize: 16, boxShadow: '0 16px 34px -16px rgba(0,0,0,.6)' }}>
                   {tr('registerAsDonorShort', 'Register as donor')} <span aria-hidden="true">→</span>
                 </Link>
-                <Link to="/login" className="sbdn-btn sbdn-btn-outline-light inline-flex px-8" style={{ minHeight: 56, fontSize: 16 }}>
+                <Link to="/login" className="sbdn-btn sbdn-btn-outline-light inline-flex px-8" style={{ minHeight: 56, fontSize: 16, backdropFilter: 'blur(12px)', WebkitBackdropFilter: 'blur(12px)', background: 'rgba(255,248,238,.08)' }}>
                   {tr('hospitalPortalAccess', 'Hospital portal access')}
                 </Link>
               </div>
@@ -511,7 +553,7 @@ export default function Home() {
               <LifelineStory />
             </div>
           </div>
-          <PulseLine className="w-full h-16 mt-10 -mb-8 opacity-60" />
+          <PulseLine className="relative z-10 w-full h-16 mt-10 -mb-8 opacity-65" />
         </section>
 
         {/* STATS */}
